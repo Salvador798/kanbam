@@ -1,5 +1,6 @@
 import type { BoardEvent } from '../domain/events.ts';
 import type { Board, Ctx, LabelColor, Result, Workspace } from '../domain/model.ts';
+import type { BoardFilters } from './filters.ts';
 
 export type Theme = 'light' | 'dark';
 
@@ -51,3 +52,31 @@ export type DemoFactory = (ctx: Ctx, referenceDate: Date) => WorkspaceBundle;
 
 /** Deterministic label color for a new label name. */
 export type LabelColorPicker = (name: string) => LabelColor;
+
+/** Presentation of the active board. */
+export type ViewMode = 'board' | 'list' | 'calendar';
+
+export type SortKey = 'title' | 'column' | 'priority' | 'dueDate' | 'updatedAt' | 'estimate';
+export type SortDirection = 'asc' | 'desc';
+
+export interface SortSpec {
+  readonly key: SortKey;
+  readonly direction: SortDirection;
+}
+
+/** A named filter preset. Presentation preference: never part of the board data. */
+export interface SavedView {
+  readonly id: string;
+  readonly name: string;
+  readonly filters: BoardFilters;
+  readonly view: ViewMode;
+  readonly sort?: SortSpec;
+}
+
+/** Per-board presentation preferences port (saved views, last used view). Best-effort. */
+export interface PreferencesPersistence {
+  loadViews(boardId: string): readonly SavedView[];
+  saveViews(boardId: string, views: readonly SavedView[]): void;
+  loadLastView(boardId: string): ViewMode | null;
+  saveLastView(boardId: string, view: ViewMode): void;
+}

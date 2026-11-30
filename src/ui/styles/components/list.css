@@ -1,0 +1,203 @@
+/* list view: sortable, selectable table; stacks into cards on narrow screens */
+.list-view {
+  min-width: 0;
+
+  .list-scroll {
+    overflow-x: auto;
+  }
+
+  .list-empty {
+    margin: 2rem 0;
+    color: var(--graphite);
+    text-align: center;
+  }
+
+  .list-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+
+    th,
+    td {
+      padding: 0.6rem 0.75rem;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    th {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--graphite);
+      white-space: nowrap;
+    }
+
+    tbody tr.is-selected {
+      background-color: color-mix(in srgb, var(--cobalt) 9%, transparent);
+    }
+
+    .list-select {
+      width: 2.25rem;
+    }
+
+    input[type='checkbox'] {
+      width: 1.125rem;
+      height: 1.125rem;
+      accent-color: var(--cobalt);
+    }
+  }
+
+  .list-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.25rem;
+    margin: -0.125rem -0.25rem;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--ink);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--cobalt);
+      outline-offset: 1px;
+    }
+  }
+
+  th[aria-sort='ascending'] .list-sort::after {
+    content: '↑';
+  }
+
+  th[aria-sort='descending'] .list-sort::after {
+    content: '↓';
+  }
+
+  th[aria-sort='ascending'],
+  th[aria-sort='descending'] {
+    color: var(--ink);
+  }
+
+  .list-title {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--cobalt);
+      outline-offset: 2px;
+    }
+  }
+
+  .list-flag,
+  .list-due-status {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0 0.4rem;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .list-flag {
+    color: var(--brick);
+  }
+
+  td[data-status='overdue'] .list-due-status {
+    color: var(--brick);
+  }
+
+  td[data-status='due_soon'] .list-due-status {
+    color: var(--amber);
+  }
+
+  td[data-status='on_track'] .list-due-status {
+    color: var(--graphite);
+  }
+
+  .list-muted {
+    color: var(--graphite);
+  }
+
+  .chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (max-width: 719px) {
+    .list-scroll {
+      overflow-x: visible;
+    }
+
+    .list-table,
+    .list-table tbody {
+      display: block;
+    }
+
+    .list-table thead {
+      display: block;
+    }
+
+    .list-table thead tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.75rem;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .list-table thead th {
+      padding: 0;
+      border: 0;
+    }
+
+    .list-table thead th.list-unsortable {
+      display: none;
+    }
+
+    .list-table tbody tr {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.25rem 0.75rem;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .list-table tbody td {
+      padding: 0;
+      border: 0;
+      grid-column: 2;
+    }
+
+    .list-table tbody td.list-select {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .list-table tbody td[data-label]:not([data-label='Título'])::before {
+      content: attr(data-label) ': ';
+      color: var(--graphite);
+      font-size: 0.8125rem;
+    }
+  }
+}

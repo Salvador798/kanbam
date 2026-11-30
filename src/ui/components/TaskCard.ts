@@ -17,6 +17,10 @@ export interface TaskCardProps {
   onOpen?: (task: Task) => void;
   /** Which "Mover" buttons are enabled (disabled at the edges of the board). */
   moves?: Readonly<Record<MoveAction, boolean>>;
+  /** Whether the card is part of the current selection. */
+  selected?: boolean;
+  /** Toggles the selection; `extend` is true for Shift+click (range). Omit to hide the checkbox. */
+  onSelect?: (task: Task, extend: boolean) => void;
 }
 
 /** Id of the visually hidden paragraph (rendered once by `App`) describing Alt+arrow movement. */
@@ -102,6 +106,8 @@ export function TaskCard({
   onDelete,
   onOpen,
   moves,
+  selected = false,
+  onSelect,
 }: TaskCardProps): HTMLElement {
   const card = el('article', {
     className: 'task-card',
@@ -115,6 +121,26 @@ export function TaskCard({
   card.dataset.taskId = task.id;
   card.dataset.columnId = task.columnId;
   card.dataset.priority = task.priority;
+
+  if (onSelect !== undefined) {
+    // Dragging a selected card moves only that card; bulk moves go through the BulkBar.
+    card.classList.toggle('selected', selected);
+    card.setAttribute('aria-selected', String(selected));
+    const checkbox = el('input', {
+      className: 'task-select-input',
+      attrs: { type: 'checkbox', 'aria-label': `Seleccionar: ${task.title}` },
+    });
+    checkbox.checked = selected;
+    checkbox.dataset.action = 'select';
+    checkbox.draggable = false;
+    checkbox.addEventListener('click', (event) => {
+      event.stopPropagation();
+      onSelect(task, event.shiftKey);
+    });
+    card.append(
+      el('label', { className: 'task-select' }, checkbox, el('span', { className: 'task-select-mark', attrs: { 'aria-hidden': 'true' } })),
+    );
+  }
 
   const open = el('button', {
     className: 'task-open',

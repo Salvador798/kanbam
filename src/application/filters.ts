@@ -1,5 +1,5 @@
 import { getDueDateEvaluation } from '../domain/index.ts';
-import type { DueDateStatus, Priority, Task } from '../domain/index.ts';
+import type { Board, DueDateStatus, Priority, Task } from '../domain/index.ts';
 
 export interface BoardFilters {
   readonly search: string;
@@ -60,4 +60,15 @@ export function filterTasks(
       matchesDueStatus(task, filters.dueStatus, referenceDate) &&
       matchesSearch(task, query),
   );
+}
+
+/**
+ * Filters as applied to a board: a label filter pointing at a label that no longer exists is
+ * ignored instead of hiding every card.
+ */
+export function effectiveFilters(board: Board, filters: BoardFilters): BoardFilters {
+  if (filters.labelId === ALL_LABELS) return filters;
+  return board.labels.some((label) => label.id === filters.labelId)
+    ? filters
+    : { ...filters, labelId: ALL_LABELS };
 }

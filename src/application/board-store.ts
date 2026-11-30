@@ -61,7 +61,7 @@ import type {
   WipEvaluation,
   Workspace,
 } from '../domain/index.ts';
-import { DEFAULT_FILTERS, filterTasks, hasActiveFilters } from './filters.ts';
+import { DEFAULT_FILTERS, effectiveFilters, filterTasks, hasActiveFilters } from './filters.ts';
 import type { BoardFilters } from './filters.ts';
 import { emptyHistory, recordChange, redoStep, undoStep } from './history.ts';
 import type { History, HistoryStep } from './history.ts';
@@ -70,12 +70,17 @@ import type {
   LabelColorPicker,
   PersistChange,
   PortError,
+  PreferencesPersistence,
+  SavedView,
+  SortSpec,
   Theme,
   ThemePersistence,
+  ViewMode,
   WorkspaceBundle,
   WorkspacePersistence,
   WorkspaceSerializer,
 } from './ports.ts';
+import { listRows, sortRows } from './views.ts';
 
 export interface StoreError {
   readonly message: string;
@@ -93,6 +98,8 @@ export interface BoardStoreDeps {
   readonly serializer: WorkspaceSerializer;
   readonly createDemo: DemoFactory;
   readonly labelColor: LabelColorPicker;
+  /** Per-board presentation preferences (saved views, last view); in-memory only when absent. */
+  readonly preferences?: PreferencesPersistence | undefined;
   /** ISO-8601 timestamp source; also the reference "today" for due dates. */
   readonly clock: () => string;
   readonly newId: () => string;
@@ -113,6 +120,12 @@ export interface StoreState {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly persistence: PersistenceStatus;
+  readonly activeView: ViewMode;
+  readonly sort: SortSpec;
+  /** Saved views of the active board. */
+  readonly savedViews: readonly SavedView[];
+  /** Selected task ids (not persisted); always a subset of the visible tasks. */
+  readonly selection: readonly string[];
 }
 
 export type StoreListener = (state: StoreState) => void;
@@ -153,6 +166,34 @@ export interface BoardStore {
    * color). Creation is persisted but is not an undo step.
    */
   resolveLabelNames(names: readonly string[]): Result<readonly string[], StoreError>;
+  // ---- views, saved views and selection (presentation state: never undo steps) -------------
+  getActiveView(): ViewMode;
+  setActiveView(view: ViewMode): void;
+  getSort(): SortSpec;
+  setSort(sort: SortSpec): void;
+  getSavedViews(): readonly SavedView[];
+  /** Name: 1-40 chars after trimming, unique (case-insensitive) per board. */
+  saveCurrentView(name: string): StoreResult;
+  applySavedView(id: string): StoreResult;
+  renameSavedView(id: string, name: string): StoreResult;
+  deleteSavedView(id: string): StoreResult;
+  /** Selected ids, in selection order. */
+  getSelection(): readonly string[];
+  /** Ignores ids that are not visible. */
+  toggleSelected(taskId: string): void;
+  /** Adds every visible task between both ids (inclusive) in the order of the current view. */
+  selectRange(fromId: string, toId: string): void;
+  selectAllVisible(): void;
+  clearSelection(): void;
+
+  // ---- bulk operations (active board): one undo step, all-or-nothing -----------------------
+  /** Appends the tasks to the target column in the given order. */
+  moveTasks(taskIds: readonly string[], columnId: ColumnId): StoreResult;
+  setLabelOnTasks(taskIds: readonly string[], labelId: string, on: boolean): StoreResult;
+  archiveTasks(taskIds: readonly string[]): StoreResult;
+  setPriorityOnTasks(taskIds: readonly string[], priority: Task['priority']): StoreResult;
+  deleteTasks(taskIds: readonly string[]): StoreResult;
+
   /** Activates another board; resets undo/redo history and filters. */
   switchBoard(boardId: string): StoreResult;
 
@@ -234,7 +275,14 @@ const TASK_NOT_FOUND = 'No se encontró la tarea solicitada.';
 const WRITE_FAILED_MESSAGE = 'No se pudieron guardar los cambios.';
 
 type Message = DomainError | { readonly message: string };
-type Core = Pick<StoreState, 'workspace' | 'filters' | 'theme' | 'persistence'>;
+type Core = Pick<
+  StoreState,
+  'workspace' | 'filters' | 'theme' | 'persistence' | 'activeView' | 'sort' | 'savedViews' | 'selection'
+>;
+
+export const DEFAULT_SORT: SortSpec = { key: 'column', direction: 'asc' };
+const DEFAULT_VIEW: ViewMode = 'board';
+const VIEW_NAME_MAX = 40;
 
 interface PendingChange {
   readonly kind: 'change';
@@ -258,6 +306,12 @@ function activeBoardOf(workspace: Workspace): Board {
     workspace.boards[0];
   if (board === undefined) throw new Error('El espacio de trabajo no tiene tableros.');
   return board;
+}
+
+function pruneSelection(selection: readonly string[], visible: readonly string[]): readonly string[] {
+  const allowed = new Set(visible);
+  const kept = selection.filter((id) => allowed.has(id));
+  return kept.length === selection.length ? selection : kept;
 }
 
 function withBoard(workspace: Workspace, board: Board): Workspace {
@@ -304,17 +358,37 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
   const makeCtx = (): Ctx => ({ now: deps.clock(), newId: deps.newId });
   const referenceDate = (): Date => new Date(deps.clock());
 
+  /** Presentation preferences of a board; the selection always starts empty. */
+  const boardPrefs = (boardId: string): Pick<Core, 'activeView' | 'sort' | 'savedViews' | 'selection'> => ({
+    activeView: deps.preferences?.loadLastView(boardId) ?? DEFAULT_VIEW,
+    sort: DEFAULT_SORT,
+    savedViews: deps.preferences?.loadViews(boardId) ?? [],
+    selection: [],
+  });
+
+  /** Visible task ids in the order of the current view (sorted when in list view). */
+  const visibleOrder = (board: Board, core: Core): string[] => {
+    const rows = listRows(board, core.filters, referenceDate());
+    return (core.activeView === 'list' ? sortRows(rows, core.sort) : rows).map((row) => row.task.id);
+  };
+
   let state: StoreState = buildState({
     workspace: deps.workspace,
     filters: DEFAULT_FILTERS,
     theme: deps.themes.load(),
     persistence,
+    ...boardPrefs(activeBoardOf(deps.workspace).id),
   });
 
   function buildState(core: Core): StoreState {
     const board = activeBoardOf(core.workspace);
+    const selection =
+      core.selection.length === 0
+        ? core.selection
+        : pruneSelection(core.selection, visibleOrder(board, core));
     return {
       ...core,
+      selection,
       board,
       wip: getBoardWipEvaluations(board),
       canUndo: history.past.length > 0,
@@ -323,11 +397,18 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
   }
 
   const publish = (patch: Partial<Core>): void => {
+    const nextBoardId = activeBoardOf(patch.workspace ?? state.workspace).id;
     state = buildState({
       workspace: state.workspace,
       filters: state.filters,
       theme: state.theme,
+      activeView: state.activeView,
+      sort: state.sort,
+      savedViews: state.savedViews,
+      selection: state.selection,
       persistence,
+      // another board brings its own views and last view, and drops the selection
+      ...(nextBoardId === state.board.id ? {} : boardPrefs(nextBoardId)),
       ...patch,
     });
     listeners.forEach((listener) => listener(state));
@@ -472,11 +553,12 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
     publish({ workspace });
   };
 
-  const mutate = (apply: (board: Board, ctx: Ctx) => Result<Board, DomainError>): StoreResult => {
+  const mutate = (apply: (board: Board, ctx: Ctx) => Result<Board, Message>): StoreResult => {
     const context = makeCtx();
     const previous = state.board;
     const result = apply(previous, context);
     if (!result.ok) return fail(result.error);
+    if (result.value === previous) return OK; // nothing changed: no undo step, no commit
     history = recordChange(history, previous);
     commitBoard(result.value, context, 'user', previous);
     return OK;
@@ -501,7 +583,7 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
   const adopt = (bundle: WorkspaceBundle): void => {
     history = emptyHistory();
     enqueue({ kind: 'replace', workspace: bundle.workspace, events: bundle.events });
-    publish({ workspace: bundle.workspace, filters: DEFAULT_FILTERS });
+    publish({ workspace: bundle.workspace, filters: DEFAULT_FILTERS, selection: [] });
   };
 
   const columnTasks = (columnId: ColumnId): readonly Task[] =>
@@ -624,6 +706,57 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
     return { ok: true, value: sorted };
   };
 
+  // ---- views and selection -----------------------------------------------------------------
+
+  const validateViewName = (name: string, exceptId?: string): Result<string, StoreError> => {
+    const trimmed = name.trim();
+    if (trimmed === '' || trimmed.length > VIEW_NAME_MAX) {
+      return fail({ message: `El nombre de la vista debe tener entre 1 y ${VIEW_NAME_MAX} caracteres.` });
+    }
+    const lowered = trimmed.toLowerCase();
+    const taken = state.savedViews.some(
+      (view) => view.id !== exceptId && view.name.toLowerCase() === lowered,
+    );
+    return taken ? fail({ message: 'Ya existe una vista con ese nombre.' }) : { ok: true, value: trimmed };
+  };
+
+  const storeViews = (views: readonly SavedView[]): StoreResult => {
+    deps.preferences?.saveViews(state.board.id, views);
+    publish({ savedViews: views });
+    return OK;
+  };
+
+  const findView = (id: string): SavedView | undefined =>
+    state.savedViews.find((view) => view.id === id);
+
+  const VIEW_NOT_FOUND = 'No se encontró la vista guardada.';
+
+  const setSelection = (ids: readonly string[]): void => {
+    const same = ids.length === state.selection.length && ids.every((id, i) => id === state.selection[i]);
+    if (!same) publish({ selection: ids });
+  };
+
+  // ---- bulk operations ---------------------------------------------------------------------
+
+  /** Runs `step` for each distinct id on one working copy; the first failure aborts everything. */
+  const bulk = (
+    taskIds: readonly string[],
+    step: (board: Board, task: Task, ctx: Ctx) => Result<Board, Message>,
+  ): StoreResult =>
+    mutate((board, ctx) => {
+      let current = board;
+      for (const id of new Set(taskIds)) {
+        const task = current.tasks.find((candidate) => candidate.id === id);
+        if (task === undefined) return fail({ message: `No se encontró la tarjeta "${id}".` });
+        const result = step(current, task, ctx);
+        if (!result.ok) {
+          return fail({ message: `No se pudo modificar la tarjeta "${task.title}": ${result.error.message}` });
+        }
+        current = result.value;
+      }
+      return { ok: true, value: current };
+    });
+
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -649,7 +782,7 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
     getReferenceDate: referenceDate,
     getColumnTasks: columnTasks,
     getVisibleColumnTasks: (columnId) =>
-      filterTasks(columnTasks(columnId), state.filters, referenceDate()),
+      filterTasks(columnTasks(columnId), effectiveFilters(state.board, state.filters), referenceDate()),
     getWipEvaluations: () => state.wip,
 
     addTask: (input) => mutate((board, ctx) => createTask(board, input, ctx)),
@@ -669,6 +802,85 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
     removeSubtask: (taskId, subtaskId) =>
       mutate((board, ctx) => removeSubtask(board, taskId, subtaskId, ctx)),
     resolveLabelNames,
+
+    getActiveView: () => state.activeView,
+    setActiveView(view) {
+      if (view === state.activeView) return;
+      deps.preferences?.saveLastView(state.board.id, view);
+      publish({ activeView: view });
+    },
+    getSort: () => state.sort,
+    setSort(sort) {
+      if (sort.key === state.sort.key && sort.direction === state.sort.direction) return;
+      publish({ sort: { key: sort.key, direction: sort.direction } });
+    },
+    getSavedViews: () => state.savedViews,
+    saveCurrentView(name) {
+      const valid = validateViewName(name);
+      if (!valid.ok) return fail(valid.error);
+      const view: SavedView = {
+        id: deps.newId(),
+        name: valid.value,
+        filters: state.filters,
+        view: state.activeView,
+        sort: state.sort,
+      };
+      return storeViews([...state.savedViews, view]);
+    },
+    applySavedView(id) {
+      const view = findView(id);
+      if (view === undefined) return fail({ message: VIEW_NOT_FOUND });
+      deps.preferences?.saveLastView(state.board.id, view.view);
+      publish({ filters: view.filters, activeView: view.view, sort: view.sort ?? DEFAULT_SORT });
+      return OK;
+    },
+    renameSavedView(id, name) {
+      if (findView(id) === undefined) return fail({ message: VIEW_NOT_FOUND });
+      const valid = validateViewName(name, id);
+      if (!valid.ok) return fail(valid.error);
+      return storeViews(
+        state.savedViews.map((view) => (view.id === id ? { ...view, name: valid.value } : view)),
+      );
+    },
+    deleteSavedView(id) {
+      if (findView(id) === undefined) return fail({ message: VIEW_NOT_FOUND });
+      return storeViews(state.savedViews.filter((view) => view.id !== id));
+    },
+    getSelection: () => state.selection,
+    toggleSelected(taskId) {
+      if (state.selection.includes(taskId)) {
+        setSelection(state.selection.filter((id) => id !== taskId));
+      } else if (visibleOrder(state.board, state).includes(taskId)) {
+        setSelection([...state.selection, taskId]);
+      }
+    },
+    selectRange(fromId, toId) {
+      const order = visibleOrder(state.board, state);
+      const from = order.indexOf(fromId);
+      const to = order.indexOf(toId);
+      if (from === -1 || to === -1) return;
+      const range = order.slice(Math.min(from, to), Math.max(from, to) + 1);
+      setSelection([...state.selection, ...range.filter((id) => !state.selection.includes(id))]);
+    },
+    selectAllVisible: () => setSelection(visibleOrder(state.board, state)),
+    clearSelection: () => setSelection([]),
+
+    moveTasks: (taskIds, columnId) =>
+      bulk(taskIds, (board, task, ctx) => moveTask(board, task.id, columnId, ctx)),
+    setLabelOnTasks: (taskIds, labelId, on) =>
+      bulk(taskIds, (board, task, ctx) => {
+        if (task.labelIds.includes(labelId) === on) return { ok: true, value: board };
+        const labelIds = on ? [...task.labelIds, labelId] : task.labelIds.filter((id) => id !== labelId);
+        return updateTask(board, task.id, { labelIds }, ctx);
+      }),
+    archiveTasks: (taskIds) => bulk(taskIds, (board, task, ctx) => archiveTask(board, task.id, ctx)),
+    setPriorityOnTasks: (taskIds, priority) =>
+      bulk(taskIds, (board, task, ctx) =>
+        task.priority === priority && !task.archivedAt
+          ? { ok: true, value: board }
+          : updateTask(board, task.id, { priority }, ctx),
+      ),
+    deleteTasks: (taskIds) => bulk(taskIds, (board, task, ctx) => deleteTask(board, task.id, ctx)),
 
     switchBoard(boardId) {
       if (boardId === state.workspace.activeBoardId) return OK;

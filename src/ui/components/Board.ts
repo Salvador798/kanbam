@@ -13,6 +13,9 @@ const EMPTY_WIP: WipEvaluation = {
   wouldExceedOnAdd: false,
 };
 
+/** Anchor of the last checkbox toggle per store, for Shift+click range selection. */
+const lastToggled = new WeakMap<BoardStore, string>();
+
 export interface BoardProps {
   store: BoardStore;
   onEditTask: (task: Task) => void;
@@ -39,6 +42,15 @@ export function Board({ store, onEditTask, onDeleteTask, onOpenTask }: BoardProp
     };
   };
 
+  const selection = new Set(store.getSelection());
+  if (selection.size > 0) main.classList.add('selecting');
+  const onSelectTask = (task: Task, extend: boolean) => {
+    const anchor = lastToggled.get(store);
+    if (extend && anchor !== undefined) store.selectRange(anchor, task.id);
+    else store.toggleSelected(task.id);
+    lastToggled.set(store, task.id);
+  };
+
   main.append(
     ...store.getColumns().map((column) =>
       Column({
@@ -52,6 +64,8 @@ export function Board({ store, onEditTask, onDeleteTask, onOpenTask }: BoardProp
         onDeleteTask,
         onOpenTask,
         getMoves,
+        isSelected: (task) => selection.has(task.id),
+        onSelectTask,
       }),
     ),
   );

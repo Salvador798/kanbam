@@ -15,6 +15,8 @@ export interface ColumnProps {
   onDeleteTask: (task: Task) => void;
   onOpenTask?: ((task: Task) => void) | undefined;
   getMoves?: (task: Task) => Readonly<Record<MoveAction, boolean>>;
+  isSelected?: (task: Task) => boolean;
+  onSelectTask?: ((task: Task, extend: boolean) => void) | undefined;
 }
 
 export function Column({
@@ -28,6 +30,8 @@ export function Column({
   onDeleteTask,
   onOpenTask,
   getMoves,
+  isSelected,
+  onSelectTask,
 }: ColumnProps): HTMLElement {
   const titleId = `column-title-${column.id}`;
 
@@ -87,6 +91,8 @@ export function Column({
           onDelete: onDeleteTask,
           ...(onOpenTask === undefined ? {} : { onOpen: onOpenTask }),
           moves: getMoves?.(task),
+          selected: isSelected?.(task) ?? false,
+          ...(onSelectTask === undefined ? {} : { onSelect: onSelectTask }),
         }),
       ),
     );

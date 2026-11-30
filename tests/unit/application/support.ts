@@ -3,6 +3,7 @@ import type {
   BoardStore,
   BoardStoreDeps,
   PersistChange,
+  PreferencesPersistence,
   PortError,
   Theme,
   WorkspacePersistence,
@@ -58,6 +59,7 @@ export function counterIds(prefix = 'new'): () => string {
 export interface TestStoreOptions {
   readonly theme?: Theme;
   readonly workspace?: Workspace;
+  readonly preferences?: PreferencesPersistence;
   /** Wraps the memory repository (e.g. to delay or record commits). */
   readonly wrap?: (repository: MemoryWorkspaceRepository) => WorkspacePersistence;
 }
@@ -91,6 +93,7 @@ export function createTestStore(
     labelColor: labelColorForName,
     clock: () => NOW,
     newId,
+    ...(options.preferences ? { preferences: options.preferences } : {}),
   };
   return { store: createBoardStore(deps), repository };
 }

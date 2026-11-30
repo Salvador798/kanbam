@@ -144,3 +144,75 @@ describe('bindShortcuts', () => {
     expect(e.preventDefault).not.toHaveBeenCalled();
   });
 });
+
+describe('resolveShortcut: palette, selection', () => {
+  it('maps Ctrl+K and Cmd+K to the command palette', () => {
+    expect(resolveShortcut(ev('k', { ctrlKey: true }))).toBe('command-palette');
+    expect(resolveShortcut(ev('K', { metaKey: true }))).toBe('command-palette');
+    expect(resolveShortcut(ev('k'))).toBeNull();
+    expect(resolveShortcut(ev('k', { ctrlKey: true, altKey: true }))).toBeNull();
+  });
+
+  it('ignores the palette shortcut in text entry and while a modal is open', () => {
+    expect(resolveShortcut(ev('k', { ctrlKey: true, targetTagName: 'INPUT' }))).toBeNull();
+    expect(resolveShortcut(ev('k', { ctrlKey: true, targetIsContentEditable: true }))).toBeNull();
+    expect(resolveShortcut(ev('k', { ctrlKey: true, isModalOpen: true }))).toBeNull();
+  });
+
+  it('maps Ctrl+A to select-all only inside the collection region', () => {
+    expect(resolveShortcut(ev('a', { ctrlKey: true, targetInCollection: true }))).toBe('select-all');
+    expect(resolveShortcut(ev('A', { metaKey: true, targetInCollection: true }))).toBe('select-all');
+    expect(resolveShortcut(ev('a', { ctrlKey: true }))).toBeNull();
+    expect(resolveShortcut(ev('a', { ctrlKey: true, targetInCollection: false }))).toBeNull();
+    expect(resolveShortcut(ev('a', { targetInCollection: true }))).toBeNull();
+    expect(resolveShortcut(ev('a', { ctrlKey: true, targetInCollection: true, targetTagName: 'INPUT' }))).toBeNull();
+    expect(resolveShortcut(ev('a', { ctrlKey: true, targetInCollection: true, isModalOpen: true }))).toBeNull();
+  });
+
+  it('maps Escape to clear-selection only with a selection and no dialog', () => {
+    expect(resolveShortcut(ev('Escape', { hasSelection: true }))).toBe('clear-selection');
+    expect(resolveShortcut(ev('Escape', { hasSelection: false }))).toBe('close');
+    expect(resolveShortcut(ev('Escape'))).toBe('close');
+    expect(resolveShortcut(ev('Escape', { hasSelection: true, isModalOpen: true }))).toBe('close');
+    expect(resolveShortcut(ev('Escape', { hasSelection: true, targetTagName: 'INPUT' }))).toBe('close');
+  });
+
+  it('bindShortcuts feeds collection and selection state and never handles Escape for dialogs', () => {
+    let listener: (e: KeyboardEvent) => void = () => undefined;
+    const target = {
+      addEventListener: (_t: 'keydown', l: (e: KeyboardEvent) => void) => {
+        listener = l;
+      },
+      removeEventListener: () => undefined,
+    };
+    const onAll = vi.fn();
+    const onClear = vi.fn();
+    const onClose = vi.fn();
+    let modal = false;
+    bindShortcuts(
+      target,
+      { 'select-all': onAll, 'clear-selection': onClear, close: onClose },
+      () => modal,
+      { hasSelection: () => true },
+    );
+    const make = (key: string, ctrl: boolean, inCollection: boolean) =>
+      ({
+        key, ctrlKey: ctrl, metaKey: false, shiftKey: false, altKey: false,
+        target: { tagName: 'DIV', isContentEditable: false, closest: () => (inCollection ? {} : null) },
+        preventDefault: vi.fn(),
+      }) as unknown as KeyboardEvent;
+    const inside = make('a', true, true);
+    listener(inside);
+    expect(onAll).toHaveBeenCalledOnce();
+    expect(inside.preventDefault).toHaveBeenCalled();
+    listener(make('a', true, false));
+    expect(onAll).toHaveBeenCalledOnce();
+    listener(make('Escape', false, false));
+    expect(onClear).toHaveBeenCalledOnce();
+    modal = true;
+    const esc = make('Escape', false, false);
+    listener(esc);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(esc.preventDefault).not.toHaveBeenCalled();
+  });
+});

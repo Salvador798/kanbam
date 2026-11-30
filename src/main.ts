@@ -1,6 +1,7 @@
 import { createBoardStore } from './application/index.ts';
 import {
   createIdbWorkspaceRepository,
+  createLocalStoragePreferences,
   createLocalStorageThemeRepository,
   createSeedWorkspace,
   exportWorkspaceToJson,
@@ -34,6 +35,7 @@ async function main(): Promise<void> {
     startupWarning: loaded.warning,
     persistence,
     themes: createLocalStorageThemeRepository(),
+    preferences: createLocalStoragePreferences(),
     serializer: { serialize: exportWorkspaceToJson, deserialize: importWorkspaceFromJson },
     createDemo: createSeedWorkspace,
     labelColor: labelColorForName,
