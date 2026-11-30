@@ -1,0 +1,104 @@
+/* segmented view switcher (Tablero / Lista / Calendario) and saved views in the filters popover */
+.view-switcher {
+  display: inline-flex;
+  border: 1px solid var(--field-edge);
+  border-radius: 6px;
+  overflow: hidden;
+  max-width: 100%;
+
+  .view-option {
+    min-height: 36px;
+    padding: 0.4rem 0.75rem;
+    border: 0;
+    border-right: 1px solid var(--field-edge);
+    background-color: transparent;
+    color: var(--graphite);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:last-child {
+      border-right: 0;
+    }
+
+    &:hover {
+      color: var(--ink);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--cobalt);
+      outline-offset: -2px;
+    }
+
+    &[aria-checked='true'] {
+      background-color: var(--cobalt);
+      color: var(--on-cobalt);
+    }
+
+    @media (max-width: 719px) {
+      flex: 1 1 0;
+    }
+  }
+
+  @media (max-width: 719px) {
+    display: flex;
+    width: 100%;
+  }
+}
+
+.saved-views {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+
+  .saved-title {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--graphite);
+  }
+
+  .saved-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .saved-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
+
+  .saved-apply {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .saved-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem;
+  }
+
+  .saved-save {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+}

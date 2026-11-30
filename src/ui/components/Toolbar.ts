@@ -10,7 +10,9 @@ import { BoardSwitcher } from './BoardSwitcher.ts';
 import { createDisclosure } from '../utils/disclosure.ts';
 import { appendOptions, createOption, htmlToElement, requireElement } from '../utils/dom.ts';
 import { createIcon } from '../utils/icons.ts';
+import { SavedViews } from './SavedViews.ts';
 import type { ToastType } from './Toast.ts';
+import { ViewSwitcher } from './ViewSwitcher.ts';
 
 export interface ToolbarProps {
   store: BoardStore;
@@ -27,6 +29,8 @@ export interface ToolbarProps {
 export interface ToolbarHandle {
   element: HTMLElement;
   sync: () => void;
+  /** Runs a menu action as if its button was clicked (used by the command palette). */
+  trigger: (action: 'export' | 'import') => void;
 }
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -100,8 +104,11 @@ export function Toolbar({
           <button class="btn btn-ghost btn-sm" type="button" data-action="clear-filters" hidden>
             Limpiar filtros
           </button>
+          <div data-slot="saved-views"></div>
         </div>
       </div>
+
+      <div class="toolbar-views" data-slot="views"></div>
 
       <div class="toolbar-history" role="group" aria-label="Historial de cambios">
         <button class="btn btn-ghost btn-icon" type="button" data-action="undo" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled></button>
@@ -130,6 +137,11 @@ export function Toolbar({
   const importInput = requireElement<HTMLInputElement>(header, '[data-role="import-file"]');
   const resetDemoBtn = requireElement<HTMLButtonElement>(header, '[data-action="reset-demo"]');
   const themeBtn = requireElement<HTMLButtonElement>(header, '[data-action="theme"]');
+
+  const viewSwitcher = ViewSwitcher({ store });
+  requireElement<HTMLElement>(header, '[data-slot="views"]').append(viewSwitcher.element);
+  const savedViews = SavedViews({ store, onNotify });
+  requireElement<HTMLElement>(header, '[data-slot="saved-views"]').append(savedViews.element);
 
   const switcher = BoardSwitcher({ store, onManage: onManageBoards, onNotify });
   requireElement<HTMLElement>(header, '.toolbar-brand').append(switcher.element);
@@ -269,6 +281,8 @@ export function Toolbar({
 
   const sync = () => {
     switcher.sync();
+    viewSwitcher.sync();
+    savedViews.sync();
     const filters = store.getFilters();
     const theme = store.getTheme();
 
@@ -301,5 +315,7 @@ export function Toolbar({
 
   sync();
 
-  return { element: header, sync };
+  const trigger = (action: 'export' | 'import'): void => (action === 'export' ? exportBtn : importBtn).click();
+
+  return { element: header, sync, trigger };
 }

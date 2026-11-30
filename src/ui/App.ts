@@ -7,6 +7,12 @@ import {
   setupMoveControls,
 } from './interaction/index.ts';
 import { Board } from './components/Board.ts';
+import { createBulkBar } from './components/BulkBar.ts';
+import { CalendarView, createCalendarCursor } from './components/CalendarView.ts';
+import type { CalendarCursor } from './components/CalendarView.ts';
+import { ListView } from './components/ListView.ts';
+import { createCommandPalette } from './command-palette/index.ts';
+import type { PaletteCommand } from './command-palette/index.ts';
 import { BoardManager } from './components/BoardManager.ts';
 import { ColumnEditor } from './components/ColumnEditor.ts';
 import { LabelManager } from './components/LabelManager.ts';
@@ -17,6 +23,7 @@ import { createConfirmModal, createTaskModal } from './components/TaskModal.ts';
 import { createToast } from './components/Toast.ts';
 import type { ToastType } from './components/Toast.ts';
 import { Toolbar } from './components/Toolbar.ts';
+import { listRows } from '../application/index.ts';
 import type { BoardStore } from '../application/index.ts';
 import type { Task } from '../domain/index.ts';
 import { htmlToElement, requireElement } from './utils/dom.ts';
@@ -40,7 +47,9 @@ export function App(store: BoardStore): HTMLElement {
             <dt><kbd>Ctrl</kbd> + <kbd>Y</kbd> o <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></dt><dd>Rehacer</dd>
             <dt><kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>Mover la tarjeta enfocada de columna</dd>
             <dt><kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Reordenar la tarjeta enfocada</dd>
-            <dt><kbd>Esc</kbd></dt><dd>Cerrar diálogos</dd>
+            <dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Paleta de comandos (Ctrl+K)</dd>
+            <dt><kbd>Ctrl</kbd> + <kbd>A</kbd></dt><dd>Seleccionar todas las tarjetas visibles</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Cerrar diálogos o limpiar la selección</dd>
           </dl>
         </details>
       </footer>
@@ -49,6 +58,7 @@ export function App(store: BoardStore): HTMLElement {
 
   const toast = createToast();
   const boardContainer = requireElement<HTMLDivElement>(shell, '[data-slot="board"]');
+  boardContainer.setAttribute('data-shortcut-collection', '');
   const announcer = createAnnouncer(shell);
   const runMove = createMoveRunner(store, announcer, (message) => toast.show(message, 'error'));
   setupBoardDnd(boardContainer, store, runMove);
@@ -104,8 +114,77 @@ export function App(store: BoardStore): HTMLElement {
     onOpenTemplates: () => templateManager.open(),
   });
 
+  const bulkBar = createBulkBar({
+    store,
+    toast,
+    announce: announcer.announce,
+    confirm: confirmModal.open,
+  });
+
+  let calendarCursor: CalendarCursor | null = null;
+  let calendarBoardId = '';
+
+  const palette = createCommandPalette({
+    getCommands: (): readonly PaletteCommand[] => {
+      const action = (id: string, title: string, run: () => void, hint?: string): PaletteCommand => ({
+        id: `action:${id}`,
+        title,
+        group: 'Acciones',
+        ...(hint === undefined ? {} : { hint }),
+        run,
+      });
+      const board = store.getBoard();
+      const referenceDate = store.getReferenceDate();
+      const actions: PaletteCommand[] = [
+        action('new-task', 'Nueva tarjeta', () => taskModal.openCreate(), 'N'),
+        action('undo', 'Deshacer', () => travel('undo'), 'Ctrl+Z'),
+        action('redo', 'Rehacer', () => travel('redo'), 'Ctrl+Y'),
+        action('theme', 'Cambiar tema', () => store.toggleTheme()),
+        action('export', 'Exportar', () => toolbar.trigger('export')),
+        action('import', 'Importar', () => toolbar.trigger('import')),
+        action('columns', 'Columnas', () => columnEditor.open()),
+        action('labels', 'Etiquetas', () => labelManager.open()),
+        action('templates', 'Plantillas', () => templateManager.open()),
+        action('archive', 'Tarjetas archivadas', () => archiveDialog.open()),
+        action('view-board', 'Ver tablero', () => store.setActiveView('board')),
+        action('view-list', 'Ver lista', () => store.setActiveView('list')),
+        action('view-calendar', 'Ver calendario', () => store.setActiveView('calendar')),
+      ];
+      const boards: PaletteCommand[] = store.getBoards().map((candidate) => ({
+        id: `board:${candidate.id}`,
+        title: candidate.name,
+        group: 'Tableros',
+        ...(candidate.id === board.id ? { hint: 'Activo' } : {}),
+        run: () => {
+          const result = store.switchBoard(candidate.id);
+          if (!result.ok) toast.show(result.error.message, 'error');
+        },
+      }));
+      const cards: PaletteCommand[] = listRows(board, store.getFilters(), referenceDate).map((row) => ({
+        id: `task:${row.task.id}`,
+        title: row.task.title,
+        group: 'Tarjetas',
+        keywords: [row.columnTitle, ...row.labels.map((label) => label.name)],
+        hint: row.columnTitle,
+        run: () => taskDetail.open(row.task.id),
+      }));
+      const views: PaletteCommand[] = store.getSavedViews().map((view) => ({
+        id: `view:${view.id}`,
+        title: view.name,
+        group: 'Vistas',
+        run: () => {
+          const result = store.applySavedView(view.id);
+          if (!result.ok) toast.show(result.error.message, 'error');
+        },
+      }));
+      return [...actions, ...boards, ...cards, ...views];
+    },
+  });
+
   shell.prepend(toolbar.element);
   shell.append(
+    bulkBar.element,
+    palette.element,
     taskModal.element,
     boardManager.element,
     columnEditor.element,
@@ -157,13 +236,26 @@ export function App(store: BoardStore): HTMLElement {
     document.documentElement.dataset.theme = store.getTheme();
     toolbar.sync();
     const restoreFocus = boardContainer.contains(document.activeElement) ? rememberFocus() : null;
-    boardContainer.replaceChildren(
-      Board({
-        store,
-        onEditTask: handleEdit,
-        onDeleteTask: handleDelete,
-      }),
-    );
+    const view = store.getActiveView();
+    boardContainer.dataset.view = view;
+    if (view === 'list') {
+      boardContainer.replaceChildren(ListView({ store }));
+    } else if (view === 'calendar') {
+      const boardId = store.getActiveBoardId();
+      if (calendarCursor === null || calendarBoardId !== boardId) {
+        calendarCursor = createCalendarCursor(store.getReferenceDate());
+        calendarBoardId = boardId;
+      }
+      boardContainer.replaceChildren(CalendarView({ store, cursor: calendarCursor }));
+    } else {
+      boardContainer.replaceChildren(
+        Board({
+          store,
+          onEditTask: handleEdit,
+          onDeleteTask: handleDelete,
+        }),
+      );
+    }
     restoreFocus?.();
   };
 
@@ -186,8 +278,12 @@ export function App(store: BoardStore): HTMLElement {
       'focus-search': () => searchInput.focus(),
       undo: () => travel('undo'),
       redo: () => travel('redo'),
+      'command-palette': () => palette.open(),
+      'select-all': () => store.selectAllVisible(),
+      'clear-selection': () => store.clearSelection(),
     },
     () => document.querySelector('dialog[open]') !== null,
+    { hasSelection: () => store.getSelection().length > 0 },
   );
 
   // write-behind failures arrive out of band: the change itself was kept in memory
@@ -201,7 +297,11 @@ export function App(store: BoardStore): HTMLElement {
     if (
       previous.workspace === next.workspace &&
       previous.filters === next.filters &&
-      previous.theme === next.theme
+      previous.theme === next.theme &&
+      previous.activeView === next.activeView &&
+      previous.sort === next.sort &&
+      previous.savedViews === next.savedViews &&
+      previous.selection === next.selection
     ) {
       return;
     }

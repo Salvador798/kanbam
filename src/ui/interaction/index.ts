@@ -4,8 +4,9 @@ export { computeDropIndex, resolveStoreIndex } from './drop-position.ts';
 export type { CardRect } from './drop-position.ts';
 export { describeMove, resolveKeyboardMove } from './keyboard-move.ts';
 export type { KeyModifiers, MoveIntent } from './keyboard-move.ts';
-export { bindShortcuts, resolveShortcut } from './shortcuts.ts';
+export { COLLECTION_SELECTOR, bindShortcuts, resolveShortcut } from './shortcuts.ts';
 export type {
+  BindShortcutsOptions,
   KeydownTarget,
   ShortcutAction,
   ShortcutEventLike,

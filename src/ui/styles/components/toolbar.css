@@ -41,8 +41,8 @@
 
   /* grid areas place items; DOM order is the mobile visual order (row 1 then row 2) */
   display: grid;
-  grid-template-columns: auto minmax(0, 28rem) auto auto minmax(0, 1fr) auto auto;
-  grid-template-areas: 'brand search filters history . new more';
+  grid-template-columns: auto minmax(0, 28rem) auto auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'brand search filters history views . new more';
   align-items: center;
   column-gap: 0.75rem;
 
@@ -62,6 +62,11 @@
     grid-area: history;
   }
 
+  .toolbar-views {
+    grid-area: views;
+    min-width: 0;
+  }
+
   .toolbar-new {
     grid-area: new;
   }
@@ -74,7 +79,8 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
       'brand new more'
-      'search filters history';
+      'search filters history'
+      'views views views';
     gap: 0.5rem;
     padding-bottom: 0.75rem;
 
@@ -121,7 +127,7 @@
   &.filters-panel {
     left: 0;
     gap: 0.5rem;
-    width: 17rem;
+    width: 19rem;
 
     @media (max-width: 719px) {
       left: 0;

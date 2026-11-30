@@ -47,3 +47,5 @@ export type {
 
 export { THEME_STORAGE_KEY, createLocalStorageThemeRepository } from './theme.ts';
 export type { ThemeRepository } from './theme.ts';
+
+export { PREFERENCES_KEY_PREFIX, createLocalStoragePreferences } from './preferences.ts';

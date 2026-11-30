@@ -56,3 +56,53 @@ describe('TaskCard additions', () => {
     expect(card.querySelector('.task-estimate')?.textContent).toContain('5');
   });
 });
+
+describe('TaskCard selection', () => {
+  function renderSelectable(selected: boolean, onSelect = vi.fn(), onOpen = vi.fn()) {
+    const board = buildBoard([{ title: 'Alpha' }]);
+    const task = board.tasks[0];
+    if (!task) throw new Error('missing');
+    const card = TaskCard({
+      task,
+      labels: board.labels,
+      referenceDate: new Date('2026-03-10T12:00:00Z'),
+      onEdit: () => undefined,
+      onDelete: () => undefined,
+      onOpen,
+      selected,
+      onSelect,
+    });
+    document.body.replaceChildren(card);
+    return { card, task, onSelect, onOpen };
+  }
+
+  it('renders a labelled checkbox reflecting the selected state', () => {
+    const { card } = renderSelectable(true);
+    const box = card.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(box?.getAttribute('aria-label')).toBe('Seleccionar: Alpha');
+    expect(box?.checked).toBe(true);
+    expect(card.getAttribute('aria-selected')).toBe('true');
+    expect(card.classList.contains('selected')).toBe(true);
+  });
+
+  it('is unselected by default', () => {
+    const { card } = renderSelectable(false);
+    expect(card.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false);
+    expect(card.getAttribute('aria-selected')).toBe('false');
+  });
+
+  it('calls onSelect with extend=false on click and extend=true on Shift+click', () => {
+    const { card, task, onSelect, onOpen } = renderSelectable(false);
+    const box = card.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    box?.click();
+    box?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    expect(onSelect).toHaveBeenNthCalledWith(1, task, false);
+    expect(onSelect).toHaveBeenNthCalledWith(2, task, true);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('has no checkbox without onSelect', () => {
+    const { card } = render({});
+    expect(card.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+});
