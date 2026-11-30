@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "theme": "dark",
+  "tasks": [
+    {
+      "id": "l1",
+      "title": "Tarea uno",
+      "description": "Detalle",
+      "priority": "high",
+      "label": "Bug",
+      "columnId": "in-progress",
+      "createdAt": 1748779200000
+    },
+    {
+      "id": "l2",
+      "title": "Tarea dos",
+      "description": "",
+      "priority": "low",
+      "label": "bug",
+      "columnId": "todo",
+      "createdAt": 1748779300000
+    },
+    {
+      "id": "l3",
+      "title": "",
+      "description": "",
+      "priority": "low",
+      "label": "",
+      "columnId": "todo",
+      "createdAt": 1
+    }
+  ]
+}

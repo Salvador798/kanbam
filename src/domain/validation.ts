@@ -1,19 +1,27 @@
 import {
-  COLUMN_IDS,
+  BLOCK_REASON_MAX_LENGTH,
+  BOARD_NAME_MAX_LENGTH,
+  COLUMN_TITLE_MAX_LENGTH,
+  COMMENT_MAX_LENGTH,
   DESCRIPTION_MAX_LENGTH,
+  ESTIMATE_MAX,
+  LABEL_COLORS,
+  LABEL_NAME_MAX_LENGTH,
   MAX_TAGS_PER_TASK,
   PRIORITIES,
   SUBTASK_TITLE_MAX_LENGTH,
-  TAG_MAX_LENGTH,
+  TEMPLATE_NAME_MAX_LENGTH,
   TITLE_MAX_LENGTH,
-} from './types.ts';
+} from './model.ts';
 import type {
+  Board,
   ColumnId,
   DomainError,
   DomainErrorCode,
+  LabelColor,
   Priority,
   Result,
-} from './types.ts';
+} from './model.ts';
 
 function fail(code: DomainErrorCode, message: string, field?: string): Result<never, DomainError> {
   return {
@@ -22,27 +30,46 @@ function fail(code: DomainErrorCode, message: string, field?: string): Result<ne
   };
 }
 
-export function isValidColumnId(value: unknown): value is ColumnId {
-  return typeof value === 'string' && (COLUMN_IDS as readonly string[]).includes(value);
+export function isValidColumnId(board: Board, value: unknown): value is ColumnId {
+  return typeof value === 'string' && board.columns.some((column) => column.id === value);
 }
 
 export function isValidPriority(value: unknown): value is Priority {
   return typeof value === 'string' && (PRIORITIES as readonly string[]).includes(value);
 }
 
-export function validateTaskTitle(title: string): Result<string, DomainError> {
-  const trimmed = title.trim();
+export function isValidLabelColor(value: unknown): value is LabelColor {
+  return typeof value === 'string' && (LABEL_COLORS as readonly string[]).includes(value);
+}
+
+function trimmedText(
+  raw: string,
+  max: number,
+  codes: { empty: DomainErrorCode; tooLong: DomainErrorCode },
+  messages: { empty: string; tooLong: string },
+  field: string,
+): Result<string, DomainError> {
+  const trimmed = raw.trim();
   if (trimmed.length === 0) {
-    return fail('EMPTY_TITLE', 'El título de la tarea no puede estar vacío.', 'title');
+    return fail(codes.empty, messages.empty, field);
   }
-  if (trimmed.length > TITLE_MAX_LENGTH) {
-    return fail(
-      'TITLE_TOO_LONG',
-      `El título de la tarea no puede superar los ${TITLE_MAX_LENGTH} caracteres.`,
-      'title',
-    );
+  if (trimmed.length > max) {
+    return fail(codes.tooLong, messages.tooLong, field);
   }
   return { ok: true, value: trimmed };
+}
+
+export function validateTaskTitle(title: string): Result<string, DomainError> {
+  return trimmedText(
+    title,
+    TITLE_MAX_LENGTH,
+    { empty: 'EMPTY_TITLE', tooLong: 'TITLE_TOO_LONG' },
+    {
+      empty: 'El título de la tarea no puede estar vacío.',
+      tooLong: `El título de la tarea no puede superar los ${TITLE_MAX_LENGTH} caracteres.`,
+    },
+    'title',
+  );
 }
 
 export function validateDescription(description: string): Result<string, DomainError> {
@@ -56,25 +83,22 @@ export function validateDescription(description: string): Result<string, DomainE
   return { ok: true, value: description };
 }
 
-export function validateTags(tags: readonly string[]): Result<readonly string[], DomainError> {
+/** Validates label ids against `board.labels`; de-duplicates keeping first occurrence. */
+export function validateLabelIds(
+  board: Board,
+  labelIds: readonly string[],
+): Result<readonly string[], DomainError> {
+  const known = new Set(board.labels.map((label) => label.id));
   const seen = new Set<string>();
   const normalized: string[] = [];
 
-  for (const rawTag of tags) {
-    const trimmed = rawTag.trim();
-    if (trimmed.length === 0) {
-      return fail('INVALID_TAG', 'Las etiquetas no pueden estar vacías.', 'tags');
+  for (const labelId of labelIds) {
+    if (typeof labelId !== 'string' || !known.has(labelId)) {
+      return fail('LABEL_NOT_FOUND', 'Una de las etiquetas indicadas no existe.', 'labelIds');
     }
-    if (trimmed.length > TAG_MAX_LENGTH) {
-      return fail(
-        'INVALID_TAG',
-        `Cada etiqueta puede tener como máximo ${TAG_MAX_LENGTH} caracteres.`,
-        'tags',
-      );
-    }
-    if (!seen.has(trimmed)) {
-      seen.add(trimmed);
-      normalized.push(trimmed);
+    if (!seen.has(labelId)) {
+      seen.add(labelId);
+      normalized.push(labelId);
     }
   }
 
@@ -82,7 +106,7 @@ export function validateTags(tags: readonly string[]): Result<readonly string[],
     return fail(
       'TOO_MANY_TAGS',
       `Una tarea puede tener como máximo ${MAX_TAGS_PER_TASK} etiquetas.`,
-      'tags',
+      'labelIds',
     );
   }
 
@@ -90,18 +114,16 @@ export function validateTags(tags: readonly string[]): Result<readonly string[],
 }
 
 export function validateSubtaskTitle(title: string): Result<string, DomainError> {
-  const trimmed = title.trim();
-  if (trimmed.length === 0) {
-    return fail('EMPTY_SUBTASK_TITLE', 'El título de la subtarea no puede estar vacío.', 'subtasks');
-  }
-  if (trimmed.length > SUBTASK_TITLE_MAX_LENGTH) {
-    return fail(
-      'SUBTASK_TITLE_TOO_LONG',
-      `El título de la subtarea no puede superar los ${SUBTASK_TITLE_MAX_LENGTH} caracteres.`,
-      'subtasks',
-    );
-  }
-  return { ok: true, value: trimmed };
+  return trimmedText(
+    title,
+    SUBTASK_TITLE_MAX_LENGTH,
+    { empty: 'EMPTY_SUBTASK_TITLE', tooLong: 'SUBTASK_TITLE_TOO_LONG' },
+    {
+      empty: 'El título de la subtarea no puede estar vacío.',
+      tooLong: `El título de la subtarea no puede superar los ${SUBTASK_TITLE_MAX_LENGTH} caracteres.`,
+    },
+    'subtasks',
+  );
 }
 
 export function validateWipLimit(wipLimit: number | null): Result<number | null, DomainError> {
@@ -116,4 +138,96 @@ export function validateWipLimit(wipLimit: number | null): Result<number | null,
     );
   }
   return { ok: true, value: wipLimit };
+}
+
+export function validateEstimate(estimate: number | null): Result<number | null, DomainError> {
+  if (estimate === null) {
+    return { ok: true, value: null };
+  }
+  if (typeof estimate !== 'number' || !Number.isFinite(estimate) || estimate <= 0 || estimate > ESTIMATE_MAX) {
+    return fail(
+      'INVALID_ESTIMATE',
+      `La estimación debe ser un número mayor que 0 y menor o igual a ${ESTIMATE_MAX}.`,
+      'estimate',
+    );
+  }
+  return { ok: true, value: estimate };
+}
+
+export function validateColumnTitle(title: string): Result<string, DomainError> {
+  return trimmedText(
+    title,
+    COLUMN_TITLE_MAX_LENGTH,
+    { empty: 'EMPTY_COLUMN_TITLE', tooLong: 'COLUMN_TITLE_TOO_LONG' },
+    {
+      empty: 'El título de la columna no puede estar vacío.',
+      tooLong: `El título de la columna no puede superar los ${COLUMN_TITLE_MAX_LENGTH} caracteres.`,
+    },
+    'title',
+  );
+}
+
+export function validateLabelName(name: string): Result<string, DomainError> {
+  return trimmedText(
+    name,
+    LABEL_NAME_MAX_LENGTH,
+    { empty: 'EMPTY_LABEL_NAME', tooLong: 'LABEL_NAME_TOO_LONG' },
+    {
+      empty: 'El nombre de la etiqueta no puede estar vacío.',
+      tooLong: `El nombre de la etiqueta no puede superar los ${LABEL_NAME_MAX_LENGTH} caracteres.`,
+    },
+    'name',
+  );
+}
+
+export function validateBoardName(name: string): Result<string, DomainError> {
+  return trimmedText(
+    name,
+    BOARD_NAME_MAX_LENGTH,
+    { empty: 'EMPTY_BOARD_NAME', tooLong: 'BOARD_NAME_TOO_LONG' },
+    {
+      empty: 'El nombre del tablero no puede estar vacío.',
+      tooLong: `El nombre del tablero no puede superar los ${BOARD_NAME_MAX_LENGTH} caracteres.`,
+    },
+    'name',
+  );
+}
+
+export function validateTemplateName(name: string): Result<string, DomainError> {
+  return trimmedText(
+    name,
+    TEMPLATE_NAME_MAX_LENGTH,
+    { empty: 'EMPTY_TEMPLATE_NAME', tooLong: 'TEMPLATE_NAME_TOO_LONG' },
+    {
+      empty: 'El nombre de la plantilla no puede estar vacío.',
+      tooLong: `El nombre de la plantilla no puede superar los ${TEMPLATE_NAME_MAX_LENGTH} caracteres.`,
+    },
+    'name',
+  );
+}
+
+export function validateComment(body: string): Result<string, DomainError> {
+  return trimmedText(
+    body,
+    COMMENT_MAX_LENGTH,
+    { empty: 'EMPTY_COMMENT', tooLong: 'COMMENT_TOO_LONG' },
+    {
+      empty: 'El comentario no puede estar vacío.',
+      tooLong: `El comentario no puede superar los ${COMMENT_MAX_LENGTH} caracteres.`,
+    },
+    'body',
+  );
+}
+
+export function validateBlockReason(reason: string): Result<string, DomainError> {
+  return trimmedText(
+    reason,
+    BLOCK_REASON_MAX_LENGTH,
+    { empty: 'INVALID_BLOCK_REASON', tooLong: 'INVALID_BLOCK_REASON' },
+    {
+      empty: 'El motivo del bloqueo no puede estar vacío.',
+      tooLong: `El motivo del bloqueo no puede superar los ${BLOCK_REASON_MAX_LENGTH} caracteres.`,
+    },
+    'reason',
+  );
 }

@@ -53,7 +53,6 @@ export function App(store: BoardStore): HTMLElement {
     onSaved: (mode) => {
       toast.show(mode === 'create' ? 'Tarjeta creada.' : 'Cambios guardados.', 'success');
     },
-    onWarning: (message) => toast.show(message, 'error'),
   });
 
   const handleRequestResetDemo = () => {
@@ -149,7 +148,23 @@ export function App(store: BoardStore): HTMLElement {
     () => document.querySelector('dialog[open]') !== null,
   );
 
-  store.subscribe(render);
+  // write-behind failures arrive out of band: the change itself was kept in memory
+  store.onPersistError((error) => toast.show(error.message, 'error'));
+
+  // saving status changes alone must not rebuild the board (it would drop focus and scroll)
+  let rendered = store.getState();
+  store.subscribe((next) => {
+    const previous = rendered;
+    rendered = next;
+    if (
+      previous.workspace === next.workspace &&
+      previous.filters === next.filters &&
+      previous.theme === next.theme
+    ) {
+      return;
+    }
+    render();
+  });
   render();
 
   const startupWarning = store.getStartupWarning();

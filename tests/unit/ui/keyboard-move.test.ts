@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeMove, resolveKeyboardMove } from '../../../src/ui/interaction/keyboard-move.ts';
-import type { BoardState, ColumnId, Task } from '../../../src/domain/index.ts';
-import { DEFAULT_COLUMNS } from '../../../src/domain/index.ts';
+import type { Board, ColumnId, Task } from '../../../src/domain/index.ts';
+import { emptyBoard } from '../../support/v3.ts';
 
 function task(id: string, columnId: ColumnId, order: number, title = `T ${id}`): Task {
   return {
@@ -11,16 +11,20 @@ function task(id: string, columnId: ColumnId, order: number, title = `T ${id}`):
     columnId,
     order,
     priority: 'medium',
-    tags: [],
+    labelIds: [],
     dueDate: null,
+    startDate: null,
+    estimate: null,
+    blocked: null,
+    archivedAt: null,
     subtasks: [],
+    comments: [],
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   };
 }
 
-const board: BoardState = {
-  columns: DEFAULT_COLUMNS,
+const board: Board = emptyBoard({
   tasks: [
     task('a', 'todo', 0),
     task('b', 'todo', 1),
@@ -28,7 +32,7 @@ const board: BoardState = {
     task('d', 'in_progress', 0),
     task('e', 'done', 0, 'Final'),
   ],
-};
+});
 const alt = { altKey: true };
 
 describe('resolveKeyboardMove', () => {
@@ -107,6 +111,38 @@ describe('describeMove', () => {
   it('falls back for unknown tasks', () => {
     expect(describeMove(board, 'zzz', { type: 'reorder', columnId: 'todo', toIndex: 0 })).toBe(
       'Tarea no encontrada',
+    );
+  });
+});
+
+describe('dynamic columns', () => {
+  const custom: Board = emptyBoard({
+    columns: [
+      { id: 'c1', title: 'Ideas', wipLimit: null, isDone: false },
+      { id: 'c2', title: 'Diseño', wipLimit: null, isDone: false },
+      { id: 'c3', title: 'QA', wipLimit: null, isDone: false },
+      { id: 'c4', title: 'Listo', wipLimit: null, isDone: false },
+      { id: 'c5', title: 'Archivo', wipLimit: null, isDone: true },
+    ],
+    tasks: [task('x', 'c3', 0, 'Pieza')],
+  });
+
+  it('follows the board column order, not any fixed id list', () => {
+    expect(resolveKeyboardMove(custom, 'x', 'ArrowRight', alt)).toEqual({
+      type: 'move',
+      toColumnId: 'c4',
+      toIndex: 0,
+    });
+    expect(resolveKeyboardMove(custom, 'x', 'ArrowLeft', alt)).toEqual({
+      type: 'move',
+      toColumnId: 'c2',
+      toIndex: 0,
+    });
+  });
+
+  it('announces the custom column title', () => {
+    expect(describeMove(custom, 'x', { type: 'move', toColumnId: 'c5', toIndex: 0 })).toBe(
+      '«Pieza» movida a Archivo, posición 1 de 1',
     );
   });
 });

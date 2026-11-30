@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 2,
+  "updatedAt": "2026-03-10T12:00:00.000Z",
+  "board": {
+    "columns": [
+      {
+        "id": "todo",
+        "title": "Por hacer",
+        "order": 0,
+        "wipLimit": null
+      },
+      {
+        "id": "in_progress",
+        "title": "En progreso",
+        "order": 1,
+        "wipLimit": 3
+      },
+      {
+        "id": "in_review",
+        "title": "En revisión",
+        "order": 2,
+        "wipLimit": 2
+      },
+      {
+        "id": "done",
+        "title": "Completado",
+        "order": 3,
+        "wipLimit": null
+      }
+    ],
+    "tasks": [
+      {
+        "id": "seed-1",
+        "title": "Diseñar el flujo de bienvenida",
+        "description": "Definir los pasos que verá una persona al abrir el tablero por primera vez.",
+        "columnId": "todo",
+        "order": 0,
+        "priority": "medium",
+        "tags": [
+          "UI",
+          "Docs"
+        ],
+        "dueDate": "2026-03-20",
+        "subtasks": [],
+        "createdAt": "2026-03-10T12:00:00.000Z",
+        "updatedAt": "2026-03-10T12:00:00.000Z"
+      },
+      {
+        "id": "seed-2",
+        "title": "Documentar la arquitectura por capas",
+        "description": "Explicar la separación entre dominio, infraestructura y presentación.",
+        "columnId": "todo",
+        "order": 1,
+        "priority": "low",
+        "tags": [
+          "Docs"
+        ],
+        "dueDate": null,
+        "subtasks": [],
+        "createdAt": "2026-03-10T12:00:00.000Z",
+        "updatedAt": "2026-03-10T12:00:00.000Z"
+      },
+      {
+        "id": "seed-3",
+        "title": "Implementar arrastrar y soltar",
+        "description": "Permitir mover tarjetas entre columnas con ratón, teclado y pantalla táctil.",
+        "columnId": "in_progress",
+        "order": 0,
+        "priority": "high",
+        "tags": [
+          "Feature",
+          "UI"
+        ],
+        "dueDate": "2026-03-12",
+        "subtasks": [
+          {
+            "id": "seed-3-sub-1",
+            "title": "Soportar eventos de puntero",
+            "completed": true
+          },
+          {
+            "id": "seed-3-sub-2",
+            "title": "Añadir alternativa con teclado",
+            "completed": false
+          },
+          {
+            "id": "seed-3-sub-3",
+            "title": "Anunciar el movimiento a lectores de pantalla",
+            "completed": false
+          }
+        ],
+        "createdAt": "2026-03-10T12:00:00.000Z",
+        "updatedAt": "2026-03-10T12:00:00.000Z"
+      },
+      {
+        "id": "seed-4",
+        "title": "Corregir el desbordamiento en columnas largas",
+        "description": "Las columnas con muchas tarjetas pierden el desplazamiento vertical.",
+        "columnId": "in_progress",
+        "order": 1,
+        "priority": "medium",
+        "tags": [
+          "Bug"
+        ],
+        "dueDate": "2026-03-08",
+        "subtasks": [],
+        "createdAt": "2026-03-10T12:00:00.000Z",
+        "updatedAt": "2026-03-10T12:00:00.000Z"
+      },
+      {
+        "id": "seed-5",
+        "title": "Revisar las pruebas del repositorio local",
+        "description": "Validar la migración de esquemas y la recuperación ante datos corruptos.",
+        "columnId": "in_review",
+        "order": 0,
+        "priority": "high",
+        "tags": [
+          "Testing"
+        ],
+        "dueDate": "2026-03-17",
+        "subtasks": [
+          {
+            "id": "seed-5-sub-1",
+            "title": "Cubrir migraciones desde versiones anteriores",
+            "completed": true
+          },
+          {
+            "id": "seed-5-sub-2",
+            "title": "Simular cuota de almacenamiento agotada",
+            "completed": false
+          }
+        ],
+        "createdAt": "2026-03-10T12:00:00.000Z",
+        "updatedAt": "2026-03-10T12:00:00.000Z"
+      },
+      {
+        "id": "seed-6",
+        "title": "Configurar el entorno de desarrollo",
+        "description": "Dejar listo el proyecto con TypeScript estricto y pruebas automatizadas.",
+        "columnId": "done",
+        "order": 0,
+        "priority": "low",
+        "tags": [
+          "Refactor"
+        ],
+        "dueDate": "2026-03-05",
+        "subtasks": [
+          {
+            "id": "seed-6-sub-1",
+            "title": "Activar el modo estricto",
+            "completed": true
+          }
+        ],
+        "createdAt": "2026-03-10T12:00:00.000Z",
+        "updatedAt": "2026-03-10T12:00:00.000Z"
+      },
+      {
+        "id": "seed-7",
+        "title": "Definir el modelo de dominio del tablero",
+        "description": "Modelar columnas, límites WIP, subtareas y fechas límite.",
+        "columnId": "done",
+        "order": 1,
+        "priority": "medium",
+        "tags": [
+          "Feature",
+          "Docs"
+        ],
+        "dueDate": "2026-03-24",
+        "subtasks": [],
+        "createdAt": "2026-03-10T12:00:00.000Z",
+        "updatedAt": "2026-03-10T12:00:00.000Z"
+      }
+    ]
+  }
+}

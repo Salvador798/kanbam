@@ -20,6 +20,24 @@
   --brick-on-ink: #f08a7c; /* brick accent drawn over the inverted toast */
   --overlay: rgb(29 35 33 / 0.4);
 
+  /* label palette (LabelColor keys); every bg/fg pair is >= 4.5:1 */
+  --label-red-bg: #fde3e0;
+  --label-red-fg: #8a1f12;
+  --label-orange-bg: #fde8d0;
+  --label-orange-fg: #7a3a00;
+  --label-yellow-bg: #f8efbd;
+  --label-yellow-fg: #5e4a00;
+  --label-green-bg: #d8f0d9;
+  --label-green-fg: #1c5a22;
+  --label-teal-bg: #cdeeee;
+  --label-teal-fg: #0b5a5a;
+  --label-blue-bg: #dbe6fc;
+  --label-blue-fg: #1d3f9e;
+  --label-purple-bg: #e9ddf8;
+  --label-purple-fg: #5a2a99;
+  --label-gray-bg: #e3e5e2;
+  --label-gray-fg: #3a413d;
+
   --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
   --radius-card: 6px;
   --radius-dialog: 8px;
@@ -43,4 +61,21 @@
   --amber: #e3b341;
   --brick-on-ink: #a8392c;
   --overlay: rgb(22 26 25 / 0.6);
+
+  --label-red-bg: #4a1f1a;
+  --label-red-fg: #ffb4a8;
+  --label-orange-bg: #4a2c10;
+  --label-orange-fg: #ffc58a;
+  --label-yellow-bg: #433a0c;
+  --label-yellow-fg: #f2dc7a;
+  --label-green-bg: #1c3d20;
+  --label-green-fg: #9fe0a4;
+  --label-teal-bg: #0f3f3f;
+  --label-teal-fg: #86dede;
+  --label-blue-bg: #1b2f5e;
+  --label-blue-fg: #a9c0ff;
+  --label-purple-bg: #3a2563;
+  --label-purple-fg: #d0b6ff;
+  --label-gray-bg: #2c3331;
+  --label-gray-fg: #c8cfca;
 }

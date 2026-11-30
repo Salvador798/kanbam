@@ -1,12 +1,12 @@
 import {
   DUE_DATE_STATUS_LABELS,
   DUE_SOON_THRESHOLD_DAYS,
-} from './types.ts';
+} from './model.ts';
 import type {
   DomainError,
   DueDateEvaluation,
   Result,
-} from './types.ts';
+} from './model.ts';
 
 const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_PER_DAY = 86_400_000;
@@ -40,19 +40,10 @@ function parseCalendarDateToUtcMs(value: string): number | null {
   return utcMs;
 }
 
-function getCurrentUtcMidnightMs(): number {
-  const now = new Date();
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-}
-
-function resolveReferenceUtcMs(referenceDate?: Date | string): number {
-  if (referenceDate === undefined) {
-    return getCurrentUtcMidnightMs();
-  }
-
+function resolveReferenceUtcMs(referenceDate: Date | string): number | null {
   if (referenceDate instanceof Date) {
     if (Number.isNaN(referenceDate.getTime())) {
-      return getCurrentUtcMidnightMs();
+      return null;
     }
     return Date.UTC(
       referenceDate.getUTCFullYear(),
@@ -68,7 +59,7 @@ function resolveReferenceUtcMs(referenceDate?: Date | string): number {
 
   const parsed = new Date(referenceDate);
   if (Number.isNaN(parsed.getTime())) {
-    return getCurrentUtcMidnightMs();
+    return null;
   }
 
   return Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate());
@@ -93,9 +84,28 @@ export function validateDueDate(dueDate: string | null): Result<string | null, D
   return { ok: true, value: dueDate };
 }
 
+export function validateStartDate(startDate: string | null): Result<string | null, DomainError> {
+  if (startDate === null) {
+    return { ok: true, value: null };
+  }
+
+  if (typeof startDate !== 'string' || parseCalendarDateToUtcMs(startDate) === null) {
+    return {
+      ok: false,
+      error: {
+        code: 'INVALID_START_DATE',
+        message: 'La fecha de inicio debe tener el formato válido AAAA-MM-DD.',
+        field: 'startDate',
+      },
+    };
+  }
+
+  return { ok: true, value: startDate };
+}
+
 export function getDueDateEvaluation(
   dueDate: string | null,
-  referenceDate?: Date | string,
+  referenceDate: Date | string,
 ): DueDateEvaluation {
   if (dueDate === null) {
     return {
@@ -115,6 +125,9 @@ export function getDueDateEvaluation(
   }
 
   const refUtcMs = resolveReferenceUtcMs(referenceDate);
+  if (refUtcMs === null) {
+    return { status: 'none', label: DUE_DATE_STATUS_LABELS.none, daysRemaining: null };
+  }
   const daysRemaining = Math.round((dueUtcMs - refUtcMs) / MS_PER_DAY);
 
   if (daysRemaining < 0) {

@@ -1,11 +1,13 @@
-import type { ColumnDefinition, Task, WipEvaluation } from '../../domain/index.ts';
+import type { Column as ColumnModel, Label, Task, WipEvaluation } from '../../domain/index.ts';
 import type { MoveAction } from '../interaction/index.ts';
 import { el } from '../utils/dom.ts';
 import { getWipView } from '../view-model.ts';
 import { TaskCard } from './TaskCard.ts';
 
 export interface ColumnProps {
-  column: ColumnDefinition;
+  column: ColumnModel;
+  labels: readonly Label[];
+  referenceDate: Date;
   tasks: readonly Task[];
   wip: WipEvaluation;
   hasActiveFilters: boolean;
@@ -16,6 +18,8 @@ export interface ColumnProps {
 
 export function Column({
   column,
+  labels,
+  referenceDate,
   tasks,
   wip,
   hasActiveFilters,
@@ -75,6 +79,8 @@ export function Column({
         TaskCard({
           task,
           columnTitle: column.title,
+          labels,
+          referenceDate,
           onEdit: onEditTask,
           onDelete: onDeleteTask,
           moves: getMoves?.(task),

@@ -12,13 +12,12 @@ import {
   validateDescription,
   validateDueDate,
   validateSubtaskTitle,
-  validateTags,
   validateTaskTitle,
 } from '../../domain/index.ts';
 import type { ColumnId, Subtask, Task } from '../../domain/index.ts';
 import { appendOptions, el, htmlToElement, requireElement, setFieldError } from '../utils/dom.ts';
 import { rememberFocus } from '../utils/focus.ts';
-import { addTagsFromText, removeTag } from '../view-model.ts';
+import { addTagsFromText, labelsOf, removeTag } from '../view-model.ts';
 
 export interface TaskModalHandle {
   element: HTMLDialogElement;
@@ -31,8 +30,6 @@ export interface TaskModalHandle {
 export interface TaskModalProps {
   store: BoardStore;
   onSaved?: (mode: 'create' | 'edit') => void;
-  /** Called when a change was applied in memory but could not be persisted. */
-  onWarning?: (message: string) => void;
 }
 
 interface DraftSubtask {
@@ -122,7 +119,7 @@ const TEMPLATE = `
   </dialog>
 `;
 
-export function createTaskModal({ store, onSaved, onWarning }: TaskModalProps): TaskModalHandle {
+export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHandle {
   const dialog = htmlToElement<HTMLDialogElement>(TEMPLATE);
   const query = <T extends Element>(selector: string): T => requireElement<T>(dialog, selector);
 
@@ -157,10 +154,15 @@ export function createTaskModal({ store, onSaved, onWarning }: TaskModalProps): 
     priorityInput,
     PRIORITIES.map((value) => ({ value, label: PRIORITY_LABELS[value] })),
   );
-  appendOptions(
-    columnInput,
-    store.getColumns().map((column) => ({ value: column.id, label: column.title })),
-  );
+  /** Columns are dynamic: the select is rebuilt from the active board on every open. */
+  const renderColumnOptions = () => {
+    columnInput.replaceChildren();
+    appendOptions(
+      columnInput,
+      store.getColumns().map((column) => ({ value: column.id, label: column.title })),
+    );
+  };
+  renderColumnOptions();
 
   let editingTaskId: string | null = null;
   let tags: readonly string[] = [];
@@ -181,15 +183,8 @@ export function createTaskModal({ store, onSaved, onWarning }: TaskModalProps): 
     setFormError(null);
   };
 
-  /** Returns an error message to display, or null when applied (warning when not persisted). */
-  const outcome = (result: StoreResult): string | null => {
-    if (result.ok) return null;
-    if (result.error.applied) {
-      onWarning?.(result.error.message);
-      return null;
-    }
-    return result.error.message;
-  };
+  /** Returns an error message to display, or null when applied. */
+  const outcome = (result: StoreResult): string | null => (result.ok ? null : result.error.message);
 
   // ---- tags ----------------------------------------------------------------------------
 
@@ -417,8 +412,9 @@ export function createTaskModal({ store, onSaved, onWarning }: TaskModalProps): 
     clearErrors();
   };
 
-  const openCreate = (defaultColumn: ColumnId = 'todo') => {
+  const openCreate = (defaultColumn?: ColumnId) => {
     if (dialog.open) return;
+    renderColumnOptions();
     editingTaskId = null;
     tags = [];
     draftSubtasks = [];
@@ -426,14 +422,15 @@ export function createTaskModal({ store, onSaved, onWarning }: TaskModalProps): 
     submitBtn.textContent = 'Crear tarjeta';
     resetFields();
     priorityInput.value = 'medium';
-    columnInput.value = defaultColumn;
+    columnInput.value = defaultColumn ?? store.getColumns()[0]?.id ?? '';
     present();
   };
 
   const openEdit = (task: Task) => {
     if (dialog.open) return;
     editingTaskId = task.id;
-    tags = task.tags;
+    renderColumnOptions();
+    tags = labelsOf(task, store.getLabels()).map((label) => label.name);
     heading.textContent = 'Editar tarjeta';
     submitBtn.textContent = 'Guardar cambios';
     resetFields();
@@ -477,28 +474,31 @@ export function createTaskModal({ store, onSaved, onWarning }: TaskModalProps): 
 
     const title = validateTaskTitle(titleInput.value);
     const description = validateDescription(descInput.value.trim());
-    const tagCheck = validateTags(tags);
     const dueDate = validateDueDate(dueInput.value === '' ? null : dueInput.value);
     const priority = priorityInput.value;
     const columnId = columnInput.value;
 
     setError('title', title.ok ? null : title.error.message);
     setError('description', description.ok ? null : description.error.message);
-    setError('tags', tagCheck.ok ? null : tagCheck.error.message);
     setError('dueDate', dueDate.ok ? null : dueDate.error.message);
 
     if (!title.ok) return void titleInput.focus();
     if (!description.ok) return void descInput.focus();
-    if (!tagCheck.ok) return void tagInput.focus();
     if (!dueDate.ok) return void dueInput.focus();
-    if (!isValidPriority(priority) || !isValidColumnId(columnId)) return;
+    if (!isValidPriority(priority) || !isValidColumnId(store.getBoard(), columnId)) return;
+
+    const resolved = store.resolveLabelNames(tags);
+    if (!resolved.ok) {
+      setError('tags', resolved.error.message);
+      return void tagInput.focus();
+    }
 
     const payload = {
       title: title.value,
       description: description.value,
       priority,
       columnId,
-      tags: tagCheck.value,
+      labelIds: resolved.value,
       dueDate: dueDate.value,
     };
 
@@ -515,12 +515,7 @@ export function createTaskModal({ store, onSaved, onWarning }: TaskModalProps): 
         : store.updateTask(editingTaskId, payload);
 
     if (!result.ok) {
-      if (!result.error.applied) {
-        setFormError(result.error.message);
-        return;
-      }
-      close();
-      onWarning?.(result.error.message);
+      setFormError(result.error.message);
       return;
     }
 

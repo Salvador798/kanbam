@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BoardState } from '../../../src/domain/index.ts';
+import type { Board } from '../../../src/domain/index.ts';
+import type { StoreState } from '../../../src/application/index.ts';
 import { createTestStore } from './support.ts';
 
 function deepFreeze<T>(value: T): T {
@@ -19,8 +20,9 @@ describe('store subscription', () => {
     store.addTask({ title: 'B' });
 
     expect(listener).toHaveBeenCalledTimes(1);
-    const state = listener.mock.calls[0]?.[0];
-    expect(state.board.tasks.map((task: { title: string }) => task.title)).toEqual(['A', 'B']);
+    const state: StoreState | undefined = listener.mock.calls[0]?.[0];
+    if (!state) throw new Error('listener not called');
+    expect(state.board.tasks.map((task) => task.title)).toEqual(['A', 'B']);
     expect(state).toBe(store.getState());
   });
 
@@ -41,6 +43,7 @@ describe('store subscription', () => {
     const { store } = createTestStore([{ title: 'A' }, { title: 'B' }]);
     const before = deepFreeze(store.getState());
     const snapshot = structuredClone(before.board);
+    const workspaceSnapshot = structuredClone(before.workspace);
     const first = store.getColumnTasks('todo')[0];
     if (!first) throw new Error('missing task');
 
@@ -51,6 +54,7 @@ describe('store subscription', () => {
     store.undo();
 
     expect(before.board).toEqual(snapshot);
+    expect(before.workspace).toEqual(workspaceSnapshot);
     expect(store.getState()).not.toBe(before);
   });
 
@@ -144,9 +148,9 @@ describe('WIP evaluations', () => {
 });
 
 describe('undo / redo', () => {
-  it('undoes and redoes every kind of mutation, persisting and notifying', () => {
-    const { store, persistence } = createTestStore([{ title: 'A' }, { title: 'B' }]);
-    const original: BoardState = store.getBoard();
+  it('undoes and redoes every kind of mutation, persisting and notifying', async () => {
+    const { store, repository } = createTestStore([{ title: 'A' }, { title: 'B' }]);
+    const original: Board = store.getBoard();
     const a = store.getColumnTasks('todo')[0];
     if (!a) throw new Error('missing task');
 
@@ -159,16 +163,19 @@ describe('undo / redo', () => {
     const final = store.getBoard();
     const listener = vi.fn();
     store.subscribe(listener);
-    const savesBefore = persistence.saved.length;
+    await store.flush();
+    const commitsBefore = repository.commits.length;
 
     while (store.canUndo()) expect(store.undo().ok).toBe(true);
-    expect(store.getBoard()).toEqual(original);
-    expect(persistence.saved.at(-1)).toEqual(original);
-    expect(persistence.saved.length).toBeGreaterThan(savesBefore);
+    expect(store.getBoard().tasks).toEqual(original.tasks);
+    expect(store.getBoard().rev).toBeGreaterThan(final.rev);
+    await store.flush();
+    expect(repository.snapshot().workspace.boards[0]?.tasks).toEqual(original.tasks);
+    expect(repository.commits.length).toBeGreaterThan(commitsBefore);
     expect(listener).toHaveBeenCalled();
 
     while (store.canRedo()) expect(store.redo().ok).toBe(true);
-    expect(store.getBoard()).toEqual(final);
+    expect(store.getBoard().tasks).toEqual(final.tasks);
   });
 
   it('notifies exactly once per undo and redo and reports flags', () => {
@@ -226,13 +233,14 @@ describe('undo / redo', () => {
     expect(store.canUndo()).toBe(false);
   });
 
-  it('keeps a mutation in history when only persisting failed', () => {
-    const { store, persistence } = createTestStore([{ title: 'A' }]);
-    persistence.failSaves = true;
+  it('keeps a mutation in history when only persisting failed', async () => {
+    const { store, repository } = createTestStore([{ title: 'A' }]);
+    repository.failNext({ code: 'WRITE_FAILED', message: 'disk full' });
 
     const result = store.addTask({ title: 'B' });
+    await store.flush();
 
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(true);
     expect(store.canUndo()).toBe(true);
   });
 
@@ -250,9 +258,11 @@ describe('undo / redo', () => {
     expect(store.getBoard().tasks).toHaveLength(10);
   });
 
-  it('resets history on import and on demo restore', () => {
+  it('resets history on import and on demo restore', async () => {
     const { store } = createTestStore([{ title: 'A' }]);
-    const json = store.exportJson();
+    const exported = await store.exportJson();
+    if (!exported.ok) throw new Error(exported.error.message);
+    const json = exported.value;
     store.addTask({ title: 'B' });
     store.undo();
     expect(store.canUndo() || store.canRedo()).toBe(true);

@@ -4,16 +4,17 @@ import type { DueDateStatus, Priority, Task } from '../domain/index.ts';
 export interface BoardFilters {
   readonly search: string;
   readonly priority: Priority | 'all';
-  readonly tag: string;
+  /** Label id, or `ALL_LABELS`. */
+  readonly labelId: string;
   readonly dueStatus: DueDateStatus | 'all';
 }
 
-export const ALL_TAGS = 'all';
+export const ALL_LABELS = 'all';
 
 export const DEFAULT_FILTERS: BoardFilters = {
   search: '',
   priority: 'all',
-  tag: ALL_TAGS,
+  labelId: ALL_LABELS,
   dueStatus: 'all',
 };
 
@@ -21,7 +22,7 @@ export function hasActiveFilters(filters: BoardFilters): boolean {
   return (
     filters.search.trim() !== '' ||
     filters.priority !== 'all' ||
-    filters.tag !== ALL_TAGS ||
+    filters.labelId !== ALL_LABELS ||
     filters.dueStatus !== 'all'
   );
 }
@@ -37,21 +38,21 @@ function matchesSearch(task: Task, query: string): boolean {
   return haystacks.some((text) => normalizeText(text).includes(query));
 }
 
-function matchesDueStatus(task: Task, status: BoardFilters['dueStatus'], referenceDate?: Date): boolean {
+function matchesDueStatus(task: Task, status: BoardFilters['dueStatus'], referenceDate: Date): boolean {
   return status === 'all' || getDueDateEvaluation(task.dueDate, referenceDate).status === status;
 }
 
 export function filterTasks(
   tasks: readonly Task[],
   filters: BoardFilters,
-  referenceDate?: Date,
+  referenceDate: Date,
 ): readonly Task[] {
   const query = normalizeText(filters.search.trim());
 
   return tasks.filter(
     (task) =>
       (filters.priority === 'all' || task.priority === filters.priority) &&
-      (filters.tag === ALL_TAGS || task.tags.includes(filters.tag)) &&
+      (filters.labelId === ALL_LABELS || task.labelIds.includes(filters.labelId)) &&
       matchesDueStatus(task, filters.dueStatus, referenceDate) &&
       matchesSearch(task, query),
   );

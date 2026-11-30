@@ -1,9 +1,17 @@
 import type { BoardStore } from '../../application/index.ts';
-import type { Task } from '../../domain/index.ts';
+import type { Task, WipEvaluation } from '../../domain/index.ts';
 import { htmlToElement } from '../utils/dom.ts';
 import { MOVE_ACTIONS, resolveKeyboardMove } from '../interaction/index.ts';
 import type { MoveAction } from '../interaction/index.ts';
 import { Column } from './Column.ts';
+
+const EMPTY_WIP: WipEvaluation = {
+  status: 'unlimited',
+  count: 0,
+  limit: null,
+  isAtOrOverLimit: false,
+  wouldExceedOnAdd: false,
+};
 
 export interface BoardProps {
   store: BoardStore;
@@ -15,6 +23,8 @@ export function Board({ store, onEditTask, onDeleteTask }: BoardProps): HTMLElem
   const main = htmlToElement('<main class="board" aria-label="Tablero Kanban"></main>');
   const hasActiveFilters = store.hasActiveFilters();
   const wip = store.getState().wip;
+  const labels = store.getLabels();
+  const referenceDate = store.getReferenceDate();
 
   const board = store.getBoard();
   const getMoves = (task: Task): Record<MoveAction, boolean> => {
@@ -32,8 +42,10 @@ export function Board({ store, onEditTask, onDeleteTask }: BoardProps): HTMLElem
     ...store.getColumns().map((column) =>
       Column({
         column,
+        labels,
+        referenceDate,
         tasks: store.getVisibleColumnTasks(column.id),
-        wip: wip[column.id],
+        wip: wip[column.id] ?? EMPTY_WIP,
         hasActiveFilters,
         onEditTask,
         onDeleteTask,

@@ -17,8 +17,15 @@ export interface SelectOption {
   readonly label: string;
 }
 
+export function createOption(label: string, value: string): HTMLOptionElement {
+  const option = document.createElement('option');
+  option.value = value;
+  option.textContent = label;
+  return option;
+}
+
 export function appendOptions(select: HTMLSelectElement, options: readonly SelectOption[]): void {
-  select.append(...options.map((option) => new Option(option.label, option.value)));
+  select.append(...options.map((option) => createOption(option.label, option.value)));
 }
 
 export function requireElement<T extends Element>(root: ParentNode, selector: string): T {
