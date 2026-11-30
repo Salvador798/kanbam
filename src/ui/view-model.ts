@@ -86,6 +86,9 @@ export function describeTask(
   if (due) parts.push(`Fecha límite: ${due.text}`);
   const summary = getSubtaskSummary(task);
   if (summary !== null) parts.push(`Subtareas completadas ${summary}`);
+  if (task.blocked !== null) parts.push(`Bloqueada: ${task.blocked.reason}`);
+  if (task.comments.length > 0) parts.push(`Comentarios: ${task.comments.length}`);
+  if (task.estimate !== null) parts.push(`Estimación: ${task.estimate}`);
   return parts.join('. ');
 }
 

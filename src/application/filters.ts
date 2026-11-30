@@ -7,6 +7,7 @@ export interface BoardFilters {
   /** Label id, or `ALL_LABELS`. */
   readonly labelId: string;
   readonly dueStatus: DueDateStatus | 'all';
+  readonly blocked: 'all' | 'blocked' | 'unblocked';
 }
 
 export const ALL_LABELS = 'all';
@@ -16,6 +17,7 @@ export const DEFAULT_FILTERS: BoardFilters = {
   priority: 'all',
   labelId: ALL_LABELS,
   dueStatus: 'all',
+  blocked: 'all',
 };
 
 export function hasActiveFilters(filters: BoardFilters): boolean {
@@ -23,7 +25,8 @@ export function hasActiveFilters(filters: BoardFilters): boolean {
     filters.search.trim() !== '' ||
     filters.priority !== 'all' ||
     filters.labelId !== ALL_LABELS ||
-    filters.dueStatus !== 'all'
+    filters.dueStatus !== 'all' ||
+    filters.blocked !== 'all'
   );
 }
 
@@ -53,6 +56,7 @@ export function filterTasks(
     (task) =>
       (filters.priority === 'all' || task.priority === filters.priority) &&
       (filters.labelId === ALL_LABELS || task.labelIds.includes(filters.labelId)) &&
+      (filters.blocked === 'all' || (task.blocked !== null) === (filters.blocked === 'blocked')) &&
       matchesDueStatus(task, filters.dueStatus, referenceDate) &&
       matchesSearch(task, query),
   );

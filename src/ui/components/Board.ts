@@ -17,9 +17,10 @@ export interface BoardProps {
   store: BoardStore;
   onEditTask: (task: Task) => void;
   onDeleteTask: (task: Task) => void;
+  onOpenTask?: ((task: Task) => void) | undefined;
 }
 
-export function Board({ store, onEditTask, onDeleteTask }: BoardProps): HTMLElement {
+export function Board({ store, onEditTask, onDeleteTask, onOpenTask }: BoardProps): HTMLElement {
   const main = htmlToElement('<main class="board" aria-label="Tablero Kanban"></main>');
   const hasActiveFilters = store.hasActiveFilters();
   const wip = store.getState().wip;
@@ -49,6 +50,7 @@ export function Board({ store, onEditTask, onDeleteTask }: BoardProps): HTMLElem
         hasActiveFilters,
         onEditTask,
         onDeleteTask,
+        onOpenTask,
         getMoves,
       }),
     ),

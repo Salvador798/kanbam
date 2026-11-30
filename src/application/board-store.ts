@@ -1,30 +1,62 @@
 import {
+  LABEL_COLORS,
+  addBoard,
+  addColumn,
+  addComment,
   addLabel,
   addSubtask,
+  addTemplate,
+  archiveBoard,
+  archiveTask,
+  blockTask,
   createTask,
+  createTaskFromTemplate,
+  deleteBoard,
+  deleteComment,
   deleteTask,
   diffBoard,
+  duplicateBoard,
+  editComment,
+  getArchivedTasks,
   getBoardWipEvaluations,
   getTasksByColumn,
+  moveColumn,
   moveTask,
+  removeColumn,
+  removeLabel,
   removeSubtask,
+  removeTemplate,
+  renameBoard,
+  renameColumn,
+  restoreBoard,
+  restoreTask,
   setActiveBoard,
+  setColumnWipLimit,
+  setDoneColumn,
   toggleSubtask,
+  unblockTask,
+  updateLabel,
   updateSubtaskTitle,
   updateTask,
+  updateTemplate,
 } from '../domain/index.ts';
 import type {
   Board,
   BoardEvent,
   Column,
   ColumnId,
+  CardTemplate,
   CreateTaskInput,
   Ctx,
   DomainError,
   EventOrigin,
   Label,
+  LabelColor,
+  LabelPatch,
   Result,
   Task,
+  TemplateInput,
+  TemplatePatch,
   UpdateTaskPatch,
   WipEvaluation,
   Workspace,
@@ -123,6 +155,65 @@ export interface BoardStore {
   resolveLabelNames(names: readonly string[]): Result<readonly string[], StoreError>;
   /** Activates another board; resets undo/redo history and filters. */
   switchBoard(boardId: string): StoreResult;
+
+  // ---- boards -------------------------------------------------------------------------------
+  // Board-level operations are never undo steps: whenever the active board changes (or its own
+  // name/archive state does) the undo/redo history and the filters are reset.
+  /** Non-archived boards in workspace order. */
+  getBoards(): readonly Board[];
+  getArchivedBoards(): readonly Board[];
+  getActiveBoardId(): string;
+  /** Creates a board with the default columns and makes it the active one. */
+  createBoard(name: string): StoreResult;
+  renameBoard(boardId: string, name: string): StoreResult;
+  /** Copies a board (tasks, labels, templates); the copy is not activated. */
+  duplicateBoard(boardId: string): StoreResult;
+  /** Archives a board; if it was active, the first live board becomes active. */
+  archiveBoard(boardId: string): StoreResult;
+  restoreBoard(boardId: string): StoreResult;
+  /** Deletes a board and its events; the last live board cannot be deleted. */
+  deleteBoard(boardId: string): StoreResult;
+
+  // ---- columns (active board, undoable) ----------------------------------------------------
+  addColumn(title: string): StoreResult;
+  renameColumn(columnId: ColumnId, title: string): StoreResult;
+  moveColumn(columnId: ColumnId, toIndex: number): StoreResult;
+  /** `moveTasksTo` is required when the column still has active tasks. */
+  removeColumn(columnId: ColumnId, moveTasksTo?: ColumnId): StoreResult;
+  setColumnWipLimit(columnId: ColumnId, limit: number | null): StoreResult;
+  setDoneColumn(columnId: ColumnId): StoreResult;
+
+  // ---- labels (active board, undoable) -----------------------------------------------------
+  getLabelColors(): readonly LabelColor[];
+  addLabel(name: string, color: LabelColor): StoreResult;
+  updateLabel(labelId: string, patch: LabelPatch): StoreResult;
+  /** Detaches the label from every task and template. */
+  removeLabel(labelId: string): StoreResult;
+
+  // ---- task extras (undoable) --------------------------------------------------------------
+  blockTask(taskId: string, reason: string): StoreResult;
+  unblockTask(taskId: string): StoreResult;
+  archiveTask(taskId: string): StoreResult;
+  restoreTask(taskId: string): StoreResult;
+  getArchivedTasks(): readonly Task[];
+  addComment(taskId: string, body: string): StoreResult;
+  editComment(taskId: string, commentId: string, body: string): StoreResult;
+  deleteComment(taskId: string, commentId: string): StoreResult;
+
+  // ---- templates (active board, undoable) --------------------------------------------------
+  getTemplates(): readonly CardTemplate[];
+  addTemplate(input: TemplateInput): StoreResult;
+  updateTemplate(templateId: string, patch: TemplatePatch): StoreResult;
+  removeTemplate(templateId: string): StoreResult;
+  createTaskFromTemplate(templateId: string, columnId?: ColumnId): StoreResult;
+
+  // ---- activity ----------------------------------------------------------------------------
+  /**
+   * Persisted events merged with those still queued, sorted by `at` (stable). Without `boardId`
+   * it covers every board of the workspace.
+   */
+  loadEvents(boardId?: string): Promise<Result<readonly BoardEvent[], StoreError>>;
+  getTaskEvents(taskId: string): Promise<Result<readonly BoardEvent[], StoreError>>;
   undo(): StoreResult;
   redo(): StoreResult;
   canUndo(): boolean;
@@ -148,6 +239,7 @@ type Core = Pick<StoreState, 'workspace' | 'filters' | 'theme' | 'persistence'>;
 interface PendingChange {
   readonly kind: 'change';
   readonly boards: ReadonlyMap<string, Board>;
+  readonly deleteBoardIds: readonly string[];
   readonly events: readonly BoardEvent[];
   readonly activeBoardId?: string;
 }
@@ -181,10 +273,12 @@ function revsOf(workspace: Workspace): Record<string, number> {
 
 function mergeChanges(older: PendingChange, newer: PendingChange): PendingChange {
   const activeBoardId = newer.activeBoardId ?? older.activeBoardId;
+  const deleted = new Set(newer.deleteBoardIds);
   return {
     kind: 'change',
-    boards: new Map([...older.boards, ...newer.boards]),
-    events: [...older.events, ...newer.events],
+    boards: new Map([...older.boards, ...newer.boards].filter(([id]) => !deleted.has(id))),
+    deleteBoardIds: [...new Set([...older.deleteBoardIds, ...newer.deleteBoardIds])],
+    events: [...older.events.filter((event) => !deleted.has(event.boardId)), ...newer.events],
     ...(activeBoardId === undefined ? {} : { activeBoardId }),
   };
 }
@@ -204,6 +298,7 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
   let queue: PendingOp[] = [];
   let retained: PendingOp | null = null;
   let inFlight = false;
+  let sending: PendingOp | null = null;
   let drainWaiters: (() => void)[] = [];
 
   const makeCtx = (): Ctx => ({ now: deps.clock(), newId: deps.newId });
@@ -271,9 +366,13 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
       const known = persistedRevs[board.id];
       if (known !== undefined) expectedRevs[board.id] = known;
     }
+    for (const id of op.deleteBoardIds) {
+      const known = persistedRevs[id];
+      if (known !== undefined) expectedRevs[id] = known;
+    }
     return {
       putBoards,
-      deleteBoardIds: [],
+      deleteBoardIds: op.deleteBoardIds,
       events: op.events,
       expectedRevs,
       ...(op.activeBoardId === undefined ? {} : { activeBoardId: op.activeBoardId }),
@@ -295,10 +394,14 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
       persistedRevs = revsOf(op.workspace);
       return;
     }
-    persistedRevs = {
+    const next: Record<string, number> = {
       ...persistedRevs,
       ...Object.fromEntries([...op.boards.values()].map((board) => [board.id, board.rev])),
     };
+    op.deleteBoardIds.forEach((id) => {
+      delete next[id];
+    });
+    persistedRevs = next;
   };
 
   let failedLast = false;
@@ -312,8 +415,10 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
       return;
     }
     inFlight = true;
+    sending = op;
     void send(op).then((result) => {
       inFlight = false;
+      sending = null;
       if (result.ok) {
         confirm(op);
         failedLast = false;
@@ -358,7 +463,12 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
   ): void => {
     const events = diffBoard(previous, next, { ctx: context, origin });
     const workspace = withBoard(state.workspace, next);
-    enqueue({ kind: 'change', boards: new Map([[next.id, next]]), events });
+    enqueue({
+      kind: 'change',
+      boards: new Map([[next.id, next]]),
+      deleteBoardIds: [],
+      events,
+    });
     publish({ workspace });
   };
 
@@ -425,6 +535,95 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
     return { ok: true, value: ids };
   };
 
+  /**
+   * Applies a workspace-level change. Boards whose object changed are put, missing ones deleted;
+   * events come from `diffBoard`. Changing the active board (or its own name/archive state)
+   * resets history and filters because snapshots of the previous state are no longer valid.
+   */
+  const workspaceOp = (
+    apply: (workspace: Workspace, ctx: Ctx) => Result<Workspace, DomainError>,
+  ): StoreResult => {
+    const context = makeCtx();
+    const previous = state.workspace;
+    const result = apply(previous, context);
+    if (!result.ok) return fail(result.error);
+    const next = result.value;
+    const before = new Map(previous.boards.map((board) => [board.id, board]));
+    const remaining = new Set(next.boards.map((board) => board.id));
+    const put = next.boards.filter((board) => before.get(board.id) !== board);
+    const deleteBoardIds = previous.boards
+      .filter((board) => !remaining.has(board.id))
+      .map((board) => board.id);
+    const events = put.flatMap((board) =>
+      diffBoard(before.get(board.id) ?? null, board, { ctx: context, origin: 'user' }),
+    );
+    const activeChanged = next.activeBoardId !== previous.activeBoardId;
+    const activeTouched =
+      activeChanged || before.get(previous.activeBoardId) !== activeBoardOf(next);
+    enqueue({
+      kind: 'change',
+      boards: new Map(put.map((board) => [board.id, board])),
+      deleteBoardIds,
+      events,
+      ...(activeChanged ? { activeBoardId: next.activeBoardId } : {}),
+    });
+    if (activeTouched) {
+      history = emptyHistory();
+      publish({ workspace: next, filters: DEFAULT_FILTERS });
+    } else {
+      publish({ workspace: next });
+    }
+    return OK;
+  };
+
+  const createBoardOp = (name: string): StoreResult =>
+    workspaceOp((workspace, context) => {
+      const added = addBoard(workspace, name, context);
+      const created = added.ok ? added.value.boards.at(-1) : undefined;
+      if (!added.ok || created === undefined) return added;
+      return { ok: true, value: { ...added.value, activeBoardId: created.id } };
+    });
+
+  /** Events not yet confirmed as persisted, oldest first (in flight, retained, queued). */
+  const pendingEvents = (): { readonly events: BoardEvent[]; readonly replaced: boolean } => {
+    const ops: PendingOp[] = [];
+    if (sending !== null) ops.push(sending);
+    if (retained !== null) ops.push(retained);
+    ops.push(...queue);
+    let start = 0;
+    ops.forEach((op, index) => {
+      if (op.kind === 'replace') start = index;
+    });
+    const replaced = ops.slice(start).some((op) => op.kind === 'replace');
+    return { events: ops.slice(start).flatMap((op) => [...op.events]), replaced };
+  };
+
+  const loadEvents = async (
+    boardId?: string,
+  ): Promise<Result<readonly BoardEvent[], StoreError>> => {
+    const known = state.workspace.boards.map((board) => board.id);
+    if (boardId !== undefined && !known.includes(boardId)) return { ok: true, value: [] };
+    const wanted = new Set(boardId === undefined ? known : [boardId]);
+    const queuedBefore = pendingEvents();
+    const loaded = await Promise.all(
+      [...wanted].map((id) => deps.persistence.loadEvents(id)),
+    );
+    const queuedAfter = pendingEvents();
+    const merged = new Map<string, BoardEvent>();
+    const take = (event: BoardEvent): void => {
+      if (wanted.has(event.boardId) && !merged.has(event.id)) merged.set(event.id, event);
+    };
+    for (const result of loaded) {
+      if (!result.ok) return fail(result.error);
+      // a pending full replacement supersedes whatever storage still holds
+      if (!queuedBefore.replaced) result.value.forEach(take);
+    }
+    queuedBefore.events.forEach(take);
+    queuedAfter.events.forEach(take);
+    const sorted = [...merged.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    return { ok: true, value: sorted };
+  };
+
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -476,9 +675,74 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
       const switched = setActiveBoard(state.workspace, boardId, makeCtx());
       if (!switched.ok) return fail(switched.error);
       history = emptyHistory();
-      enqueue({ kind: 'change', boards: new Map(), events: [], activeBoardId: boardId });
+      enqueue({
+        kind: 'change',
+        boards: new Map(),
+        deleteBoardIds: [],
+        events: [],
+        activeBoardId: boardId,
+      });
       publish({ workspace: switched.value, filters: DEFAULT_FILTERS });
       return OK;
+    },
+
+    getBoards: () => state.workspace.boards.filter((board) => board.archivedAt === null),
+    getArchivedBoards: () => state.workspace.boards.filter((board) => board.archivedAt !== null),
+    getActiveBoardId: () => state.board.id,
+    createBoard: createBoardOp,
+    renameBoard: (boardId, name) => workspaceOp((ws, ctx) => renameBoard(ws, boardId, name, ctx)),
+    duplicateBoard: (boardId) => workspaceOp((ws, ctx) => duplicateBoard(ws, boardId, ctx)),
+    archiveBoard: (boardId) => workspaceOp((ws, ctx) => archiveBoard(ws, boardId, ctx)),
+    restoreBoard: (boardId) => workspaceOp((ws, ctx) => restoreBoard(ws, boardId, ctx)),
+    deleteBoard: (boardId) => workspaceOp((ws, ctx) => deleteBoard(ws, boardId, ctx)),
+
+    addColumn: (title) => mutate((board, ctx) => addColumn(board, { title }, ctx)),
+    renameColumn: (columnId, title) =>
+      mutate((board, ctx) => renameColumn(board, columnId, title, ctx)),
+    moveColumn: (columnId, toIndex) =>
+      mutate((board, ctx) => moveColumn(board, columnId, toIndex, ctx)),
+    removeColumn: (columnId, moveTasksTo) =>
+      mutate((board, ctx) =>
+        removeColumn(board, columnId, ctx, moveTasksTo === undefined ? {} : { moveTasksTo }),
+      ),
+    setColumnWipLimit: (columnId, limit) =>
+      mutate((board, ctx) => setColumnWipLimit(board, columnId, limit, ctx)),
+    setDoneColumn: (columnId) => mutate((board, ctx) => setDoneColumn(board, columnId, ctx)),
+
+    getLabelColors: () => LABEL_COLORS,
+    addLabel: (name, color) => mutate((board, ctx) => addLabel(board, { name, color }, ctx)),
+    updateLabel: (labelId, patch) => mutate((board, ctx) => updateLabel(board, labelId, patch, ctx)),
+    removeLabel: (labelId) => mutate((board, ctx) => removeLabel(board, labelId, ctx)),
+
+    blockTask: (taskId, reason) => mutate((board, ctx) => blockTask(board, taskId, reason, ctx)),
+    unblockTask: (taskId) => mutate((board, ctx) => unblockTask(board, taskId, ctx)),
+    archiveTask: (taskId) => mutate((board, ctx) => archiveTask(board, taskId, ctx)),
+    restoreTask: (taskId) => mutate((board, ctx) => restoreTask(board, taskId, ctx)),
+    getArchivedTasks: () => getArchivedTasks(state.board),
+    addComment: (taskId, body) => mutate((board, ctx) => addComment(board, taskId, body, ctx)),
+    editComment: (taskId, commentId, body) =>
+      mutate((board, ctx) => editComment(board, taskId, commentId, body, ctx)),
+    deleteComment: (taskId, commentId) =>
+      mutate((board, ctx) => deleteComment(board, taskId, commentId, ctx)),
+
+    getTemplates: () => state.board.templates,
+    addTemplate: (input) => mutate((board, ctx) => addTemplate(board, input, ctx)),
+    updateTemplate: (templateId, patch) =>
+      mutate((board, ctx) => updateTemplate(board, templateId, patch, ctx)),
+    removeTemplate: (templateId) => mutate((board, ctx) => removeTemplate(board, templateId, ctx)),
+    createTaskFromTemplate: (templateId, columnId) =>
+      mutate((board, ctx) =>
+        createTaskFromTemplate(board, templateId, ctx, columnId === undefined ? {} : { columnId }),
+      ),
+
+    loadEvents,
+    async getTaskEvents(taskId) {
+      const loaded = await loadEvents(state.board.id);
+      if (!loaded.ok) return loaded;
+      return {
+        ok: true,
+        value: loaded.value.filter((event) => 'taskId' in event && event.taskId === taskId),
+      };
     },
 
     undo: () => travel((current) => undoStep(history, current), 'undo', 'No hay nada que deshacer.'),

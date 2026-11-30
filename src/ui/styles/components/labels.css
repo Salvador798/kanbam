@@ -1,0 +1,95 @@
+/* label manager dialog: chip preview + radio color swatches */
+.label-row {
+  .label-chip {
+    flex: 0 0 auto;
+    max-width: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0.1rem 0.6rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border-radius: 999px;
+  }
+
+  .input {
+    flex: 1 1 8rem;
+    width: auto;
+  }
+}
+
+.label-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+
+  .input {
+    flex: 1 1 10rem;
+    width: auto;
+  }
+}
+
+/* chip colors outside task cards share the palette tokens */
+.manager-dialog .label-chip {
+  &.label-red { background-color: var(--label-red-bg); color: var(--label-red-fg); }
+  &.label-orange { background-color: var(--label-orange-bg); color: var(--label-orange-fg); }
+  &.label-yellow { background-color: var(--label-yellow-bg); color: var(--label-yellow-fg); }
+  &.label-green { background-color: var(--label-green-bg); color: var(--label-green-fg); }
+  &.label-teal { background-color: var(--label-teal-bg); color: var(--label-teal-fg); }
+  &.label-blue { background-color: var(--label-blue-bg); color: var(--label-blue-fg); }
+  &.label-purple { background-color: var(--label-purple-bg); color: var(--label-purple-fg); }
+  &.label-gray { background-color: var(--label-gray-bg); color: var(--label-gray-fg); }
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.swatch {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+/* the radio stays in the layout (keyboard + AT) but is visually replaced by the dot */
+.swatch-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatch-dot {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 2px var(--surface);
+
+  .swatch-input:checked + & {
+    border-color: var(--ink);
+  }
+
+  .swatch-input:focus-visible + & {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+  }
+
+  &.swatch-red { background-color: var(--label-red-fg); }
+  &.swatch-orange { background-color: var(--label-orange-fg); }
+  &.swatch-yellow { background-color: var(--label-yellow-fg); }
+  &.swatch-green { background-color: var(--label-green-fg); }
+  &.swatch-teal { background-color: var(--label-teal-fg); }
+  &.swatch-blue { background-color: var(--label-blue-fg); }
+  &.swatch-purple { background-color: var(--label-purple-fg); }
+  &.swatch-gray { background-color: var(--label-gray-fg); }
+}

@@ -7,8 +7,15 @@ import {
   setupMoveControls,
 } from './interaction/index.ts';
 import { Board } from './components/Board.ts';
+import { BoardManager } from './components/BoardManager.ts';
+import { ColumnEditor } from './components/ColumnEditor.ts';
+import { LabelManager } from './components/LabelManager.ts';
+import { createArchiveDialog } from './components/ArchiveDialog.ts';
+import { createTaskDetail } from './components/TaskDetail.ts';
+import { createTemplateManager } from './components/TemplateManager.ts';
 import { createConfirmModal, createTaskModal } from './components/TaskModal.ts';
 import { createToast } from './components/Toast.ts';
+import type { ToastType } from './components/Toast.ts';
 import { Toolbar } from './components/Toolbar.ts';
 import type { BoardStore } from '../application/index.ts';
 import type { Task } from '../domain/index.ts';
@@ -55,6 +62,19 @@ export function App(store: BoardStore): HTMLElement {
     },
   });
 
+  const onNotify = (message: string, type?: ToastType) => toast.show(message, type);
+  const boardManager = BoardManager({ store, confirm: confirmModal.open, onNotify });
+  const columnEditor = ColumnEditor({ store, onNotify });
+  const labelManager = LabelManager({ store, confirm: confirmModal.open, onNotify });
+  const taskDetail = createTaskDetail({
+    store,
+    toast,
+    announce: announcer.announce,
+    onEditTask: (task) => taskModal.openEdit(task),
+  });
+  const archiveDialog = createArchiveDialog({ store, toast });
+  const templateManager = createTemplateManager({ store, toast });
+
   const handleRequestResetDemo = () => {
     confirmModal.open({
       title: 'Restaurar tablero demo',
@@ -76,11 +96,33 @@ export function App(store: BoardStore): HTMLElement {
     store,
     onNewTask: () => taskModal.openCreate(),
     onRequestResetDemo: handleRequestResetDemo,
-    onNotify: (message, type) => toast.show(message, type),
+    onNotify,
+    onManageBoards: () => boardManager.open(),
+    onOpenColumns: () => columnEditor.open(),
+    onOpenLabels: () => labelManager.open(),
+    onOpenArchive: () => archiveDialog.open(),
+    onOpenTemplates: () => templateManager.open(),
   });
 
   shell.prepend(toolbar.element);
-  shell.append(taskModal.element, confirmModal.element, toast.element);
+  shell.append(
+    taskModal.element,
+    boardManager.element,
+    columnEditor.element,
+    labelManager.element,
+    taskDetail.element,
+    archiveDialog.element,
+    templateManager.element,
+    confirmModal.element,
+    toast.element,
+  );
+
+  boardContainer.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const trigger = event.target.closest<HTMLElement>('[data-action="open-detail"]');
+    const taskId = trigger?.closest<HTMLElement>('[data-task-id]')?.dataset.taskId;
+    if (taskId !== undefined) taskDetail.open(taskId);
+  });
 
   const handleEdit = (task: Task) => {
     taskModal.openEdit(task);

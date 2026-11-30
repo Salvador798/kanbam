@@ -8,3 +8,9 @@
 @import './components/task-card.css';
 @import './components/dialog.css';
 @import './components/toast.css';
+@import './components/boards.css';
+@import './components/columns-editor.css';
+@import './components/labels.css';
+@import './components/detail.css';
+@import './components/archive.css';
+@import './components/templates.css';

@@ -13,6 +13,8 @@ export interface TaskCardProps {
   referenceDate: Date;
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
+  /** Opens the detail panel (the title is the `[data-action="open-detail"]` button). */
+  onOpen?: (task: Task) => void;
   /** Which "Mover" buttons are enabled (disabled at the edges of the board). */
   moves?: Readonly<Record<MoveAction, boolean>>;
 }
@@ -45,6 +47,32 @@ function MoveControls(task: Task, moves: Readonly<Record<MoveAction, boolean>>):
   return group;
 }
 
+/** Decorative "blocked" glyph (static geometry); the adjacent text carries the meaning. */
+function blockIcon(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [name, value] of Object.entries({
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2',
+    'stroke-linecap': 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  })) {
+    svg.setAttribute(name, value);
+  }
+  svg.classList.add('icon', 'task-blocked-icon');
+  const circle = document.createElementNS(ns, 'circle');
+  circle.setAttribute('cx', '12');
+  circle.setAttribute('cy', '12');
+  circle.setAttribute('r', '9');
+  const slash = document.createElementNS(ns, 'path');
+  slash.setAttribute('d', 'm5.6 5.6 12.8 12.8');
+  svg.append(circle, slash);
+  return svg;
+}
+
 function createActionButton(
   label: string,
   ariaLabel: string,
@@ -72,6 +100,7 @@ export function TaskCard({
   referenceDate,
   onEdit,
   onDelete,
+  onOpen,
   moves,
 }: TaskCardProps): HTMLElement {
   const card = el('article', {
@@ -87,7 +116,25 @@ export function TaskCard({
   card.dataset.columnId = task.columnId;
   card.dataset.priority = task.priority;
 
-  card.append(el('h3', { className: 'task-title', text: task.title }));
+  const open = el('button', {
+    className: 'task-open',
+    text: task.title,
+    attrs: { type: 'button', 'aria-label': `Abrir detalle: ${task.title}` },
+  });
+  open.dataset.action = 'open-detail';
+  open.addEventListener('click', () => onOpen?.(task));
+  card.append(el('h3', { className: 'task-title' }, open));
+  if (task.blocked !== null) {
+    card.append(
+      el(
+        'p',
+        { className: 'task-blocked', attrs: { title: task.blocked.reason } },
+        blockIcon(),
+        el('span', { className: 'task-blocked-label', text: 'Bloqueada' }),
+        el('span', { className: 'task-blocked-reason', text: `: ${task.blocked.reason}` }),
+      ),
+    );
+  }
   if (task.description.trim() !== '') {
     card.append(el('p', { className: 'task-desc', text: task.description }));
   }
@@ -125,6 +172,26 @@ export function TaskCard({
         el('span', { className: 'visually-hidden', text: 'Subtareas ' }),
         summary,
         bar,
+      ),
+    );
+  }
+  if (task.estimate !== null) {
+    meta.append(
+      el(
+        'span',
+        { className: 'task-estimate', attrs: { title: 'Estimación' } },
+        el('span', { className: 'visually-hidden', text: 'Estimación ' }),
+        `Est. ${task.estimate}`,
+      ),
+    );
+  }
+  if (task.comments.length > 0) {
+    meta.append(
+      el(
+        'span',
+        { className: 'task-comments', attrs: { title: 'Comentarios' } },
+        el('span', { className: 'visually-hidden', text: 'Comentarios ' }),
+        String(task.comments.length),
       ),
     );
   }
