@@ -81,6 +81,8 @@ import type {
   WorkspaceSerializer,
 } from './ports.ts';
 import { listRows, sortRows } from './views.ts';
+import { computeFlowMetrics } from './metrics.ts';
+import type { FlowMetrics, MetricsRange } from './metrics.ts';
 
 export interface StoreError {
   readonly message: string;
@@ -255,6 +257,8 @@ export interface BoardStore {
    */
   loadEvents(boardId?: string): Promise<Result<readonly BoardEvent[], StoreError>>;
   getTaskEvents(taskId: string): Promise<Result<readonly BoardEvent[], StoreError>>;
+  /** Flow metrics of the active board over `range`; "now" comes from the injected clock. */
+  loadMetrics(range: MetricsRange): Promise<Result<FlowMetrics, StoreError>>;
   undo(): StoreResult;
   redo(): StoreResult;
   canUndo(): boolean;
@@ -807,7 +811,8 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
     setActiveView(view) {
       if (view === state.activeView) return;
       deps.preferences?.saveLastView(state.board.id, view);
-      publish({ activeView: view });
+      // metrics has no cards to select: entering it drops the selection (and its bulk bar)
+      publish(view === 'metrics' ? { activeView: view, selection: [] } : { activeView: view });
     },
     getSort: () => state.sort,
     setSort(sort) {
@@ -948,6 +953,14 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
       ),
 
     loadEvents,
+    async loadMetrics(range) {
+      const loaded = await loadEvents(state.board.id);
+      if (!loaded.ok) return loaded;
+      return {
+        ok: true,
+        value: computeFlowMetrics(state.board, loaded.value, range, deps.clock()),
+      };
+    },
     async getTaskEvents(taskId) {
       const loaded = await loadEvents(state.board.id);
       if (!loaded.ok) return loaded;

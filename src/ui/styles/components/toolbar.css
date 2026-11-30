@@ -64,7 +64,12 @@
 
   .toolbar-views {
     grid-area: views;
-    min-width: 0;
+    /* never let the switcher shrink below its options on desktop (it clipped "Métricas") */
+    min-width: max-content;
+
+    @media (max-width: 719px) {
+      min-width: 0;
+    }
   }
 
   .toolbar-new {

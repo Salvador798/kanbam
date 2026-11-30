@@ -54,7 +54,7 @@ export type DemoFactory = (ctx: Ctx, referenceDate: Date) => WorkspaceBundle;
 export type LabelColorPicker = (name: string) => LabelColor;
 
 /** Presentation of the active board. */
-export type ViewMode = 'board' | 'list' | 'calendar';
+export type ViewMode = 'board' | 'list' | 'calendar' | 'metrics';
 
 export type SortKey = 'title' | 'column' | 'priority' | 'dueDate' | 'updatedAt' | 'estimate';
 export type SortDirection = 'asc' | 'desc';
