@@ -40,3 +40,30 @@ export type {
 } from './ports.ts';
 export { listRows, monthGrid, sortRows, tasksByDueDate, undatedCount } from './views.ts';
 export type { CalendarDay, DateRange, TaskRow } from './views.ts';
+export {
+  DEFAULT_PERCENTILES,
+  cfd,
+  computeFlowMetrics,
+  cycleTimes,
+  leadTimes,
+  percentiles,
+  replayTaskTimelines,
+  summary as metricsSummary,
+  throughputByWeek,
+  wipAging,
+} from './metrics.ts';
+export type {
+  CfdDay,
+  ColumnInterval,
+  Completion,
+  DurationSample,
+  FlowMetrics,
+  MetricsRange,
+  MetricsSummary,
+  PercentileValue,
+  TaskRemoval,
+  TaskTimeline,
+  ThroughputWeek,
+  WipAgingGroup,
+  WipAgingItem,
+} from './metrics.ts';

@@ -12,7 +12,7 @@ import type { StorageAdapter } from './v2/storage.ts';
 
 export const PREFERENCES_KEY_PREFIX = 'kanbam:prefs:';
 
-const VIEW_MODES: readonly ViewMode[] = ['board', 'list', 'calendar'];
+const VIEW_MODES: readonly ViewMode[] = ['board', 'list', 'calendar', 'metrics'];
 const SORT_KEYS: readonly SortKey[] = [
   'title',
   'column',

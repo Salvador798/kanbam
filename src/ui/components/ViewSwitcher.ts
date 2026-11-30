@@ -10,6 +10,7 @@ const OPTIONS: readonly { readonly view: ViewMode; readonly label: string }[] = 
   { view: 'board', label: 'Tablero' },
   { view: 'list', label: 'Lista' },
   { view: 'calendar', label: 'Calendario' },
+  { view: 'metrics', label: 'Métricas' },
 ];
 
 /** Segmented control (radio group): arrow keys move and select, Tab leaves the group. */

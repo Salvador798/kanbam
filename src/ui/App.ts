@@ -11,6 +11,8 @@ import { createBulkBar } from './components/BulkBar.ts';
 import { CalendarView, createCalendarCursor } from './components/CalendarView.ts';
 import type { CalendarCursor } from './components/CalendarView.ts';
 import { ListView } from './components/ListView.ts';
+import { MetricsView } from './components/MetricsView.ts';
+import type { RangeOption } from './metrics/map.ts';
 import { createCommandPalette } from './command-palette/index.ts';
 import type { PaletteCommand } from './command-palette/index.ts';
 import { BoardManager } from './components/BoardManager.ts';
@@ -123,6 +125,8 @@ export function App(store: BoardStore): HTMLElement {
 
   let calendarCursor: CalendarCursor | null = null;
   let calendarBoardId = '';
+  let metricsRange: RangeOption | undefined;
+  let disposeMetrics: (() => void) | null = null;
 
   const palette = createCommandPalette({
     getCommands: (): readonly PaletteCommand[] => {
@@ -149,6 +153,7 @@ export function App(store: BoardStore): HTMLElement {
         action('view-board', 'Ver tablero', () => store.setActiveView('board')),
         action('view-list', 'Ver lista', () => store.setActiveView('list')),
         action('view-calendar', 'Ver calendario', () => store.setActiveView('calendar')),
+        action('view-metrics', 'Ver métricas', () => store.setActiveView('metrics')),
       ];
       const boards: PaletteCommand[] = store.getBoards().map((candidate) => ({
         id: `board:${candidate.id}`,
@@ -238,7 +243,21 @@ export function App(store: BoardStore): HTMLElement {
     const restoreFocus = boardContainer.contains(document.activeElement) ? rememberFocus() : null;
     const view = store.getActiveView();
     boardContainer.dataset.view = view;
-    if (view === 'list') {
+    // metrics holds no cards: keyboard card shortcuts must not treat it as a collection
+    boardContainer.toggleAttribute('data-shortcut-collection', view !== 'metrics');
+    disposeMetrics?.();
+    disposeMetrics = null;
+    if (view === 'metrics') {
+      const metrics = MetricsView({
+        store,
+        ...(metricsRange === undefined ? {} : { initialRange: metricsRange }),
+        onRangeChange: (range) => {
+          metricsRange = range;
+        },
+      });
+      disposeMetrics = metrics.dispose;
+      boardContainer.replaceChildren(metrics.element);
+    } else if (view === 'list') {
       boardContainer.replaceChildren(ListView({ store }));
     } else if (view === 'calendar') {
       const boardId = store.getActiveBoardId();

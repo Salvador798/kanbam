@@ -36,6 +36,16 @@ describe('createLocalStoragePreferences', () => {
     expect(PREFERENCES_KEY_PREFIX).toBe('kanbam:prefs:');
   });
 
+  it('accepts the metrics view and still reads older stored values', () => {
+    const prefs = createLocalStoragePreferences(fakeStorage());
+    prefs.saveLastView('b1', 'metrics');
+    expect(prefs.loadLastView('b1')).toBe('metrics');
+    prefs.saveViews('b1', [{ ...view, view: 'metrics' }]);
+    expect(prefs.loadViews('b1')[0]?.view).toBe('metrics');
+    const old = createLocalStoragePreferences(fakeStorage({ [`${PREFERENCES_KEY_PREFIX}last:b1`]: '"list"' }));
+    expect(old.loadLastView('b1')).toBe('list');
+  });
+
   it('rejects malformed payloads and drops unknown keys', () => {
     const prefs = createLocalStoragePreferences(
       fakeStorage({

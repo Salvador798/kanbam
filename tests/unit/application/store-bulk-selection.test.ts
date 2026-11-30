@@ -123,6 +123,15 @@ describe('selection', () => {
     expect(store.getSelection()).toEqual([ids['D'], ids['C'], ids['B']]);
   });
 
+  it('clears the selection when entering the metrics view', () => {
+    const { store, ids } = setup();
+    store.toggleSelected(ids['A'] ?? '');
+    expect(store.getSelection()).toHaveLength(1);
+    store.setActiveView('metrics');
+    expect(store.getActiveView()).toBe('metrics');
+    expect(store.getSelection()).toEqual([]);
+  });
+
   it('prunes ids that become hidden, archived or deleted', () => {
     const { store, ids } = setup();
     store.selectAllVisible();

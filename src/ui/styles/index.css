@@ -18,4 +18,5 @@
 @import './components/list.css';
 @import './components/calendar.css';
 @import './components/bulk.css';
+@import './components/charts.css';
 @import '../command-palette/palette.css';
