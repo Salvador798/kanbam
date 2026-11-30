@@ -13,6 +13,7 @@ export interface ColumnProps {
   hasActiveFilters: boolean;
   onEditTask: (task: Task) => void;
   onDeleteTask: (task: Task) => void;
+  onOpenTask?: ((task: Task) => void) | undefined;
   getMoves?: (task: Task) => Readonly<Record<MoveAction, boolean>>;
 }
 
@@ -25,6 +26,7 @@ export function Column({
   hasActiveFilters,
   onEditTask,
   onDeleteTask,
+  onOpenTask,
   getMoves,
 }: ColumnProps): HTMLElement {
   const titleId = `column-title-${column.id}`;
@@ -83,6 +85,7 @@ export function Column({
           referenceDate,
           onEdit: onEditTask,
           onDelete: onDeleteTask,
+          ...(onOpenTask === undefined ? {} : { onOpen: onOpenTask }),
           moves: getMoves?.(task),
         }),
       ),

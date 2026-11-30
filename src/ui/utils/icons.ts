@@ -7,7 +7,8 @@ export type IconName =
   | 'arrow-left'
   | 'arrow-right'
   | 'arrow-up'
-  | 'arrow-down';
+  | 'arrow-down'
+  | 'chevron-down';
 
 interface IconSpec {
   readonly paths: readonly string[];
@@ -22,6 +23,7 @@ const ICONS: Readonly<Record<IconName, IconSpec>> = {
   'arrow-right': { paths: ['M5 12h14', 'm13 6 6 6-6 6'], strokeWidth: 1.75 },
   'arrow-up': { paths: ['M12 19V5', 'm6 11 6-6 6 6'], strokeWidth: 1.75 },
   'arrow-down': { paths: ['M12 5v14', 'm6 13 6 6 6-6'], strokeWidth: 1.75 },
+  'chevron-down': { paths: ['m6 9 6 6 6-6'], strokeWidth: 1.75 },
 };
 
 /** Decorative inline icon (static geometry only): the owning control carries the accessible name. */

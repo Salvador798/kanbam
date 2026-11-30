@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from 'vitest';
+import { TaskCard } from '../../src/ui/components/TaskCard.ts';
+import { buildBoard } from '../unit/application/support.ts';
+import { ctx, unwrapOk } from '../support/v3.ts';
+import { addComment, blockTask } from '../../src/domain/index.ts';
+
+function render(options: { blocked?: boolean; comments?: number; estimate?: number }, onOpen = vi.fn()) {
+  let board = buildBoard([{ title: 'Alpha', ...(options.estimate === undefined ? {} : { estimate: options.estimate }) }]);
+  const id = board.tasks[0]?.id ?? '';
+  if (options.blocked) board = unwrapOk(blockTask(board, id, 'Falta API', ctx()));
+  for (let i = 0; i < (options.comments ?? 0); i += 1) board = unwrapOk(addComment(board, id, `c${i}`, ctx()));
+  const task = board.tasks[0];
+  if (!task) throw new Error('missing');
+  const card = TaskCard({
+    task,
+    labels: board.labels,
+    referenceDate: new Date('2026-03-10T12:00:00Z'),
+    onEdit: () => undefined,
+    onDelete: () => undefined,
+    onOpen,
+  });
+  document.body.replaceChildren(card);
+  return { card, task, onOpen };
+}
+
+describe('TaskCard additions', () => {
+  it('title is an open-detail button with an accessible name', () => {
+    const { card, task, onOpen } = render({});
+    const button = card.querySelector<HTMLButtonElement>('[data-action="open-detail"]');
+    expect(button?.getAttribute('aria-label')).toBe('Abrir detalle: Alpha');
+    expect(button?.closest('.task-title')).not.toBeNull();
+    expect(card.dataset.taskId).toBe(task.id);
+    button?.click();
+    expect(onOpen).toHaveBeenCalledWith(task);
+  });
+
+  it('shows a Bloqueada indicator with the reason', () => {
+    const { card } = render({ blocked: true });
+    const badge = card.querySelector('.task-blocked');
+    expect(badge?.textContent).toContain('Bloqueada');
+    expect(card.textContent).toContain('Falta API');
+    expect(card.getAttribute('aria-label')).toContain('Bloqueada');
+    expect(badge?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('omits blocked, comments and estimate when absent', () => {
+    const { card } = render({});
+    expect(card.querySelector('.task-blocked')).toBeNull();
+    expect(card.querySelector('.task-comments')).toBeNull();
+    expect(card.querySelector('.task-estimate')).toBeNull();
+  });
+
+  it('shows comment count and estimate', () => {
+    const { card } = render({ comments: 2, estimate: 5 });
+    expect(card.querySelector('.task-comments')?.textContent).toContain('2');
+    expect(card.querySelector('.task-estimate')?.textContent).toContain('5');
+  });
+});

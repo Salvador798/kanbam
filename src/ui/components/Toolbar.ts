@@ -6,6 +6,7 @@ import {
   PRIORITY_LABELS,
   isValidPriority,
 } from '../../domain/index.ts';
+import { BoardSwitcher } from './BoardSwitcher.ts';
 import { createDisclosure } from '../utils/disclosure.ts';
 import { appendOptions, createOption, htmlToElement, requireElement } from '../utils/dom.ts';
 import { createIcon } from '../utils/icons.ts';
@@ -16,6 +17,11 @@ export interface ToolbarProps {
   onNewTask: () => void;
   onRequestResetDemo: () => void;
   onNotify: (message: string, type?: ToastType) => void;
+  onManageBoards: () => void;
+  onOpenColumns: () => void;
+  onOpenLabels: () => void;
+  onOpenArchive: () => void;
+  onOpenTemplates: () => void;
 }
 
 export interface ToolbarHandle {
@@ -35,6 +41,11 @@ export function Toolbar({
   onNewTask,
   onRequestResetDemo,
   onNotify,
+  onManageBoards,
+  onOpenColumns,
+  onOpenLabels,
+  onOpenArchive,
+  onOpenTemplates,
 }: ToolbarProps): ToolbarHandle {
   const header = htmlToElement(`
     <header class="toolbar">
@@ -48,11 +59,15 @@ export function Toolbar({
 
       <div class="disclosure toolbar-menu" data-role="menu-root">
         <button class="btn btn-ghost btn-icon" type="button" data-role="menu-trigger" aria-label="Más opciones" title="Más opciones"></button>
-        <div class="disclosure-panel menu-panel" id="more-menu" role="group" aria-label="Más opciones">
-          <button class="btn btn-ghost menu-item" type="button" data-action="export">Exportar</button>
-          <button class="btn btn-ghost menu-item" type="button" data-action="import">Importar</button>
-          <button class="btn btn-ghost menu-item" type="button" data-action="reset-demo">Restaurar demo</button>
-          <button class="btn btn-ghost menu-item" type="button" data-action="theme">Tema oscuro</button>
+        <div class="disclosure-panel menu-panel" id="more-menu" role="menu" aria-label="Más opciones">
+          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-columns">Columnas</button>
+          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-labels">Etiquetas</button>
+          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-templates">Plantillas</button>
+          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-archive">Tarjetas archivadas</button>
+          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="export">Exportar</button>
+          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="import">Importar</button>
+          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="reset-demo">Restaurar demo</button>
+          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="theme">Tema oscuro</button>
           <input type="file" accept=".json,application/json" data-role="import-file" hidden />
         </div>
       </div>
@@ -115,6 +130,24 @@ export function Toolbar({
   const importInput = requireElement<HTMLInputElement>(header, '[data-role="import-file"]');
   const resetDemoBtn = requireElement<HTMLButtonElement>(header, '[data-action="reset-demo"]');
   const themeBtn = requireElement<HTMLButtonElement>(header, '[data-action="theme"]');
+
+  const switcher = BoardSwitcher({ store, onManage: onManageBoards, onNotify });
+  requireElement<HTMLElement>(header, '.toolbar-brand').append(switcher.element);
+
+  for (const [action, handler] of [
+    ['open-columns', onOpenColumns],
+    ['open-labels', onOpenLabels],
+    ['open-templates', onOpenTemplates],
+    ['open-archive', onOpenArchive],
+  ] as const) {
+    requireElement<HTMLButtonElement>(header, `[data-action="${action}"]`).addEventListener(
+      'click',
+      () => {
+        menu.close(true);
+        handler();
+      },
+    );
+  }
 
   undoBtn.append(createIcon('undo'));
   redoBtn.append(createIcon('redo'));
@@ -235,6 +268,7 @@ export function Toolbar({
   });
 
   const sync = () => {
+    switcher.sync();
     const filters = store.getFilters();
     const theme = store.getTheme();
 

@@ -51,6 +51,11 @@ const TEMPLATE = `
       <div class="dialog-body">
         <p class="form-error" id="task-form-error" role="alert" hidden></p>
 
+        <div class="field" data-role="template-field" hidden>
+          <label for="task-template-input">Desde plantilla</label>
+          <select id="task-template-input" class="select" name="template"></select>
+        </div>
+
         <div class="field">
           <label for="task-title-input">Título <span aria-hidden="true">*</span></label>
           <input id="task-title-input" class="input" name="title" type="text" autocomplete="off"
@@ -126,6 +131,8 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
   const heading = query<HTMLHeadingElement>('#task-dialog-title');
   const form = query<HTMLFormElement>('form');
   const formError = query<HTMLParagraphElement>('#task-form-error');
+  const templateField = query<HTMLDivElement>('[data-role="template-field"]');
+  const templateInput = query<HTMLSelectElement>('#task-template-input');
   const titleInput = query<HTMLInputElement>('#task-title-input');
   const descInput = query<HTMLTextAreaElement>('#task-desc-input');
   const priorityInput = query<HTMLSelectElement>('#task-priority-input');
@@ -163,6 +170,17 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     );
   };
   renderColumnOptions();
+
+  /** Template choices are rebuilt on every create-mode open; hidden when the board has none. */
+  const renderTemplateOptions = () => {
+    const templates = store.getTemplates();
+    templateInput.replaceChildren();
+    appendOptions(templateInput, [
+      { value: '', label: 'Sin plantilla' },
+      ...templates.map((template) => ({ value: template.id, label: template.name })),
+    ]);
+    templateField.hidden = templates.length === 0;
+  };
 
   let editingTaskId: string | null = null;
   let tags: readonly string[] = [];
@@ -381,6 +399,22 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
   });
   query('[data-action="add-subtask"]').addEventListener('click', commitSubtaskInput);
 
+  templateInput.addEventListener('change', () => {
+    const template = store.getTemplates().find((candidate) => candidate.id === templateInput.value);
+    if (template === undefined || editingTaskId !== null) return;
+    titleInput.value = template.title;
+    descInput.value = template.description;
+    priorityInput.value = template.priority;
+    tags = labelsOf({ labelIds: template.labelIds }, store.getLabels()).map((label) => label.name);
+    draftSubtasks = template.subtasks.map((title) => {
+      draftSeq += 1;
+      return { id: `draft-${draftSeq}`, title, completed: false };
+    });
+    clearErrors();
+    renderTags();
+    renderSubtasks();
+  });
+
   // ---- open / close --------------------------------------------------------------------
 
   const present = () => {
@@ -421,6 +455,7 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     heading.textContent = 'Nueva tarjeta';
     submitBtn.textContent = 'Crear tarjeta';
     resetFields();
+    renderTemplateOptions();
     priorityInput.value = 'medium';
     columnInput.value = defaultColumn ?? store.getColumns()[0]?.id ?? '';
     present();
@@ -434,6 +469,7 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     heading.textContent = 'Editar tarjeta';
     submitBtn.textContent = 'Guardar cambios';
     resetFields();
+    templateField.hidden = true;
     titleInput.value = task.title;
     descInput.value = task.description;
     priorityInput.value = task.priority;
