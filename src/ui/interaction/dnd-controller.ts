@@ -1,6 +1,6 @@
 import type { BoardStore } from '../../application/index.ts';
 import { isValidColumnId } from '../../domain/index.ts';
-import type { ColumnId } from '../../domain/index.ts';
+import type { Board, ColumnId } from '../../domain/index.ts';
 import { computeDropIndex, resolveStoreIndex } from './drop-position.ts';
 import type { MoveRunner } from './move-runner.ts';
 
@@ -18,12 +18,12 @@ interface DropPlan {
   readonly visibleIds: readonly string[];
 }
 
-function findDropTarget(target: EventTarget | null): DropTarget | null {
+function findDropTarget(target: EventTarget | null, board: Board): DropTarget | null {
   if (!(target instanceof HTMLElement)) return null;
   const column = target.closest<HTMLElement>('.column');
   const list = column?.querySelector<HTMLElement>('.column-list') ?? null;
   const columnId = column?.dataset.columnId;
-  if (!column || !list || columnId === undefined || !isValidColumnId(columnId)) return null;
+  if (!column || !list || columnId === undefined || !isValidColumnId(board, columnId)) return null;
   return { column, list, columnId };
 }
 
@@ -79,7 +79,7 @@ export function setupBoardDnd(
 
   const onDragOver = (event: DragEvent) => {
     if (draggedTaskId === null) return;
-    const drop = findDropTarget(event.target);
+    const drop = findDropTarget(event.target, store.getBoard());
     if (!drop) return;
 
     // required for the browser to allow the drop
@@ -111,7 +111,7 @@ export function setupBoardDnd(
   };
 
   const onDrop = (event: DragEvent) => {
-    const drop = findDropTarget(event.target);
+    const drop = findDropTarget(event.target, store.getBoard());
     if (!drop) return;
     event.preventDefault();
 

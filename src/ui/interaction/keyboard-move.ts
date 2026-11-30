@@ -1,5 +1,4 @@
-import { COLUMN_TITLES } from '../../domain/index.ts';
-import type { BoardState, ColumnId, Task } from '../../domain/index.ts';
+import type { Board, ColumnId, Task } from '../../domain/index.ts';
 
 export type MoveIntent =
   | { readonly type: 'reorder'; readonly columnId: ColumnId; readonly toIndex: number }
@@ -12,12 +11,14 @@ export interface KeyModifiers {
   readonly shiftKey?: boolean;
 }
 
-function columnTasks(board: BoardState, columnId: ColumnId): readonly Task[] {
-  return board.tasks.filter((t) => t.columnId === columnId).sort((a, b) => a.order - b.order);
+function columnTasks(board: Board, columnId: ColumnId): readonly Task[] {
+  return board.tasks
+    .filter((t) => t.columnId === columnId && t.archivedAt === null)
+    .sort((a, b) => a.order - b.order);
 }
 
 function resolveReorder(
-  board: BoardState,
+  board: Board,
   task: Task,
   delta: -1 | 1,
 ): MoveIntent | null {
@@ -31,8 +32,8 @@ function resolveReorder(
 }
 
 /** Moves to the adjacent column keeping the same index, clamped to the end of the target. */
-function resolveColumnMove(board: BoardState, task: Task, delta: -1 | 1): MoveIntent | null {
-  const columns = [...board.columns].sort((a, b) => a.order - b.order);
+function resolveColumnMove(board: Board, task: Task, delta: -1 | 1): MoveIntent | null {
+  const columns = board.columns;
   const current = columns.findIndex((c) => c.id === task.columnId);
   const target = columns[current + delta];
   if (current < 0 || !target) {
@@ -44,7 +45,7 @@ function resolveColumnMove(board: BoardState, task: Task, delta: -1 | 1): MoveIn
 }
 
 export function resolveKeyboardMove(
-  board: BoardState,
+  board: Board,
   taskId: string,
   key: string,
   modifiers: KeyModifiers,
@@ -71,7 +72,11 @@ export function resolveKeyboardMove(
 }
 
 /** Builds the aria-live message. `board` is the state BEFORE the intent is applied. */
-export function describeMove(board: BoardState, taskId: string, intent: MoveIntent): string {
+function columnTitle(board: Board, columnId: ColumnId): string {
+  return board.columns.find((column) => column.id === columnId)?.title ?? columnId;
+}
+
+export function describeMove(board: Board, taskId: string, intent: MoveIntent): string {
   const task = board.tasks.find((t) => t.id === taskId);
   if (!task) {
     return 'Tarea no encontrada';
@@ -79,8 +84,8 @@ export function describeMove(board: BoardState, taskId: string, intent: MoveInte
   const position = intent.toIndex + 1;
   if (intent.type === 'reorder') {
     const total = columnTasks(board, intent.columnId).length;
-    return `«${task.title}» movida a la posición ${position} de ${total} en ${COLUMN_TITLES[intent.columnId]}`;
+    return `«${task.title}» movida a la posición ${position} de ${total} en ${columnTitle(board, intent.columnId)}`;
   }
   const total = columnTasks(board, intent.toColumnId).length + 1;
-  return `«${task.title}» movida a ${COLUMN_TITLES[intent.toColumnId]}, posición ${position} de ${total}`;
+  return `«${task.title}» movida a ${columnTitle(board, intent.toColumnId)}, posición ${position} de ${total}`;
 }

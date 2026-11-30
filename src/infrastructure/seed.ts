@@ -1,43 +1,59 @@
-import type { BoardState, ColumnId, Priority, Subtask, Task } from '../domain/index.ts';
-import { createBoard } from '../domain/index.ts';
+// v3 demo workspace, built as literals (no dependency on domain functions).
+import type { BoardEvent } from '../domain/events.ts';
+import type { Board, Column, Ctx, Label, LabelColor, Priority, Task, Workspace } from '../domain/model.ts';
 
 const MS_PER_DAY = 86_400_000;
+
+interface SeedLabelSpec {
+  readonly name: string;
+  readonly color: LabelColor;
+}
+
+const SEED_LABELS: readonly SeedLabelSpec[] = [
+  { name: 'UI', color: 'purple' },
+  { name: 'Docs', color: 'blue' },
+  { name: 'Feature', color: 'green' },
+  { name: 'Bug', color: 'red' },
+  { name: 'Testing', color: 'teal' },
+  { name: 'Refactor', color: 'gray' },
+];
 
 interface SeedTaskSpec {
   readonly title: string;
   readonly description: string;
-  readonly columnId: ColumnId;
+  readonly columnIndex: number;
   readonly priority: Priority;
-  readonly tags: readonly string[];
+  readonly labels: readonly string[];
   readonly dueInDays: number | null;
   readonly subtasks: readonly (readonly [title: string, completed: boolean])[];
+  readonly blockedReason?: string;
 }
 
 const SEED_TASK_SPECS: readonly SeedTaskSpec[] = [
   {
     title: 'Diseñar el flujo de bienvenida',
     description: 'Definir los pasos que verá una persona al abrir el tablero por primera vez.',
-    columnId: 'todo',
+    columnIndex: 0,
     priority: 'medium',
-    tags: ['UI', 'Docs'],
+    labels: ['UI', 'Docs'],
     dueInDays: 10,
     subtasks: [],
   },
   {
     title: 'Documentar la arquitectura por capas',
     description: 'Explicar la separación entre dominio, infraestructura y presentación.',
-    columnId: 'todo',
+    columnIndex: 0,
     priority: 'low',
-    tags: ['Docs'],
+    labels: ['Docs'],
     dueInDays: null,
     subtasks: [],
   },
   {
     title: 'Implementar arrastrar y soltar',
     description: 'Permitir mover tarjetas entre columnas con ratón, teclado y pantalla táctil.',
-    columnId: 'in_progress',
+    columnIndex: 1,
     priority: 'high',
-    tags: ['Feature', 'UI'],
+    labels: ['Feature', 'UI'],
     dueInDays: 2,
     subtasks: [
       ['Soportar eventos de puntero', true],
@@ -48,18 +64,19 @@ const SEED_TASK_SPECS: readonly SeedTaskSpec[] = [
   {
     title: 'Corregir el desbordamiento en columnas largas',
     description: 'Las columnas con muchas tarjetas pierden el desplazamiento vertical.',
-    columnId: 'in_progress',
+    columnIndex: 1,
     priority: 'medium',
-    tags: ['Bug'],
+    labels: ['Bug'],
     dueInDays: -2,
     subtasks: [],
+    blockedReason: 'Pendiente de la decisión de diseño sobre el desplazamiento',
   },
   {
     title: 'Revisar las pruebas del repositorio local',
     description: 'Validar la migración de esquemas y la recuperación ante datos corruptos.',
-    columnId: 'in_review',
+    columnIndex: 2,
     priority: 'high',
-    tags: ['Testing'],
+    labels: ['Testing'],
     dueInDays: 7,
     subtasks: [
       ['Cubrir migraciones desde versiones anteriores', true],
@@ -69,21 +86,28 @@ const SEED_TASK_SPECS: readonly SeedTaskSpec[] = [
   {
     title: 'Configurar el entorno de desarrollo',
     description: 'Dejar listo el proyecto con TypeScript estricto y pruebas automatizadas.',
-    columnId: 'done',
+    columnIndex: 3,
     priority: 'low',
-    tags: ['Refactor'],
+    labels: ['Refactor'],
     dueInDays: -5,
     subtasks: [['Activar el modo estricto', true]],
   },
   {
     title: 'Definir el modelo de dominio del tablero',
     description: 'Modelar columnas, límites WIP, subtareas y fechas límite.',
-    columnId: 'done',
+    columnIndex: 3,
     priority: 'medium',
-    tags: ['Feature', 'Docs'],
+    labels: ['Feature', 'Docs'],
     dueInDays: 14,
     subtasks: [],
   },
+];
+
+const SEED_COLUMN_SPECS: readonly Omit<Column, 'id'>[] = [
+  { title: 'Por hacer', wipLimit: null, isDone: false },
+  { title: 'En progreso', wipLimit: 3, isDone: false },
+  { title: 'En revisión', wipLimit: 2, isDone: false },
+  { title: 'Completado', wipLimit: null, isDone: true },
 ];
 
 function formatDueDate(referenceDate: Date, offsetDays: number): string {
@@ -95,39 +119,74 @@ function formatDueDate(referenceDate: Date, offsetDays: number): string {
   return new Date(utcMidnight + offsetDays * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
-function buildSubtasks(
-  taskId: string,
-  specs: SeedTaskSpec['subtasks'],
-): readonly Subtask[] {
-  return specs.map(([title, completed], index) => ({
-    id: `${taskId}-sub-${index + 1}`,
-    title,
-    completed,
-  }));
-}
+/** Demo workspace plus its `task.created` history; ids come from `ctx.newId`, dates from `referenceDate`. */
+export function createSeedWorkspace(
+  ctx: Ctx,
+  referenceDate: Date,
+): { readonly workspace: Workspace; readonly events: readonly BoardEvent[] } {
+  const boardId = ctx.newId();
+  const columns: readonly Column[] = SEED_COLUMN_SPECS.map((spec) => ({ id: ctx.newId(), ...spec }));
+  const labels: readonly Label[] = SEED_LABELS.map((spec) => ({ id: ctx.newId(), ...spec }));
+  const labelIdByName = new Map(labels.map((label) => [label.name, label.id]));
+  const nextOrder = new Map<number, number>();
 
-export function createSeedBoard(referenceDate: Date): BoardState {
-  const timestamp = referenceDate.toISOString();
-  const orderByColumn = new Map<ColumnId, number>();
-
-  const tasks: readonly Task[] = SEED_TASK_SPECS.map((spec, index) => {
-    const id = `seed-${index + 1}`;
-    const order = orderByColumn.get(spec.columnId) ?? 0;
-    orderByColumn.set(spec.columnId, order + 1);
+  const tasks: readonly Task[] = SEED_TASK_SPECS.map((spec) => {
+    const column = columns[spec.columnIndex];
+    if (column === undefined) {
+      throw new Error('seed column index out of range');
+    }
+    const order = nextOrder.get(spec.columnIndex) ?? 0;
+    nextOrder.set(spec.columnIndex, order + 1);
+    const id = ctx.newId();
     return {
       id,
       title: spec.title,
       description: spec.description,
-      columnId: spec.columnId,
+      columnId: column.id,
       order,
       priority: spec.priority,
-      tags: spec.tags,
+      labelIds: spec.labels.flatMap((name) => labelIdByName.get(name) ?? []),
       dueDate: spec.dueInDays === null ? null : formatDueDate(referenceDate, spec.dueInDays),
-      subtasks: buildSubtasks(id, spec.subtasks),
-      createdAt: timestamp,
-      updatedAt: timestamp,
+      startDate: null,
+      estimate: null,
+      blocked:
+        spec.blockedReason === undefined ? null : { reason: spec.blockedReason, since: ctx.now },
+      archivedAt: null,
+      subtasks: spec.subtasks.map(([title, completed]) => ({ id: ctx.newId(), title, completed })),
+      comments: [],
+      createdAt: ctx.now,
+      updatedAt: ctx.now,
     };
   });
 
-  return createBoard(undefined, tasks);
+  const board: Board = {
+    id: boardId,
+    name: 'Mi tablero',
+    rev: 0,
+    columns,
+    labels,
+    tasks,
+    templates: [],
+    createdAt: ctx.now,
+    updatedAt: ctx.now,
+    archivedAt: null,
+  };
+
+  const events: readonly BoardEvent[] = [
+    { id: ctx.newId(), boardId, at: ctx.now, origin: 'user', type: 'board.created' },
+    ...tasks.map(
+      (task): BoardEvent => ({
+        id: ctx.newId(),
+        boardId,
+        at: ctx.now,
+        origin: 'user',
+        type: 'task.created',
+        taskId: task.id,
+        columnId: task.columnId,
+        title: task.title,
+      }),
+    ),
+  ];
+
+  return { workspace: { boards: [board], activeBoardId: boardId }, events };
 }

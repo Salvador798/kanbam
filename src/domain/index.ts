@@ -1,64 +1,133 @@
 export {
-  COLUMN_IDS,
-  COLUMN_TITLES,
-  DEFAULT_COLUMNS,
+  BLOCK_REASON_MAX_LENGTH,
+  BOARD_NAME_MAX_LENGTH,
+  COLUMN_TITLE_MAX_LENGTH,
+  COMMENT_MAX_LENGTH,
   DEFAULT_TAG_SUGGESTIONS,
   DESCRIPTION_MAX_LENGTH,
   DUE_DATE_STATUS_LABELS,
   DUE_SOON_THRESHOLD_DAYS,
+  ESTIMATE_MAX,
+  LABEL_COLORS,
+  LABEL_NAME_MAX_LENGTH,
+  MAX_COLUMNS,
   MAX_TAGS_PER_TASK,
+  MIN_COLUMNS,
   PRIORITIES,
   PRIORITY_LABELS,
   SUBTASK_TITLE_MAX_LENGTH,
   TAG_MAX_LENGTH,
+  TEMPLATE_NAME_MAX_LENGTH,
   TITLE_MAX_LENGTH,
-} from './types.ts';
+} from './model.ts';
 
 export type {
-  AddSubtaskInput,
-  BoardState,
-  ColumnDefinition,
+  Board,
+  CardTemplate,
+  Column,
   ColumnId,
-  CreateTaskInput,
+  Comment,
+  Ctx,
   DomainError,
   DomainErrorCode,
   DueDateEvaluation,
   DueDateStatus,
+  Label,
+  LabelColor,
   Priority,
   Result,
   Subtask,
-  SubtaskInput,
   SubtaskProgress,
   Task,
-  UpdateTaskPatch,
   WipEvaluation,
   WipStatus,
-} from './types.ts';
+  Workspace,
+} from './model.ts';
 
-export { getDueDateEvaluation, validateDueDate } from './due-date.ts';
+export { getDueDateEvaluation, validateDueDate, validateStartDate } from './due-date.ts';
 
 export {
   isValidColumnId,
+  isValidLabelColor,
   isValidPriority,
+  validateBlockReason,
+  validateBoardName,
+  validateColumnTitle,
+  validateComment,
   validateDescription,
+  validateEstimate,
+  validateLabelIds,
+  validateLabelName,
   validateSubtaskTitle,
-  validateTags,
   validateTaskTitle,
+  validateTemplateName,
   validateWipLimit,
 } from './validation.ts';
 
 export {
+  addComment,
   addSubtask,
+  archiveTask,
+  blockTask,
   createBoard,
+  createDefaultColumns,
   createTask,
+  deleteComment,
   deleteTask,
+  editComment,
+  getArchivedTasks,
   getBoardWipEvaluations,
   getColumnWipEvaluation,
   getSubtaskProgress,
   getTasksByColumn,
   moveTask,
   removeSubtask,
+  restoreTask,
   toggleSubtask,
+  unblockTask,
   updateSubtaskTitle,
   updateTask,
 } from './board.ts';
+export type {
+  AddSubtaskInput,
+  CreateTaskInput,
+  MoveOptions,
+  SubtaskInput,
+  UpdateTaskPatch,
+  WipOptions,
+} from './board.ts';
+
+export {
+  addColumn,
+  moveColumn,
+  removeColumn,
+  renameColumn,
+  setColumnWipLimit,
+  setDoneColumn,
+} from './columns.ts';
+export type { AddColumnInput } from './columns.ts';
+
+export { addLabel, removeLabel, updateLabel } from './labels.ts';
+export type { LabelInput, LabelPatch } from './labels.ts';
+
+export {
+  addTemplate,
+  createTaskFromTemplate,
+  removeTemplate,
+  updateTemplate,
+} from './templates.ts';
+export type { TemplateInput, TemplatePatch } from './templates.ts';
+
+export {
+  addBoard,
+  archiveBoard,
+  createWorkspace,
+  deleteBoard,
+  duplicateBoard,
+  renameBoard,
+  restoreBoard,
+  setActiveBoard,
+} from './workspace.ts';
+
+export { diffBoard } from './events.ts';
+export type { BoardEvent, EventOrigin } from './events.ts';

@@ -1,4 +1,4 @@
-import { createDebounced } from '../../application/index.ts';
+import { ALL_LABELS, createDebounced } from '../../application/index.ts';
 import type { BoardStore } from '../../application/index.ts';
 import {
   DUE_DATE_STATUS_LABELS,
@@ -7,9 +7,8 @@ import {
   isValidPriority,
 } from '../../domain/index.ts';
 import { createDisclosure } from '../utils/disclosure.ts';
-import { appendOptions, htmlToElement, requireElement } from '../utils/dom.ts';
+import { appendOptions, createOption, htmlToElement, requireElement } from '../utils/dom.ts';
 import { createIcon } from '../utils/icons.ts';
-import { TAG_OPTIONS } from '../utils/tags.ts';
 import type { ToastType } from './Toast.ts';
 
 export interface ToolbarProps {
@@ -134,7 +133,19 @@ export function Toolbar({
     prioritySelect,
     PRIORITIES.map((value) => ({ value, label: PRIORITY_LABELS[value] })),
   );
-  appendOptions(labelSelect, TAG_OPTIONS);
+  // labels belong to the active board: options are rebuilt when the label set changes
+  let renderedLabels = '';
+  const syncLabelOptions = () => {
+    const labels = store.getLabels();
+    const key = labels.map((label) => `${label.id}:${label.name}`).join('|');
+    if (key === renderedLabels) return;
+    renderedLabels = key;
+    labelSelect.replaceChildren(createOption('Etiqueta: todas', ALL_LABELS));
+    appendOptions(
+      labelSelect,
+      labels.map((label) => ({ value: label.id, label: label.name })),
+    );
+  };
   appendOptions(
     dueSelect,
     DUE_FILTER_STATUSES.map((value) => ({ value, label: DUE_DATE_STATUS_LABELS[value] })),
@@ -155,7 +166,7 @@ export function Toolbar({
   });
 
   labelSelect.addEventListener('change', () => {
-    store.setFilters({ tag: labelSelect.value });
+    store.setFilters({ labelId: labelSelect.value });
   });
 
   dueSelect.addEventListener('change', () => {
@@ -184,14 +195,18 @@ export function Toolbar({
   resetDemoBtn.addEventListener('click', fromMenu(onRequestResetDemo));
   themeBtn.addEventListener('click', fromMenu(() => store.toggleTheme()));
 
-  exportBtn.addEventListener('click', fromMenu(() => {
-    const json = store.exportJson();
-    const blob = new Blob([json], { type: 'application/json' });
+  exportBtn.addEventListener('click', fromMenu(async () => {
+    const exported = await store.exportJson();
+    if (!exported.ok) {
+      onNotify(exported.error.message, 'error');
+      return;
+    }
+    const blob = new Blob([exported.value], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
 
     const link = document.createElement('a');
     link.href = url;
-    link.download = `kanbam-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `kanbam-${store.getReferenceDate().toISOString().slice(0, 10)}.json`;
     link.click();
 
     URL.revokeObjectURL(url);
@@ -229,13 +244,14 @@ export function Toolbar({
       searchInput.value = filters.search;
     }
     prioritySelect.value = filters.priority;
-    labelSelect.value = filters.tag;
+    syncLabelOptions();
+    labelSelect.value = filters.labelId;
     dueSelect.value = filters.dueStatus;
 
     undoBtn.disabled = !store.canUndo();
     redoBtn.disabled = !store.canRedo();
     clearFiltersBtn.hidden = !store.hasActiveFilters();
-    const activeCount = [filters.priority, filters.tag, filters.dueStatus].filter(
+    const activeCount = [filters.priority, filters.labelId, filters.dueStatus].filter(
       (value) => value !== 'all',
     ).length;
     filterCount.hidden = activeCount === 0;

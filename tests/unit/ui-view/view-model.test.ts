@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createTask, createBoard, getBoardWipEvaluations } from '../../../src/domain/index.ts';
-import type { Task } from '../../../src/domain/index.ts';
+import { addLabel, createTask, getBoardWipEvaluations } from '../../../src/domain/index.ts';
+import type { Label, Task } from '../../../src/domain/index.ts';
+import { ctx, emptyBoard, unwrapOk } from '../../support/v3.ts';
 import {
   addTagsFromText,
   describeTask,
@@ -13,10 +14,18 @@ import {
 
 const TODAY = new Date('2026-03-10T12:00:00.000Z');
 
-function makeTask(overrides: Partial<Parameters<typeof createTask>[1]> = {}): Task {
-  const created = createTask(createBoard(), { title: 'Diseñar login', now: '2026-03-01T00:00:00.000Z', ...overrides });
-  if (!created.ok) throw new Error(created.error.message);
-  const task = created.value.tasks[0];
+const seedBoard = ['UI', 'Bug'].reduce(
+  (board, name) => unwrapOk(addLabel(board, { name, color: 'blue' }, ctx())),
+  emptyBoard(),
+);
+const LABELS: readonly Label[] = seedBoard.labels;
+
+function makeTask(
+  overrides: Partial<Omit<Parameters<typeof createTask>[1], 'labelIds'>> & { labelIds?: readonly string[] } = {},
+): Task {
+  const created = createTask(seedBoard, { title: 'Diseñar login', ...overrides }, ctx('2026-03-01T00:00:00.000Z'));
+  const board = unwrapOk(created);
+  const task = board.tasks[0];
   if (!task) throw new Error('task not created');
   return task;
 }
@@ -51,7 +60,7 @@ describe('formatCalendarDate', () => {
 });
 
 describe('getWipView', () => {
-  const wip = getBoardWipEvaluations(createBoard());
+  const wip = getBoardWipEvaluations(emptyBoard());
 
   it('is null for columns without a limit', () => {
     expect(getWipView(wip.todo)).toBeNull();
@@ -86,11 +95,11 @@ describe('getSubtaskSummary / describeTask', () => {
   it('builds an accessible name with the relevant metadata', () => {
     const task = makeTask({
       priority: 'high',
-      tags: ['UI', 'Bug'],
+      labelIds: LABELS.map((label) => label.id),
       dueDate: '2026-03-09',
       subtasks: [{ title: 'a', completed: true }],
     });
-    const name = describeTask(task, 'Por hacer', TODAY);
+    const name = describeTask(task, 'Por hacer', TODAY, LABELS);
     expect(name).toContain('Diseñar login');
     expect(name).toContain('Prioridad Alta');
     expect(name).toContain('Columna Por hacer');

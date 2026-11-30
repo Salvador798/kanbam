@@ -3,6 +3,12 @@ import { DEFAULT_FILTERS, filterTasks, hasActiveFilters } from '../../../src/app
 import type { BoardFilters } from '../../../src/application/index.ts';
 import { TODAY, buildBoard } from './support.ts';
 
+function labelId(name: string): string {
+  const found = board.labels.find((label) => label.name === name);
+  if (!found) throw new Error(`missing label ${name}`);
+  return found.id;
+}
+
 const board = buildBoard([
   { title: 'Diseño de la pantalla', description: 'Maqueta inicial', priority: 'high', tags: ['UI'], dueDate: '2026-03-01' },
   { title: 'Corregir error', description: 'Fallo al guardar', priority: 'low', tags: ['Bug'], dueDate: '2026-03-12' },
@@ -26,9 +32,9 @@ describe('filterTasks', () => {
     expect(titles({ search: 'revisión' })).toEqual([]);
   });
 
-  it('filters by priority and tag', () => {
+  it('filters by priority and label id', () => {
     expect(titles({ priority: 'high' })).toEqual(['Diseño de la pantalla', 'Sin fecha']);
-    expect(titles({ tag: 'Bug' })).toEqual(['Corregir error', 'Sin fecha']);
+    expect(titles({ labelId: labelId('Bug') })).toEqual(['Corregir error', 'Sin fecha']);
   });
 
   it('filters by due date status using the reference date', () => {
@@ -39,7 +45,7 @@ describe('filterTasks', () => {
   });
 
   it('combines every filter', () => {
-    expect(titles({ search: 'pantalla', priority: 'high', tag: 'UI', dueStatus: 'overdue' })).toEqual([
+    expect(titles({ search: 'pantalla', priority: 'high', labelId: labelId('UI'), dueStatus: 'overdue' })).toEqual([
       'Diseño de la pantalla',
     ]);
     expect(titles({ search: 'pantalla', priority: 'low' })).toEqual([]);
@@ -55,7 +61,7 @@ describe('hasActiveFilters', () => {
   it.each<Partial<BoardFilters>>([
     { search: 'a' },
     { priority: 'low' },
-    { tag: 'UI' },
+    { labelId: 'label-1' },
     { dueStatus: 'overdue' },
   ])('is true when %o is set', (patch) => {
     expect(hasActiveFilters({ ...DEFAULT_FILTERS, ...patch })).toBe(true);

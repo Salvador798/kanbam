@@ -5,7 +5,7 @@ import {
   getDueDateEvaluation,
   getSubtaskProgress,
 } from '../domain/index.ts';
-import type { DueDateStatus, Task, WipEvaluation } from '../domain/index.ts';
+import type { DueDateStatus, Label, Task, WipEvaluation } from '../domain/index.ts';
 
 /** Pure presentation helpers: no DOM access, so they can be unit tested in Node. */
 
@@ -28,7 +28,7 @@ const DUE_TEXT_PREFIX: Readonly<Record<Exclude<DueDateStatus, 'none'>, string>> 
   on_track: 'Vence el',
 };
 
-export function getDueBadge(dueDate: string | null, referenceDate?: Date): DueBadge | null {
+export function getDueBadge(dueDate: string | null, referenceDate: Date): DueBadge | null {
   if (dueDate === null) return null;
   const evaluation = getDueDateEvaluation(dueDate, referenceDate);
   if (evaluation.status === 'none') return null;
@@ -66,11 +66,22 @@ export function getSubtaskSummary(task: Pick<Task, 'subtasks'>): string | null {
   return `${progress.completed}/${progress.total}`;
 }
 
+/** The board labels attached to a task, in the task's own order; unknown ids are skipped. */
+export function labelsOf(task: Pick<Task, 'labelIds'>, labels: readonly Label[]): readonly Label[] {
+  return task.labelIds.flatMap((id) => labels.filter((label) => label.id === id));
+}
+
 /** Accessible name for a card: the task plus its key metadata. */
-export function describeTask(task: Task, columnTitle?: string, referenceDate?: Date): string {
+export function describeTask(
+  task: Task,
+  columnTitle: string | undefined,
+  referenceDate: Date,
+  labels: readonly Label[] = [],
+): string {
   const parts = [task.title, `Prioridad ${PRIORITY_LABELS[task.priority]}`];
   if (columnTitle !== undefined) parts.push(`Columna ${columnTitle}`);
-  if (task.tags.length > 0) parts.push(`Etiquetas: ${task.tags.join(', ')}`);
+  const names = labelsOf(task, labels).map((label) => label.name);
+  if (names.length > 0) parts.push(`Etiquetas: ${names.join(', ')}`);
   const due = getDueBadge(task.dueDate, referenceDate);
   if (due) parts.push(`Fecha límite: ${due.text}`);
   const summary = getSubtaskSummary(task);

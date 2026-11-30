@@ -1,14 +1,16 @@
 import { PRIORITY_LABELS, getSubtaskProgress } from '../../domain/index.ts';
-import type { Task } from '../../domain/index.ts';
+import type { Label, Task } from '../../domain/index.ts';
 import { el } from '../utils/dom.ts';
 import type { MoveAction } from '../interaction/index.ts';
 import { createIcon } from '../utils/icons.ts';
 import type { IconName } from '../utils/icons.ts';
-import { describeTask, getDueBadge, getSubtaskSummary } from '../view-model.ts';
+import { describeTask, getDueBadge, getSubtaskSummary, labelsOf } from '../view-model.ts';
 
 export interface TaskCardProps {
   task: Task;
   columnTitle?: string;
+  labels: readonly Label[];
+  referenceDate: Date;
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
   /** Which "Mover" buttons are enabled (disabled at the edges of the board). */
@@ -63,12 +65,20 @@ function createActionButton(
  * Card contract for other layers: `article.task-card[data-task-id][data-column-id]`, focusable
  * (`tabindex=0`) with an accessible name; action buttons use `data-action="edit|delete"`.
  */
-export function TaskCard({ task, columnTitle, onEdit, onDelete, moves }: TaskCardProps): HTMLElement {
+export function TaskCard({
+  task,
+  columnTitle,
+  labels,
+  referenceDate,
+  onEdit,
+  onDelete,
+  moves,
+}: TaskCardProps): HTMLElement {
   const card = el('article', {
     className: 'task-card',
     attrs: {
       tabindex: '0',
-      'aria-label': describeTask(task, columnTitle),
+      'aria-label': describeTask(task, columnTitle, referenceDate, labels),
       'aria-describedby': MOVE_HELP_ID,
     },
   });
@@ -91,10 +101,11 @@ export function TaskCard({ task, columnTitle, onEdit, onDelete, moves }: TaskCar
       PRIORITY_LABELS[task.priority],
     ),
   );
-  for (const tag of task.tags) {
-    meta.append(el('span', { className: 'task-tag', text: tag }));
+  for (const label of labelsOf(task, labels)) {
+    // `color` is a closed enum key (LabelColor), safe to use as a class suffix
+    meta.append(el('span', { className: `task-tag label-chip label-${label.color}`, text: label.name }));
   }
-  const due = getDueBadge(task.dueDate);
+  const due = getDueBadge(task.dueDate, referenceDate);
   if (due) {
     meta.append(el('span', { className: `task-due due-${due.status}`, text: due.text }));
   }

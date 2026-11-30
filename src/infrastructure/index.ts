@@ -1,41 +1,49 @@
-export {
-  BOARD_STORAGE_KEY,
-  CURRENT_SCHEMA_VERSION,
-  EXPORT_APP_ID,
-  LEGACY_BOARD_STORAGE_KEY,
-} from './schema.ts';
-export type {
-  ExportedBoardEnvelope,
-  PersistedBoardEnvelope,
-  SchemaError,
-  SchemaErrorCode,
-  StorageError,
-  StorageErrorCode,
-} from './schema.ts';
+export { BOARD_STORAGE_KEY, EXPORT_APP_ID, LEGACY_BOARD_STORAGE_KEY } from './v2/schema.ts';
+export type { SchemaError, SchemaErrorCode } from './v2/schema.ts';
+export type { StorageAdapter } from './v2/storage.ts';
 
 export {
-  isBoardState,
-  isColumnDefinition,
-  isExportedBoardEnvelope,
-  isPersistedBoardEnvelope,
+  isBoard,
+  isBoardEvent,
+  isCardTemplate,
+  isColumn,
+  isComment,
+  isLabel,
   isSubtask,
   isTask,
-} from './guards.ts';
+  isWorkspace,
+  sanitizeBoard,
+  sanitizeEvent,
+  sanitizeWorkspace,
+} from './guards-v3.ts';
 
-export { migrateBoardPayload } from './migrations.ts';
-export { extractLegacyTheme, migrateLegacyBoard } from './legacy.ts';
-export type { LegacyMigration } from './legacy.ts';
-export { exportBoardToJson, importBoardFromJson } from './serialization.ts';
-export { createSeedBoard } from './seed.ts';
+export {
+  DEFAULT_BOARD_ID,
+  DEFAULT_BOARD_NAME,
+  fnv1a,
+  labelColorForName,
+  migratePayloadToV3,
+  migrateV2ToV3,
+} from './migrate-v3.ts';
+export type { MigratedWorkspace, MigrationOutcome } from './migrate-v3.ts';
 
-export type { StorageAdapter } from './storage.ts';
-export { createLocalStorageBoardRepository } from './repository.ts';
+export {
+  EXPORT_SCHEMA_VERSION,
+  exportWorkspaceToJson,
+  importWorkspaceFromJson,
+} from './serialization.ts';
+export type { ExportedWorkspaceEnvelope, ImportedWorkspace } from './serialization.ts';
+
+export { createSeedWorkspace } from './seed.ts';
+export { STALE_MESSAGE } from './persist-rules.ts';
+
+export { createIdbWorkspaceRepository } from './idb-repository.ts';
+export type { IdbWorkspaceRepositoryOptions, WorkspaceMeta } from './idb-repository.ts';
+export { createMemoryWorkspaceRepository } from './memory-repository.ts';
 export type {
-  BoardRepository,
-  BoardRepositoryOptions,
-  LoadResult,
-  LoadStatus,
-} from './repository.ts';
+  MemoryWorkspaceRepository,
+  MemoryWorkspaceRepositoryOptions,
+} from './memory-repository.ts';
 
 export { THEME_STORAGE_KEY, createLocalStorageThemeRepository } from './theme.ts';
 export type { ThemeRepository } from './theme.ts';

@@ -77,6 +77,51 @@
     }
   }
 
+  .task-tag.label-chip {
+    border-color: transparent;
+    font-weight: 500;
+  }
+
+  .label-chip.label-red {
+    background-color: var(--label-red-bg);
+    color: var(--label-red-fg);
+  }
+
+  .label-chip.label-orange {
+    background-color: var(--label-orange-bg);
+    color: var(--label-orange-fg);
+  }
+
+  .label-chip.label-yellow {
+    background-color: var(--label-yellow-bg);
+    color: var(--label-yellow-fg);
+  }
+
+  .label-chip.label-green {
+    background-color: var(--label-green-bg);
+    color: var(--label-green-fg);
+  }
+
+  .label-chip.label-teal {
+    background-color: var(--label-teal-bg);
+    color: var(--label-teal-fg);
+  }
+
+  .label-chip.label-blue {
+    background-color: var(--label-blue-bg);
+    color: var(--label-blue-fg);
+  }
+
+  .label-chip.label-purple {
+    background-color: var(--label-purple-bg);
+    color: var(--label-purple-fg);
+  }
+
+  .label-chip.label-gray {
+    background-color: var(--label-gray-bg);
+    color: var(--label-gray-fg);
+  }
+
   .task-tag {
     padding: 0 0.5rem;
     border: 1px solid var(--field-edge);
