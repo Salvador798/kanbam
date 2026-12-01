@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { PersistChange, WorkspacePersistence } from '../../../src/application/ports.ts';
-import type { BoardEvent } from '../../../src/domain/events.ts';
-import type { Board, Task, Workspace } from '../../../src/domain/model.ts';
-import { createIdbWorkspaceRepository } from '../../../src/infrastructure/idb-repository.ts';
-import { createMemoryWorkspaceRepository } from '../../../src/infrastructure/memory-repository.ts';
-import { FIXED_NOW, emptyBoard } from '../../support/v3.ts';
+import type { PersistChange, WorkspacePersistence } from '../../../../src/services/ports.ts';
+import type { BoardEvent } from '../../../../src/domain/events.ts';
+import type { Board, Task, Workspace } from '../../../../src/domain/model.ts';
+import { createIdbWorkspaceRepository } from '../../../../src/services/persistence/idb-repository.ts';
+import { createMemoryWorkspaceRepository } from '../../../../src/services/persistence/memory-repository.ts';
+import { FIXED_NOW, emptyBoard } from '../../../support/v3.ts';
 import { newFactory } from './idb-support.ts';
 
 function counterIds(prefix = 'gen'): () => string {

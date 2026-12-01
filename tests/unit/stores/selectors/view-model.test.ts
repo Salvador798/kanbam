@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addLabel, createTask, getBoardWipEvaluations } from '../../../src/domain/index.ts';
-import type { Label, Task } from '../../../src/domain/index.ts';
-import { ctx, emptyBoard, unwrapOk } from '../../support/v3.ts';
+import { addLabel, createTask, getBoardWipEvaluations } from '../../../../src/domain/index.ts';
+import type { Label, Task } from '../../../../src/domain/index.ts';
+import { ctx, emptyBoard, unwrapOk } from '../../../support/v3.ts';
 import {
   addTagsFromText,
   describeTask,
@@ -10,7 +10,7 @@ import {
   getSubtaskSummary,
   getWipView,
   removeTag,
-} from '../../../src/ui/view-model.ts';
+} from '../../../../src/stores/selectors/view-model.ts';
 
 const TODAY = new Date('2026-03-10T12:00:00.000Z');
 

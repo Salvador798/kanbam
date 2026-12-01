@@ -1,4 +1,4 @@
-import type { BoardStore, StoreResult } from '../../application/index.ts';
+import type { BoardStore, StoreResult } from '../../stores/index.ts';
 import {
   DEFAULT_TAG_SUGGESTIONS,
   DESCRIPTION_MAX_LENGTH,
@@ -15,9 +15,9 @@ import {
   validateTaskTitle,
 } from '../../domain/index.ts';
 import type { ColumnId, Subtask, Task } from '../../domain/index.ts';
-import { appendOptions, el, htmlToElement, requireElement, setFieldError } from '../utils/dom.ts';
-import { rememberFocus } from '../utils/focus.ts';
-import { addTagsFromText, labelsOf, removeTag } from '../view-model.ts';
+import { appendOptions, el, htmlToElement, requireElement, setFieldError } from '../../lib/utils/dom.ts';
+import { rememberFocus } from '../../lib/utils/focus.ts';
+import { addTagsFromText, labelsOf, removeTag } from '../../stores/selectors/view-model.ts';
 
 export interface TaskModalHandle {
   element: HTMLDialogElement;

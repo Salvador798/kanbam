@@ -1,9 +1,9 @@
-import type { BoardStore } from '../../application/index.ts';
+import type { BoardStore } from '../../stores/index.ts';
 import type { Task } from '../../domain/index.ts';
-import { el } from '../utils/dom.ts';
-import { rememberFocus } from '../utils/focus.ts';
-import { createConfirmButton } from './ConfirmButton.ts';
-import type { ToastOptions, ToastType } from './Toast.ts';
+import { el } from '../../lib/utils/dom.ts';
+import { rememberFocus } from '../../lib/utils/focus.ts';
+import { createConfirmButton } from '../ui/ConfirmButton.ts';
+import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
 export interface ArchiveDialogProps {
   readonly store: BoardStore;

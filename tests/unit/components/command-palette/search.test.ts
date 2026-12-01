@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { matchPositions, normalize, rankCommands, scoreMatch } from '../../../src/ui/command-palette/search.ts';
-import type { PaletteCommand, PaletteGroup } from '../../../src/ui/command-palette/types.ts';
+import { matchPositions, normalize, rankCommands, scoreMatch } from '../../../../src/components/command-palette/search.ts';
+import type { PaletteCommand, PaletteGroup } from '../../../../src/components/command-palette/types.ts';
 
 function cmd(id: string, title: string, group: PaletteGroup = 'Acciones', keywords?: string[]): PaletteCommand {
   return { id, title, group, ...(keywords ? { keywords } : {}), run: () => undefined };

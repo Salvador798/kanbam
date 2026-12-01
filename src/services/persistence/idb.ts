@@ -4,7 +4,7 @@
 // request, so awaiting a non-IDB promise inside a transaction silently splits it. To make that
 // impossible, `runTransaction` takes a *synchronous* `work` function that only queues requests;
 // reads deliver their results through callbacks that run inside the transaction.
-import type { PortError, PortErrorCode } from '../application/ports.ts';
+import type { PortError, PortErrorCode } from '../ports.ts';
 
 export const DB_NAME = 'kanbam';
 export const DB_VERSION = 1;

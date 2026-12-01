@@ -1,10 +1,10 @@
-import type { BoardStore, FlowMetrics } from '../../application/index.ts';
+import type { BoardStore, FlowMetrics } from '../stores/index.ts';
 import {
   createCfdChart,
   createCycleTimeChart,
   createThroughputChart,
   createWipAgingChart,
-} from '../charts/index.ts';
+} from '../components/charts/index.ts';
 import {
   DEFAULT_RANGE,
   RANGE_OPTIONS,
@@ -14,17 +14,17 @@ import {
   toKpis,
   toThroughputData,
   toWipAgingData,
-} from '../metrics/map.ts';
-import type { RangeOption } from '../metrics/map.ts';
-import { appendOptions, el } from '../utils/dom.ts';
+} from '../components/charts/map.ts';
+import type { RangeOption } from '../components/charts/map.ts';
+import { appendOptions, el } from '../lib/utils/dom.ts';
 
-export interface MetricsViewProps {
+export interface MetricsPageProps {
   readonly store: BoardStore;
   readonly initialRange?: RangeOption;
   readonly onRangeChange?: (range: RangeOption) => void;
 }
 
-export interface MetricsViewHandle {
+export interface MetricsPageHandle {
   readonly element: HTMLElement;
   /** Detaches the window listener and ignores any load still in flight. */
   dispose: () => void;
@@ -52,7 +52,7 @@ function card(chart: Mounted, help: string): HTMLElement {
   return el('div', { className: 'metrics-card' }, chart.element, el('p', { className: 'metrics-help', text: help }));
 }
 
-export function MetricsView({ store, initialRange, onRangeChange }: MetricsViewProps): MetricsViewHandle {
+export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageProps): MetricsPageHandle {
   let range: RangeOption = initialRange ?? DEFAULT_RANGE;
   let token = 0;
   let disposed = false;

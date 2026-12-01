@@ -1,4 +1,4 @@
-import { createBoardStore } from '../../../src/application/index.ts';
+import { createBoardStore } from '../../src/stores/index.ts';
 import type {
   BoardStore,
   BoardStoreDeps,
@@ -7,18 +7,18 @@ import type {
   PortError,
   Theme,
   WorkspacePersistence,
-} from '../../../src/application/index.ts';
-import { addLabel, createTask } from '../../../src/domain/index.ts';
-import type { Board, CreateTaskInput, Result, Workspace } from '../../../src/domain/index.ts';
+} from '../../src/stores/index.ts';
+import { addLabel, createTask } from '../../src/domain/index.ts';
+import type { Board, CreateTaskInput, Result, Workspace } from '../../src/domain/index.ts';
 import {
   createMemoryWorkspaceRepository,
   createSeedWorkspace,
   exportWorkspaceToJson,
   importWorkspaceFromJson,
   labelColorForName,
-} from '../../../src/infrastructure/index.ts';
-import type { MemoryWorkspaceRepository } from '../../../src/infrastructure/index.ts';
-import { ctx, emptyBoard, unwrapOk } from '../../support/v3.ts';
+} from '../../src/services/index.ts';
+import type { MemoryWorkspaceRepository } from '../../src/services/index.ts';
+import { ctx, emptyBoard, unwrapOk } from './v3.ts';
 
 export const NOW = '2026-03-10T12:00:00.000Z';
 export const TODAY = new Date(NOW);

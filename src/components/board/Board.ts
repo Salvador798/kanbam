@@ -1,8 +1,8 @@
-import type { BoardStore } from '../../application/index.ts';
+import type { BoardStore } from '../../stores/index.ts';
 import type { Task, WipEvaluation } from '../../domain/index.ts';
-import { htmlToElement } from '../utils/dom.ts';
-import { MOVE_ACTIONS, resolveKeyboardMove } from '../interaction/index.ts';
-import type { MoveAction } from '../interaction/index.ts';
+import { htmlToElement } from '../../lib/utils/dom.ts';
+import { MOVE_ACTIONS, resolveKeyboardMove } from '../../lib/interaction/index.ts';
+import type { MoveAction } from '../../lib/interaction/index.ts';
 import { Column } from './Column.ts';
 
 const EMPTY_WIP: WipEvaluation = {

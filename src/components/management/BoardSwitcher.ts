@@ -1,8 +1,8 @@
-import type { BoardStore } from '../../application/index.ts';
-import { createDisclosure } from '../utils/disclosure.ts';
-import { el, setFieldError } from '../utils/dom.ts';
-import { createIcon } from '../utils/icons.ts';
-import type { ToastType } from './Toast.ts';
+import type { BoardStore } from '../../stores/index.ts';
+import { createDisclosure } from '../../lib/utils/disclosure.ts';
+import { el, setFieldError } from '../../lib/utils/dom.ts';
+import { createIcon } from '../../lib/utils/icons.ts';
+import type { ToastType } from '../ui/Toast.ts';
 
 export interface BoardSwitcherProps {
   store: BoardStore;

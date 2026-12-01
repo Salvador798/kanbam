@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ListView } from '../../src/ui/components/ListView.ts';
-import { createTestStore } from '../unit/application/support.ts';
-import type { SeedInput } from '../unit/application/support.ts';
+import { ListPage } from '../../../src/pages/ListPage.ts';
+import { createTestStore } from '../../support/store.ts';
+import type { SeedInput } from '../../support/store.ts';
 
 const SEED: readonly SeedInput[] = [
   { title: 'Alfa', priority: 'low', dueDate: '2026-03-01', tags: ['Bug'] },
@@ -12,7 +12,7 @@ const SEED: readonly SeedInput[] = [
 function mount(inputs: readonly SeedInput[] = SEED) {
   const created = createTestStore(inputs);
   const render = (): HTMLElement => {
-    const root = ListView({ store: created.store });
+    const root = ListPage({ store: created.store });
     document.body.replaceChildren(root);
     return root;
   };
@@ -24,7 +24,7 @@ const titles = (root: HTMLElement): (string | null)[] =>
 
 beforeEach(() => document.body.replaceChildren());
 
-describe('ListView', () => {
+describe('ListPage', () => {
   it('renders an accessible table with caption, headers and one row per visible card', () => {
     const { render } = mount();
     const root = render();

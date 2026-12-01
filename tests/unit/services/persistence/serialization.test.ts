@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardEvent } from '../../../src/domain/events.ts';
-import { isWorkspace } from '../../../src/infrastructure/guards-v3.ts';
-import { createSeedWorkspace } from '../../../src/infrastructure/seed.ts';
+import type { BoardEvent } from '../../../../src/domain/events.ts';
+import { isWorkspace } from '../../../../src/services/persistence/guards-v3.ts';
+import { createSeedWorkspace } from '../../../../src/services/persistence/seed.ts';
 import {
   exportWorkspaceToJson,
   importWorkspaceFromJson,
-} from '../../../src/infrastructure/serialization.ts';
-import { ctx } from '../../support/v3.ts';
-import exportSeed from '../../fixtures/v2/export-seed.json';
-import legacyMvp from '../../fixtures/v2/legacy-mvp.json';
-import persistedTagged from '../../fixtures/v2/persisted-tagged.json';
+} from '../../../../src/services/persistence/serialization.ts';
+import { ctx } from '../../../support/v3.ts';
+import exportSeed from '../../../fixtures/v2/export-seed.json';
+import legacyMvp from '../../../fixtures/v2/legacy-mvp.json';
+import persistedTagged from '../../../fixtures/v2/persisted-tagged.json';
 
 const NOW = '2026-03-10T12:00:00.000Z';
 const seed = createSeedWorkspace(ctx(NOW), new Date(NOW));

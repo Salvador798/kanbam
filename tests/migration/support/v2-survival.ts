@@ -1,14 +1,14 @@
 // Wraps the frozen v2 persistence entry points so that every successful result produced by the
 // relocated v2 tests is also asserted to survive `migrateV2ToV3` into a valid v3 workspace.
 import { expect } from 'vitest';
-import { isWorkspace } from '../../../src/infrastructure/guards-v3.ts';
-import { migrateV2ToV3 } from '../../../src/infrastructure/migrate-v3.ts';
-import { migrateBoardPayload as realMigrateBoardPayload } from '../../../src/infrastructure/v2/migrations.ts';
-import { createLocalStorageBoardRepository as realCreateRepository } from '../../../src/infrastructure/v2/repository.ts';
-import type { BoardRepositoryOptions } from '../../../src/infrastructure/v2/repository.ts';
-import { createSeedBoard as realCreateSeedBoard } from '../../../src/infrastructure/v2/seed.ts';
-import { importBoardFromJson as realImportBoardFromJson } from '../../../src/infrastructure/v2/serialization.ts';
-import type { BoardState } from '../../../src/infrastructure/v2/types.ts';
+import { isWorkspace } from '../../../src/services/persistence/guards-v3.ts';
+import { migrateV2ToV3 } from '../../../src/services/persistence/migrate-v3.ts';
+import { migrateBoardPayload as realMigrateBoardPayload } from '../../../src/services/persistence/v2/migrations.ts';
+import { createLocalStorageBoardRepository as realCreateRepository } from '../../../src/services/persistence/v2/repository.ts';
+import type { BoardRepositoryOptions } from '../../../src/services/persistence/v2/repository.ts';
+import { createSeedBoard as realCreateSeedBoard } from '../../../src/services/persistence/v2/seed.ts';
+import { importBoardFromJson as realImportBoardFromJson } from '../../../src/services/persistence/v2/serialization.ts';
+import type { BoardState } from '../../../src/services/persistence/v2/types.ts';
 import { ctx } from '../../support/v3.ts';
 
 const MIGRATION_TIME = '2026-06-01T00:00:00.000Z';

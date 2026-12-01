@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { describeMove, resolveKeyboardMove } from '../../../src/ui/interaction/keyboard-move.ts';
-import type { Board, ColumnId, Task } from '../../../src/domain/index.ts';
-import { emptyBoard } from '../../support/v3.ts';
+import { describeMove, resolveKeyboardMove } from '../../../../src/lib/interaction/keyboard-move.ts';
+import type { Board, ColumnId, Task } from '../../../../src/domain/index.ts';
+import { emptyBoard } from '../../../support/v3.ts';
 
 function task(id: string, columnId: ColumnId, order: number, title = `T ${id}`): Task {
   return {

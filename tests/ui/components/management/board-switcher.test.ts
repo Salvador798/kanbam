@@ -1,8 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BoardManager } from '../../src/ui/components/BoardManager.ts';
-import { BoardSwitcher } from '../../src/ui/components/BoardSwitcher.ts';
-import { createFakeConfirm, installDialogPolyfill } from './dialog-support.ts';
-import { createTestStore } from '../unit/application/support.ts';
+import { BoardManager } from '../../../../src/components/management/BoardManager.ts';
+import { BoardSwitcher } from '../../../../src/components/management/BoardSwitcher.ts';
+import { createFakeConfirm, installDialogPolyfill } from '../../../support/dialog.ts';
+import { createTestStore } from '../../../support/store.ts';
 
 beforeAll(installDialogPolyfill);
 beforeEach(() => document.body.replaceChildren());

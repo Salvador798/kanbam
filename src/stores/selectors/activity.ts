@@ -1,4 +1,4 @@
-import type { BoardEvent } from '../domain/events.ts';
+import type { BoardEvent } from '../../domain/events.ts';
 
 export interface ActivityLookup {
   /** Resolves a column id to its current title, or `undefined` when the column no longer exists. */

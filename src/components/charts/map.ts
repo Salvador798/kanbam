@@ -1,11 +1,11 @@
-import type { FlowMetrics, MetricsRange, MetricsSummary } from '../../application/index.ts';
+import type { FlowMetrics, MetricsRange, MetricsSummary } from '../../stores/index.ts';
 import type { Board } from '../../domain/index.ts';
 import type {
   CfdData,
   CycleTimeData,
   ThroughputData,
   WipAgingData,
-} from '../charts/index.ts';
+} from './index.ts';
 
 export type RangeOption = '14' | '30' | '90' | 'all';
 

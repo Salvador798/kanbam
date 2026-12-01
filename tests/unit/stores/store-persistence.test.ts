@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PortError } from '../../../src/application/index.ts';
+import type { PortError } from '../../../src/stores/index.ts';
 import { addColumn } from '../../../src/domain/index.ts';
 import type { Board, Workspace } from '../../../src/domain/index.ts';
-import { labelColorForName } from '../../../src/infrastructure/index.ts';
+import { labelColorForName } from '../../../src/services/index.ts';
 import { ctx, emptyBoard, unwrapOk } from '../../support/v3.ts';
-import { NOW, buildBoard, createManualPersistence, createTestStore } from './support.ts';
+import { NOW, buildBoard, createManualPersistence, createTestStore } from '../../support/store.ts';
 
 function twoBoards(): Workspace {
   const first = buildBoard([{ title: 'A1' }]);

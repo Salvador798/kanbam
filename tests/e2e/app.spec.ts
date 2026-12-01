@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
-const V2_BOARD = readFileSync(new URL('../tests/fixtures/v2/persisted-tagged.json', import.meta.url), 'utf8');
+const V2_BOARD = readFileSync(new URL('../fixtures/v2/persisted-tagged.json', import.meta.url), 'utf8');
 
 test('the app loads the seeded demo board', async ({ page }) => {
   await page.goto('/');

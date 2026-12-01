@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeUrl } from '../../../src/ui/markdown/sanitize-url.ts';
+import { sanitizeUrl } from '../../../../src/lib/markdown/sanitize-url.ts';
 
 describe('sanitizeUrl', () => {
   it.each([

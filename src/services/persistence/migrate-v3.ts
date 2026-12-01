@@ -1,7 +1,7 @@
 // v2 (single board, free-text tags) -> v3 (workspace with labels and event log).
-import type { BoardEvent } from '../domain/events.ts';
-import { LABEL_COLORS } from '../domain/model.ts';
-import type { Board, Column, Ctx, Label, LabelColor, Task, Workspace } from '../domain/model.ts';
+import type { BoardEvent } from '../../domain/events.ts';
+import { LABEL_COLORS } from '../../domain/model.ts';
+import type { Board, Column, Ctx, Label, LabelColor, Task, Workspace } from '../../domain/model.ts';
 import { isRecord } from './guards-v3.ts';
 import { migrateLegacyBoard } from './v2/legacy.ts';
 import { migrateBoardPayload } from './v2/migrations.ts';

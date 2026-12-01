@@ -61,8 +61,8 @@ import type {
   WipEvaluation,
   Workspace,
 } from '../domain/index.ts';
-import { DEFAULT_FILTERS, effectiveFilters, filterTasks, hasActiveFilters } from './filters.ts';
-import type { BoardFilters } from './filters.ts';
+import { DEFAULT_FILTERS, effectiveFilters, filterTasks, hasActiveFilters } from './selectors/filters.ts';
+import type { BoardFilters } from './selectors/filters.ts';
 import { emptyHistory, recordChange, redoStep, undoStep } from './history.ts';
 import type { History, HistoryStep } from './history.ts';
 import type {
@@ -79,10 +79,10 @@ import type {
   WorkspaceBundle,
   WorkspacePersistence,
   WorkspaceSerializer,
-} from './ports.ts';
-import { listRows, sortRows } from './views.ts';
-import { computeFlowMetrics } from './metrics.ts';
-import type { FlowMetrics, MetricsRange } from './metrics.ts';
+} from '../services/ports.ts';
+import { listRows, sortRows } from './selectors/views.ts';
+import { computeFlowMetrics } from './selectors/metrics.ts';
+import type { FlowMetrics, MetricsRange } from './selectors/metrics.ts';
 
 export interface StoreError {
   readonly message: string;

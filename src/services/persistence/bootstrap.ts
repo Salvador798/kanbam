@@ -1,6 +1,6 @@
 // First-run data source: localStorage (v2 / MVP) migrated to v3, or the demo seed.
-import type { BoardEvent } from '../domain/events.ts';
-import type { Ctx, Workspace } from '../domain/model.ts';
+import type { BoardEvent } from '../../domain/events.ts';
+import type { Ctx, Workspace } from '../../domain/model.ts';
 import { isWorkspace } from './guards-v3.ts';
 import { migratePayloadToV3 } from './migrate-v3.ts';
 import { createSeedWorkspace } from './seed.ts';

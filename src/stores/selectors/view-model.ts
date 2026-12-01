@@ -4,8 +4,8 @@ import {
   TAG_MAX_LENGTH,
   getDueDateEvaluation,
   getSubtaskProgress,
-} from '../domain/index.ts';
-import type { DueDateStatus, Label, Task, WipEvaluation } from '../domain/index.ts';
+} from '../../domain/index.ts';
+import type { DueDateStatus, Label, Task, WipEvaluation } from '../../domain/index.ts';
 
 /** Pure presentation helpers: no DOM access, so they can be unit tested in Node. */
 

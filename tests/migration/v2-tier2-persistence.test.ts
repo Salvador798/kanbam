@@ -6,7 +6,7 @@ import {
 import {
   BOARD_STORAGE_KEY,
   CURRENT_SCHEMA_VERSION,
-} from '../../src/infrastructure/v2/schema.ts';
+} from '../../src/services/persistence/v2/schema.ts';
 import {
   createLocalStorageBoardRepository,
   createSeedBoard,
@@ -20,10 +20,10 @@ import {
   isPersistedBoardEnvelope,
   isSubtask,
   isTask,
-} from '../../src/infrastructure/v2/guards.ts';
+} from '../../src/services/persistence/v2/guards.ts';
 import type {
   StorageAdapter,
-} from '../../src/infrastructure/v2/storage.ts';
+} from '../../src/services/persistence/v2/storage.ts';
 import {
   createBoard,
   createTask,

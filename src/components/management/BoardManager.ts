@@ -1,9 +1,9 @@
-import type { BoardStore, StoreResult } from '../../application/index.ts';
+import type { BoardStore, StoreResult } from '../../stores/index.ts';
 import type { Board } from '../../domain/index.ts';
-import { el, setFieldError } from '../utils/dom.ts';
-import { createManagerDialog } from '../utils/manager-dialog.ts';
-import type { ConfirmModalHandle } from './TaskModal.ts';
-import type { ToastType } from './Toast.ts';
+import { el, setFieldError } from '../../lib/utils/dom.ts';
+import { createManagerDialog } from '../ui/manager-dialog.ts';
+import type { ConfirmModalHandle } from '../task/TaskModal.ts';
+import type { ToastType } from '../ui/Toast.ts';
 
 export interface BoardManagerProps {
   store: BoardStore;

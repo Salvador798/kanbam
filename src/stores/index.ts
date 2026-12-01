@@ -18,9 +18,9 @@ export {
   effectiveFilters,
   filterTasks,
   hasActiveFilters,
-} from './filters.ts';
-export type { BoardFilters } from './filters.ts';
+} from './selectors/filters.ts';
 export type {
+  BoardFilters,
   DemoFactory,
   LabelColorPicker,
   PersistChange,
@@ -37,9 +37,9 @@ export type {
   WorkspaceBundle,
   WorkspacePersistence,
   WorkspaceSerializer,
-} from './ports.ts';
-export { listRows, monthGrid, sortRows, tasksByDueDate, undatedCount } from './views.ts';
-export type { CalendarDay, DateRange, TaskRow } from './views.ts';
+} from '../services/ports.ts';
+export { listRows, monthGrid, sortRows, tasksByDueDate, undatedCount } from './selectors/views.ts';
+export type { CalendarDay, DateRange, TaskRow } from './selectors/views.ts';
 export {
   DEFAULT_PERCENTILES,
   cfd,
@@ -51,7 +51,7 @@ export {
   summary as metricsSummary,
   throughputByWeek,
   wipAging,
-} from './metrics.ts';
+} from './selectors/metrics.ts';
 export type {
   CfdDay,
   ColumnInterval,
@@ -66,4 +66,4 @@ export type {
   ThroughputWeek,
   WipAgingGroup,
   WipAgingItem,
-} from './metrics.ts';
+} from './selectors/metrics.ts';

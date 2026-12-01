@@ -1,4 +1,4 @@
-import type { ConfirmModalHandle } from '../../src/ui/components/TaskModal.ts';
+import type { ConfirmModalHandle } from '../../src/components/task/TaskModal.ts';
 
 /** happy-dom may not implement modal dialogs: emulate open/close with the `open` attribute. */
 export function installDialogPolyfill(): void {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCommandPalette } from '../../src/ui/command-palette/index.ts';
-import type { PaletteCommand } from '../../src/ui/command-palette/index.ts';
-import { installDialogPolyfill } from './dialog-support.ts';
+import { createCommandPalette } from '../../../../src/components/command-palette/index.ts';
+import type { PaletteCommand } from '../../../../src/components/command-palette/index.ts';
+import { installDialogPolyfill } from '../../../support/dialog.ts';
 
 installDialogPolyfill();
 

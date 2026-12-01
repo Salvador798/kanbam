@@ -1,4 +1,4 @@
-import type { BoardStore } from '../../application/index.ts';
+import type { BoardStore } from '../../stores/index.ts';
 import type { Announcer } from './announcer.ts';
 import { describeMove } from './keyboard-move.ts';
 import type { MoveIntent } from './keyboard-move.ts';

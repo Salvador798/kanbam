@@ -1,4 +1,4 @@
-import type { BoardStore } from '../../application/index.ts';
+import type { BoardStore } from '../../stores/index.ts';
 import {
   DESCRIPTION_MAX_LENGTH,
   PRIORITIES,
@@ -8,10 +8,10 @@ import {
   isValidPriority,
 } from '../../domain/index.ts';
 import type { CardTemplate } from '../../domain/index.ts';
-import { appendOptions, el } from '../utils/dom.ts';
-import { rememberFocus } from '../utils/focus.ts';
-import { createConfirmButton } from './ConfirmButton.ts';
-import type { ToastOptions, ToastType } from './Toast.ts';
+import { appendOptions, el } from '../../lib/utils/dom.ts';
+import { rememberFocus } from '../../lib/utils/focus.ts';
+import { createConfirmButton } from '../ui/ConfirmButton.ts';
+import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
 export interface TemplateManagerProps {
   readonly store: BoardStore;

@@ -12,7 +12,7 @@ import type { PersistedBoardEnvelope, StorageError } from './schema.ts';
 import { createSeedBoard } from './seed.ts';
 import { readItem, resolveDefaultStorage, unavailableStorageError, writeItem } from './storage.ts';
 import type { StorageAdapter } from './storage.ts';
-import { THEME_STORAGE_KEY, adoptLegacyTheme } from '../theme.ts';
+import { THEME_STORAGE_KEY, adoptLegacyTheme } from '../../theme.ts';
 
 export interface BoardRepositoryOptions {
   /** `undefined` uses the browser `localStorage`; `null` forces an unavailable storage. */

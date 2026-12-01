@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTaskDetail } from '../../src/ui/components/TaskDetail.ts';
-import { createTestStore } from '../unit/application/support.ts';
+import { createTaskDetail } from '../../../../src/components/task/TaskDetail.ts';
+import { createTestStore } from '../../../support/store.ts';
 
 interface Mounted extends ReturnType<typeof createTestStore> {
   readonly detail: ReturnType<typeof createTaskDetail>;

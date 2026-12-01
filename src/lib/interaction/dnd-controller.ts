@@ -1,4 +1,4 @@
-import type { BoardStore } from '../../application/index.ts';
+import type { BoardStore } from '../../stores/index.ts';
 import { isValidColumnId } from '../../domain/index.ts';
 import type { Board, ColumnId } from '../../domain/index.ts';
 import { computeDropIndex, resolveStoreIndex } from './drop-position.ts';

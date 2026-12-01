@@ -6,9 +6,9 @@ import type {
   SortKey,
   SortSpec,
   ViewMode,
-} from '../application/index.ts';
-import { resolveDefaultStorage } from './v2/storage.ts';
-import type { StorageAdapter } from './v2/storage.ts';
+} from './ports.ts';
+import { resolveDefaultStorage } from './persistence/v2/storage.ts';
+import type { StorageAdapter } from './persistence/v2/storage.ts';
 
 export const PREFERENCES_KEY_PREFIX = 'kanbam:prefs:';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTestStore } from './support.ts';
+import { createTestStore } from '../../support/store.ts';
 
 function setup() {
   const test = createTestStore([{ title: 'A' }, { title: 'B' }]);

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addColumn } from '../../src/domain/index.ts';
-import type { Board, Workspace } from '../../src/domain/index.ts';
-import { Board as BoardView } from '../../src/ui/components/Board.ts';
-import { createTaskModal } from '../../src/ui/components/TaskModal.ts';
-import { ctx, emptyBoard, unwrapOk } from '../support/v3.ts';
-import { buildBoard, createTestStore } from '../unit/application/support.ts';
+import { addColumn } from '../../../../src/domain/index.ts';
+import type { Board, Workspace } from '../../../../src/domain/index.ts';
+import { Board as BoardView } from '../../../../src/components/board/Board.ts';
+import { createTaskModal } from '../../../../src/components/task/TaskModal.ts';
+import { ctx, emptyBoard, unwrapOk } from '../../../support/v3.ts';
+import { buildBoard, createTestStore } from '../../../support/store.ts';
 
 function fiveColumns(): Board {
   const base = emptyBoard();

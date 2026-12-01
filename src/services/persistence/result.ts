@@ -1,4 +1,4 @@
-import type { Result } from '../domain/index.ts';
+import type { Result } from '../../domain/index.ts';
 
 export function ok<T>(value: T): Result<T, never> {
   return { ok: true, value };

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CalendarView } from '../../src/ui/components/CalendarView.ts';
-import { createTestStore } from '../unit/application/support.ts';
-import type { SeedInput } from '../unit/application/support.ts';
+import { CalendarPage } from '../../../src/pages/CalendarPage.ts';
+import { createTestStore } from '../../support/store.ts';
+import type { SeedInput } from '../../support/store.ts';
 
 // reference date is 2026-03-10
 const SEED: readonly SeedInput[] = [
@@ -13,7 +13,7 @@ const SEED: readonly SeedInput[] = [
 
 function mount(inputs: readonly SeedInput[] = SEED) {
   const created = createTestStore(inputs);
-  const root = CalendarView({ store: created.store });
+  const root = CalendarPage({ store: created.store });
   document.body.replaceChildren(root);
   return { ...created, root };
 }
@@ -24,7 +24,7 @@ const click = (root: HTMLElement, name: string): void =>
 
 beforeEach(() => document.body.replaceChildren());
 
-describe('CalendarView', () => {
+describe('CalendarPage', () => {
   it('renders a 42-cell grid, Monday first, with Spanish weekday headers', () => {
     const { root } = mount();
     expect(root.querySelectorAll('[role="gridcell"]')).toHaveLength(42);

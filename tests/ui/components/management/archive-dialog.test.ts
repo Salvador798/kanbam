@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createArchiveDialog } from '../../src/ui/components/ArchiveDialog.ts';
-import { createTestStore } from '../unit/application/support.ts';
+import { createArchiveDialog } from '../../../../src/components/management/ArchiveDialog.ts';
+import { createTestStore } from '../../../support/store.ts';
 
 function mount() {
   const created = createTestStore([{ title: 'Alpha' }, { title: 'Beta' }]);

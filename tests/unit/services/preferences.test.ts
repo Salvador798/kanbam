@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   PREFERENCES_KEY_PREFIX,
   createLocalStoragePreferences,
-} from '../../../src/infrastructure/index.ts';
-import type { SavedView } from '../../../src/application/index.ts';
+} from '../../../src/services/index.ts';
+import type { SavedView } from '../../../src/stores/index.ts';
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));

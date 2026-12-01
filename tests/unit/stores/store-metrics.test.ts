@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTestStore, NOW } from './support.ts';
+import { createTestStore, NOW } from '../../support/store.ts';
 
 describe('store.loadMetrics', () => {
   it('computes metrics for the active board from persisted events and the injected clock', async () => {

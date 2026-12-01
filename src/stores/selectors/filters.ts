@@ -1,14 +1,8 @@
-import { getDueDateEvaluation } from '../domain/index.ts';
-import type { Board, DueDateStatus, Priority, Task } from '../domain/index.ts';
+import { getDueDateEvaluation } from '../../domain/index.ts';
+import type { Board, Task } from '../../domain/index.ts';
+import type { BoardFilters } from '../../services/ports.ts';
 
-export interface BoardFilters {
-  readonly search: string;
-  readonly priority: Priority | 'all';
-  /** Label id, or `ALL_LABELS`. */
-  readonly labelId: string;
-  readonly dueStatus: DueDateStatus | 'all';
-  readonly blocked: 'all' | 'blocked' | 'unblocked';
-}
+export type { BoardFilters };
 
 export const ALL_LABELS = 'all';
 

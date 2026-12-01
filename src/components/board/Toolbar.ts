@@ -1,17 +1,18 @@
-import { ALL_LABELS, createDebounced } from '../../application/index.ts';
-import type { BoardStore } from '../../application/index.ts';
+import { ALL_LABELS, createDebounced } from '../../stores/index.ts';
+import type { BoardStore } from '../../stores/index.ts';
+import type { ViewMode } from '../../services/ports.ts';
 import {
   DUE_DATE_STATUS_LABELS,
   PRIORITIES,
   PRIORITY_LABELS,
   isValidPriority,
 } from '../../domain/index.ts';
-import { BoardSwitcher } from './BoardSwitcher.ts';
-import { createDisclosure } from '../utils/disclosure.ts';
-import { appendOptions, createOption, htmlToElement, requireElement } from '../utils/dom.ts';
-import { createIcon } from '../utils/icons.ts';
+import { BoardSwitcher } from '../management/BoardSwitcher.ts';
+import { createDisclosure } from '../../lib/utils/disclosure.ts';
+import { appendOptions, createOption, htmlToElement, requireElement } from '../../lib/utils/dom.ts';
+import { createIcon } from '../../lib/utils/icons.ts';
 import { SavedViews } from './SavedViews.ts';
-import type { ToastType } from './Toast.ts';
+import type { ToastType } from '../ui/Toast.ts';
 import { ViewSwitcher } from './ViewSwitcher.ts';
 
 export interface ToolbarProps {
@@ -19,6 +20,9 @@ export interface ToolbarProps {
   onNewTask: () => void;
   onRequestResetDemo: () => void;
   onNotify: (message: string, type?: ToastType) => void;
+  /** Shown view per the router (null on the not-found page). */
+  getView: () => ViewMode | null;
+  onSelectView: (view: ViewMode) => void;
   onManageBoards: () => void;
   onOpenColumns: () => void;
   onOpenLabels: () => void;
@@ -45,6 +49,8 @@ export function Toolbar({
   onNewTask,
   onRequestResetDemo,
   onNotify,
+  getView,
+  onSelectView,
   onManageBoards,
   onOpenColumns,
   onOpenLabels,
@@ -108,12 +114,12 @@ export function Toolbar({
         </div>
       </div>
 
-      <div class="toolbar-views" data-slot="views"></div>
-
       <div class="toolbar-history" role="group" aria-label="Historial de cambios">
         <button class="btn btn-ghost btn-icon" type="button" data-action="undo" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled></button>
         <button class="btn btn-ghost btn-icon" type="button" data-action="redo" aria-label="Rehacer" title="Rehacer (Ctrl+Y)" disabled></button>
       </div>
+
+      <div class="toolbar-views" data-slot="views"></div>
     </header>
   `);
 
@@ -138,7 +144,7 @@ export function Toolbar({
   const resetDemoBtn = requireElement<HTMLButtonElement>(header, '[data-action="reset-demo"]');
   const themeBtn = requireElement<HTMLButtonElement>(header, '[data-action="theme"]');
 
-  const viewSwitcher = ViewSwitcher({ store });
+  const viewSwitcher = ViewSwitcher({ getView, onSelect: onSelectView });
   requireElement<HTMLElement>(header, '[data-slot="views"]').append(viewSwitcher.element);
   const savedViews = SavedViews({ store, onNotify });
   requireElement<HTMLElement>(header, '[data-slot="saved-views"]').append(savedViews.element);

@@ -1,7 +1,7 @@
 // In-memory WorkspacePersistence: fallback when IndexedDB is unavailable and test fake.
-import type { PersistChange, PortError, WorkspacePersistence } from '../application/ports.ts';
-import type { BoardEvent } from '../domain/events.ts';
-import type { Board, Workspace } from '../domain/model.ts';
+import type { PersistChange, PortError, WorkspacePersistence } from '../ports.ts';
+import type { BoardEvent } from '../../domain/events.ts';
+import type { Board, Workspace } from '../../domain/model.ts';
 import { resolveInitialData } from './bootstrap.ts';
 import type { InitialData } from './bootstrap.ts';
 import { findStaleBoardId, nextBoardOrder, STALE_MESSAGE } from './persist-rules.ts';

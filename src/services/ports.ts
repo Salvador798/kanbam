@@ -1,6 +1,16 @@
 import type { BoardEvent } from '../domain/events.ts';
-import type { Board, Ctx, LabelColor, Result, Workspace } from '../domain/model.ts';
-import type { BoardFilters } from './filters.ts';
+import type { Board, Ctx, LabelColor, Priority, Result, Workspace } from '../domain/model.ts';
+import type { DueDateStatus } from '../domain/index.ts';
+
+/** Filter criteria of a board view; persisted inside saved views and preferences. */
+export interface BoardFilters {
+  readonly search: string;
+  readonly priority: Priority | 'all';
+  /** Label id, or `ALL_LABELS`. */
+  readonly labelId: string;
+  readonly dueStatus: DueDateStatus | 'all';
+  readonly blocked: 'all' | 'blocked' | 'unblocked';
+}
 
 export type Theme = 'light' | 'dark';
 

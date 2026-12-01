@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { createBoardStore } from '../../../src/application/index.ts';
-import type { BoardStore } from '../../../src/application/index.ts';
+import { createBoardStore } from '../../../src/stores/index.ts';
+import type { BoardStore } from '../../../src/stores/index.ts';
 import {
   BOARD_STORAGE_KEY,
   createLocalStorageThemeRepository,
@@ -10,9 +10,9 @@ import {
   exportWorkspaceToJson,
   importWorkspaceFromJson,
   labelColorForName,
-} from '../../../src/infrastructure/index.ts';
-import type { MemoryWorkspaceRepository, StorageAdapter } from '../../../src/infrastructure/index.ts';
-import { NOW, counterIds } from './support.ts';
+} from '../../../src/services/index.ts';
+import type { MemoryWorkspaceRepository, StorageAdapter } from '../../../src/services/index.ts';
+import { NOW, counterIds } from '../../support/store.ts';
 
 function createMemoryStorage(initial: Record<string, string> = {}): StorageAdapter & {
   data: Map<string, string>;

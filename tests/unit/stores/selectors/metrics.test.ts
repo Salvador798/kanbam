@@ -9,10 +9,10 @@ import {
   summary,
   throughputByWeek,
   wipAging,
-} from '../../../src/application/metrics.ts';
-import type { BoardEvent, EventOrigin } from '../../../src/domain/events.ts';
-import type { Board, Task } from '../../../src/domain/model.ts';
-import { emptyBoard } from '../../support/v3.ts';
+} from '../../../../src/stores/selectors/metrics.ts';
+import type { BoardEvent, EventOrigin } from '../../../../src/domain/events.ts';
+import type { Board, Task } from '../../../../src/domain/model.ts';
+import { emptyBoard } from '../../../support/v3.ts';
 
 let seq = 0;
 type Body =

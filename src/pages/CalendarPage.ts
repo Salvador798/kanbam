@@ -1,8 +1,8 @@
-import { monthGrid, tasksByDueDate, undatedCount } from '../../application/index.ts';
-import type { BoardStore } from '../../application/index.ts';
-import { getDueDateEvaluation } from '../../domain/index.ts';
-import type { Task } from '../../domain/index.ts';
-import { el } from '../utils/dom.ts';
+import { monthGrid, tasksByDueDate, undatedCount } from '../stores/index.ts';
+import type { BoardStore } from '../stores/index.ts';
+import { getDueDateEvaluation } from '../domain/index.ts';
+import type { Task } from '../domain/index.ts';
+import { el } from '../lib/utils/dom.ts';
 
 /** Navigation state; kept by the caller so it survives store-driven re-renders. */
 export interface CalendarCursor {
@@ -15,7 +15,7 @@ export interface CalendarCursor {
   readonly expanded: Set<string>;
 }
 
-export interface CalendarViewProps {
+export interface CalendarPageProps {
   readonly store: BoardStore;
   readonly cursor?: CalendarCursor | undefined;
 }
@@ -57,7 +57,7 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-export function CalendarView({ store, cursor: given }: CalendarViewProps): HTMLElement {
+export function CalendarPage({ store, cursor: given }: CalendarPageProps): HTMLElement {
   const referenceDate = store.getReferenceDate();
   const today = isoDay(referenceDate);
   const cursor = given ?? createCalendarCursor(referenceDate);

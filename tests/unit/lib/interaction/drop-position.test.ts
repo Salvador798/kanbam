@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeDropIndex, resolveStoreIndex } from '../../../src/ui/interaction/drop-position.ts';
+import { computeDropIndex, resolveStoreIndex } from '../../../../src/lib/interaction/drop-position.ts';
 
 const rects = [
   { top: 0, height: 100 },

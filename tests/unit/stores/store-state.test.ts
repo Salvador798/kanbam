@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Board } from '../../../src/domain/index.ts';
-import type { StoreState } from '../../../src/application/index.ts';
-import { createTestStore } from './support.ts';
+import type { StoreState } from '../../../src/stores/index.ts';
+import { createTestStore } from '../../support/store.ts';
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {

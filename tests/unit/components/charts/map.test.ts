@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FlowMetrics } from '../../../src/application/index.ts';
+import type { FlowMetrics } from '../../../../src/stores/index.ts';
 import {
   formatDays,
   formatPerWeek,
@@ -9,8 +9,8 @@ import {
   toKpis,
   toThroughputData,
   toWipAgingData,
-} from '../../../src/ui/metrics/map.ts';
-import { buildBoard } from '../application/support.ts';
+} from '../../../../src/components/charts/map.ts';
+import { buildBoard } from '../../../support/store.ts';
 
 const board = buildBoard([{ title: 'Alfa' }, { title: 'Beta', columnId: 'in_progress' }]);
 const [alfa, beta] = board.tasks;

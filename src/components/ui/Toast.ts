@@ -1,4 +1,4 @@
-import { el } from '../utils/dom.ts';
+import { el } from '../../lib/utils/dom.ts';
 
 export type ToastType = 'success' | 'error' | 'info';
 

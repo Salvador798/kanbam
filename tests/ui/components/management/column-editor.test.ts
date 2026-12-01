@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ColumnEditor } from '../../src/ui/components/ColumnEditor.ts';
-import { installDialogPolyfill } from './dialog-support.ts';
-import { createTestStore } from '../unit/application/support.ts';
+import { ColumnEditor } from '../../../../src/components/management/ColumnEditor.ts';
+import { installDialogPolyfill } from '../../../support/dialog.ts';
+import { createTestStore } from '../../../support/store.ts';
 
 beforeAll(installDialogPolyfill);
 beforeEach(() => document.body.replaceChildren());

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createBulkBar } from '../../src/ui/components/BulkBar.ts';
-import type { ConfirmOptions } from '../../src/ui/components/TaskModal.ts';
-import { createTestStore } from '../unit/application/support.ts';
+import { createBulkBar } from '../../../../src/components/board/BulkBar.ts';
+import type { ConfirmOptions } from '../../../../src/components/task/TaskModal.ts';
+import { createTestStore } from '../../../support/store.ts';
 
 function setup(extra: Parameters<typeof createTestStore>[0] = []) {
   const { store } = createTestStore([

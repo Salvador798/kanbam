@@ -1,5 +1,5 @@
-import { el, requireElement } from './dom.ts';
-import { rememberFocus } from './focus.ts';
+import { el, requireElement } from '../../lib/utils/dom.ts';
+import { rememberFocus } from '../../lib/utils/focus.ts';
 
 export interface ManagerDialog {
   readonly element: HTMLDialogElement;

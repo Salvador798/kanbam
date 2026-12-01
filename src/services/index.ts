@@ -1,6 +1,6 @@
-export { BOARD_STORAGE_KEY, EXPORT_APP_ID, LEGACY_BOARD_STORAGE_KEY } from './v2/schema.ts';
-export type { SchemaError, SchemaErrorCode } from './v2/schema.ts';
-export type { StorageAdapter } from './v2/storage.ts';
+export { BOARD_STORAGE_KEY, EXPORT_APP_ID, LEGACY_BOARD_STORAGE_KEY } from './persistence/v2/schema.ts';
+export type { SchemaError, SchemaErrorCode } from './persistence/v2/schema.ts';
+export type { StorageAdapter } from './persistence/v2/storage.ts';
 
 export {
   isBoard,
@@ -15,7 +15,7 @@ export {
   sanitizeBoard,
   sanitizeEvent,
   sanitizeWorkspace,
-} from './guards-v3.ts';
+} from './persistence/guards-v3.ts';
 
 export {
   DEFAULT_BOARD_ID,
@@ -24,26 +24,26 @@ export {
   labelColorForName,
   migratePayloadToV3,
   migrateV2ToV3,
-} from './migrate-v3.ts';
-export type { MigratedWorkspace, MigrationOutcome } from './migrate-v3.ts';
+} from './persistence/migrate-v3.ts';
+export type { MigratedWorkspace, MigrationOutcome } from './persistence/migrate-v3.ts';
 
 export {
   EXPORT_SCHEMA_VERSION,
   exportWorkspaceToJson,
   importWorkspaceFromJson,
-} from './serialization.ts';
-export type { ExportedWorkspaceEnvelope, ImportedWorkspace } from './serialization.ts';
+} from './persistence/serialization.ts';
+export type { ExportedWorkspaceEnvelope, ImportedWorkspace } from './persistence/serialization.ts';
 
-export { createSeedWorkspace } from './seed.ts';
-export { STALE_MESSAGE } from './persist-rules.ts';
+export { createSeedWorkspace } from './persistence/seed.ts';
+export { STALE_MESSAGE } from './persistence/persist-rules.ts';
 
-export { createIdbWorkspaceRepository } from './idb-repository.ts';
-export type { IdbWorkspaceRepositoryOptions, WorkspaceMeta } from './idb-repository.ts';
-export { createMemoryWorkspaceRepository } from './memory-repository.ts';
+export { createIdbWorkspaceRepository } from './persistence/idb-repository.ts';
+export type { IdbWorkspaceRepositoryOptions, WorkspaceMeta } from './persistence/idb-repository.ts';
+export { createMemoryWorkspaceRepository } from './persistence/memory-repository.ts';
 export type {
   MemoryWorkspaceRepository,
   MemoryWorkspaceRepositoryOptions,
-} from './memory-repository.ts';
+} from './persistence/memory-repository.ts';
 
 export { THEME_STORAGE_KEY, createLocalStorageThemeRepository } from './theme.ts';
 export type { ThemeRepository } from './theme.ts';

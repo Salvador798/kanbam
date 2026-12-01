@@ -1,5 +1,5 @@
 // Pure rules shared by every WorkspacePersistence adapter.
-import type { PersistChange } from '../application/ports.ts';
+import type { PersistChange } from '../ports.ts';
 
 export const STALE_MESSAGE = 'Datos modificados en otra pestaña; recarga.';
 

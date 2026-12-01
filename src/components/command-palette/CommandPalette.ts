@@ -1,4 +1,4 @@
-import { el } from '../utils/dom.ts';
+import { el } from '../../lib/utils/dom.ts';
 import { groupRanked, rankCommands } from './search.ts';
 import type { RankedCommand } from './search.ts';
 import type { CommandSource, PaletteCommand } from './types.ts';

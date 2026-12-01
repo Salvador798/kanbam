@@ -1,10 +1,10 @@
 import { PRIORITY_LABELS, getSubtaskProgress } from '../../domain/index.ts';
 import type { Label, Task } from '../../domain/index.ts';
-import { el } from '../utils/dom.ts';
-import type { MoveAction } from '../interaction/index.ts';
-import { createIcon } from '../utils/icons.ts';
-import type { IconName } from '../utils/icons.ts';
-import { describeTask, getDueBadge, getSubtaskSummary, labelsOf } from '../view-model.ts';
+import { el } from '../../lib/utils/dom.ts';
+import type { MoveAction } from '../../lib/interaction/index.ts';
+import { createIcon } from '../../lib/utils/icons.ts';
+import type { IconName } from '../../lib/utils/icons.ts';
+import { describeTask, getDueBadge, getSubtaskSummary, labelsOf } from '../../stores/selectors/view-model.ts';
 
 export interface TaskCardProps {
   task: Task;

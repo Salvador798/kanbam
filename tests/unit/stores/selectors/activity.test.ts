@@ -3,9 +3,9 @@ import {
   describeEvent,
   groupActivityByDay,
   relativeTime,
-} from '../../../src/application/activity.ts';
-import type { ActivityLookup } from '../../../src/application/activity.ts';
-import type { BoardEvent } from '../../../src/domain/events.ts';
+} from '../../../../src/stores/selectors/activity.ts';
+import type { ActivityLookup } from '../../../../src/stores/selectors/activity.ts';
+import type { BoardEvent } from '../../../../src/domain/events.ts';
 
 const titles: Record<string, string> = { todo: 'Por hacer', doing: 'En progreso', done: 'Completado' };
 const lookup: ActivityLookup = { columnTitle: (id) => titles[id] };

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { SavedViews } from '../../src/ui/components/SavedViews.ts';
-import { createTestStore } from '../unit/application/support.ts';
+import { SavedViews } from '../../../../src/components/board/SavedViews.ts';
+import { createTestStore } from '../../../support/store.ts';
 
 function mount() {
   const created = createTestStore([{ title: 'A' }]);

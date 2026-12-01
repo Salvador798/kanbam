@@ -1,11 +1,11 @@
-import { listRows, sortRows } from '../../application/index.ts';
-import type { BoardStore, SortKey, SortSpec, TaskRow } from '../../application/index.ts';
-import { relativeTime } from '../../application/activity.ts';
-import { PRIORITY_LABELS } from '../../domain/index.ts';
-import { el } from '../utils/dom.ts';
-import { formatCalendarDate, getDueBadge, getSubtaskSummary } from '../view-model.ts';
+import { listRows, sortRows } from '../stores/index.ts';
+import type { BoardStore, SortKey, SortSpec, TaskRow } from '../stores/index.ts';
+import { relativeTime } from '../stores/selectors/activity.ts';
+import { PRIORITY_LABELS } from '../domain/index.ts';
+import { el } from '../lib/utils/dom.ts';
+import { formatCalendarDate, getDueBadge, getSubtaskSummary } from '../stores/selectors/view-model.ts';
 
-export interface ListViewProps {
+export interface ListPageProps {
   readonly store: BoardStore;
 }
 
@@ -38,7 +38,7 @@ function cell(label: string, ...children: readonly (Node | string)[]): HTMLTable
   return td;
 }
 
-export function ListView({ store }: ListViewProps): HTMLElement {
+export function ListPage({ store }: ListPageProps): HTMLElement {
   const root = el('section', { className: 'list-view', attrs: { 'aria-label': 'Lista de tarjetas' } });
   root.setAttribute('data-shortcut-collection', '');
 

@@ -1,9 +1,9 @@
-import type { BoardStore } from '../../application/index.ts';
+import type { BoardStore } from '../../stores/index.ts';
 import { PRIORITIES, PRIORITY_LABELS } from '../../domain/index.ts';
 import type { Priority } from '../../domain/index.ts';
-import { appendOptions, el } from '../utils/dom.ts';
-import type { ToastHandle } from './Toast.ts';
-import type { ConfirmOptions } from './TaskModal.ts';
+import { appendOptions, el } from '../../lib/utils/dom.ts';
+import type { ToastHandle } from '../ui/Toast.ts';
+import type { ConfirmOptions } from '../task/TaskModal.ts';
 
 export interface BulkBarProps {
   store: BoardStore;

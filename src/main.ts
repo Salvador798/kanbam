@@ -1,4 +1,4 @@
-import { createBoardStore } from './application/index.ts';
+import { createBoardStore } from './stores/index.ts';
 import {
   createIdbWorkspaceRepository,
   createLocalStoragePreferences,
@@ -7,9 +7,9 @@ import {
   exportWorkspaceToJson,
   importWorkspaceFromJson,
   labelColorForName,
-} from './infrastructure/index.ts';
-import { App } from './ui/App.ts';
-import './ui/styles/index.css';
+} from './services/index.ts';
+import { App } from './app/App.ts';
+import './styles/index.css';
 
 // Composition root: the only place where concrete infrastructure meets the application.
 const root = document.querySelector<HTMLDivElement>('#app');

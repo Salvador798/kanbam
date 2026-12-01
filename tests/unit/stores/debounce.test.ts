@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDebounced } from '../../../src/application/index.ts';
+import { createDebounced } from '../../../src/stores/index.ts';
 
 describe('createDebounced', () => {
   beforeEach(() => {

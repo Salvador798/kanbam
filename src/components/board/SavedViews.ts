@@ -1,7 +1,7 @@
-import type { BoardStore, SavedView } from '../../application/index.ts';
-import { createConfirmButton } from './ConfirmButton.ts';
-import type { ToastType } from './Toast.ts';
-import { el, setFieldError } from '../utils/dom.ts';
+import type { BoardStore, SavedView } from '../../stores/index.ts';
+import { createConfirmButton } from '../ui/ConfirmButton.ts';
+import type { ToastType } from '../ui/Toast.ts';
+import { el, setFieldError } from '../../lib/utils/dom.ts';
 
 export interface SavedViewsProps {
   readonly store: BoardStore;

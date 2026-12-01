@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DRAG_START_THRESHOLD,
   hasExceededDragThreshold,
-} from '../../../src/ui/interaction/touch-drag.ts';
+} from '../../../../src/lib/interaction/touch-drag.ts';
 
 describe('hasExceededDragThreshold', () => {
   const start = { x: 100, y: 100 };

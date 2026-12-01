@@ -1,7 +1,7 @@
-import { extractLegacyTheme } from './v2/legacy.ts';
-import { LEGACY_BOARD_STORAGE_KEY } from './v2/schema.ts';
-import { resolveDefaultStorage } from './v2/storage.ts';
-import type { StorageAdapter } from './v2/storage.ts';
+import { extractLegacyTheme } from './persistence/v2/legacy.ts';
+import { LEGACY_BOARD_STORAGE_KEY } from './persistence/v2/schema.ts';
+import { resolveDefaultStorage } from './persistence/v2/storage.ts';
+import type { StorageAdapter } from './persistence/v2/storage.ts';
 
 export const THEME_STORAGE_KEY = 'kanbam:theme';
 

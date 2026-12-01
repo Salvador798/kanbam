@@ -89,3 +89,8 @@
     font-size: 0.8125rem;
   }
 }
+
+/* page outlet: receives programmatic focus on route changes, without a focus ring */
+.app-page:focus {
+  outline: none;
+}

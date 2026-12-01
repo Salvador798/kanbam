@@ -1,5 +1,5 @@
-import type { BoardStore, StoreResult } from '../../application/index.ts';
-import { describeEvent, groupActivityByDay, relativeTime } from '../../application/activity.ts';
+import type { BoardStore, StoreResult } from '../../stores/index.ts';
+import { describeEvent, groupActivityByDay, relativeTime } from '../../stores/selectors/activity.ts';
 import {
   BLOCK_REASON_MAX_LENGTH,
   COMMENT_MAX_LENGTH,
@@ -9,12 +9,12 @@ import {
   getSubtaskProgress,
 } from '../../domain/index.ts';
 import type { BoardEvent, Comment, Task } from '../../domain/index.ts';
-import { parseMarkdown, renderMarkdown } from '../markdown/index.ts';
-import { el, requireElement, setFieldError } from '../utils/dom.ts';
-import { rememberFocus } from '../utils/focus.ts';
-import { formatCalendarDate } from '../view-model.ts';
-import { createConfirmButton } from './ConfirmButton.ts';
-import type { ToastOptions, ToastType } from './Toast.ts';
+import { parseMarkdown, renderMarkdown } from '../../lib/markdown/index.ts';
+import { el, requireElement, setFieldError } from '../../lib/utils/dom.ts';
+import { rememberFocus } from '../../lib/utils/focus.ts';
+import { formatCalendarDate } from '../../stores/selectors/view-model.ts';
+import { createConfirmButton } from '../ui/ConfirmButton.ts';
+import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
 export interface TaskDetailProps {
   readonly store: BoardStore;

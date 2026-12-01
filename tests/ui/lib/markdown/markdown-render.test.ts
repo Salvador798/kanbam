@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMarkdown, renderMarkdown } from '../../src/ui/markdown/index.ts';
+import { parseMarkdown, renderMarkdown } from '../../../../src/lib/markdown/index.ts';
 
 function render(source: string): HTMLElement {
   const host = document.createElement('div');

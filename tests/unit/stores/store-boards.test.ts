@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoard, createTestStore } from './support.ts';
+import { buildBoard, createTestStore } from '../../support/store.ts';
 import { emptyBoard } from '../../support/v3.ts';
 import type { Workspace } from '../../../src/domain/index.ts';
 

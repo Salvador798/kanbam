@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bindShortcuts, resolveShortcut } from '../../../src/ui/interaction/shortcuts.ts';
-import type { ShortcutEventLike } from '../../../src/ui/interaction/shortcuts.ts';
+import { bindShortcuts, resolveShortcut } from '../../../../src/lib/interaction/shortcuts.ts';
+import type { ShortcutEventLike } from '../../../../src/lib/interaction/shortcuts.ts';
 
 function ev(key: string, extra: Partial<ShortcutEventLike> = {}): ShortcutEventLike {
   return {

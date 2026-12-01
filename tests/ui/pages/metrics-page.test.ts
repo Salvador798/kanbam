@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MetricsView } from '../../src/ui/components/MetricsView.ts';
-import type { MetricsViewHandle } from '../../src/ui/components/MetricsView.ts';
-import { ViewSwitcher } from '../../src/ui/components/ViewSwitcher.ts';
-import { createTestStore, NOW } from '../unit/application/support.ts';
-import type { SeedInput } from '../unit/application/support.ts';
+import { MetricsPage } from '../../../src/pages/MetricsPage.ts';
+import type { MetricsPageHandle } from '../../../src/pages/MetricsPage.ts';
+import { ViewSwitcher } from '../../../src/components/board/ViewSwitcher.ts';
+import { createTestStore, NOW } from '../../support/store.ts';
+import type { SeedInput } from '../../support/store.ts';
 
 const SEED: readonly SeedInput[] = [
   { title: 'Alfa' },
@@ -11,14 +11,14 @@ const SEED: readonly SeedInput[] = [
   { title: 'Gamma', columnId: 'done' },
 ];
 
-let handles: MetricsViewHandle[] = [];
+let handles: MetricsPageHandle[] = [];
 
 function mount(inputs: readonly SeedInput[] = SEED) {
   const created = createTestStore(inputs);
   const alfa = created.store.getColumnTasks('todo').find((task) => task.title === 'Alfa');
   if (alfa !== undefined) created.store.moveTask(alfa.id, 'done');
   const spy = vi.spyOn(created.store, 'loadMetrics');
-  const handle = MetricsView({ store: created.store });
+  const handle = MetricsPage({ store: created.store });
   handles.push(handle);
   document.body.replaceChildren(handle.element);
   return { ...created, spy, handle, root: handle.element };
@@ -32,7 +32,7 @@ afterEach(() => {
   handles = [];
 });
 
-describe('MetricsView', () => {
+describe('MetricsPage', () => {
   it('shows a loading state, then the KPI tiles and the four charts', async () => {
     const { root, spy } = mount();
     expect(root.querySelector('[data-state="loading"]')).not.toBeNull();
@@ -83,7 +83,7 @@ describe('MetricsView', () => {
     const created = createTestStore(SEED);
     const spy = vi.spyOn(created.store, 'loadMetrics');
     const onRangeChange = vi.fn();
-    const handle = MetricsView({ store: created.store, initialRange: '90', onRangeChange });
+    const handle = MetricsPage({ store: created.store, initialRange: '90', onRangeChange });
     handles.push(handle);
     document.body.replaceChildren(handle.element);
     expect(handle.element.querySelector<HTMLSelectElement>('select[name="range"]')?.value).toBe('90');
@@ -97,12 +97,12 @@ describe('MetricsView', () => {
   });
 });
 
-describe('MetricsView errors and empty board', () => {
+describe('MetricsPage errors and empty board', () => {
   it('error then retry', async () => {
     const created = createTestStore(SEED);
     const spy = vi.spyOn(created.store, 'loadMetrics');
     spy.mockResolvedValueOnce({ ok: false, error: { message: 'No se pudo leer el historial.' } });
-    const handle = MetricsView({ store: created.store });
+    const handle = MetricsPage({ store: created.store });
     handles.push(handle);
     document.body.replaceChildren(handle.element);
     await vi.waitFor(() => expect(handle.element.querySelector('[role="alert"]')).not.toBeNull());
@@ -136,11 +136,12 @@ describe('MetricsView errors and empty board', () => {
 describe('ViewSwitcher', () => {
   it('offers Métricas as the fourth view', () => {
     const { store } = createTestStore(SEED);
-    const switcher = ViewSwitcher({ store });
+    const onSelect = vi.fn();
+    const switcher = ViewSwitcher({ getView: () => store.getActiveView(), onSelect });
     document.body.replaceChildren(switcher.element);
     const buttons = Array.from(switcher.element.querySelectorAll<HTMLButtonElement>('button'));
     expect(buttons.map((b) => b.textContent)).toEqual(['Tablero', 'Lista', 'Calendario', 'Métricas']);
     buttons[3]?.click();
-    expect(store.getActiveView()).toBe('metrics');
+    expect(onSelect).toHaveBeenCalledWith('metrics');
   });
 });

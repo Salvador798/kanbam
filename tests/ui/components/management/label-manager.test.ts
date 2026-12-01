@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LabelManager } from '../../src/ui/components/LabelManager.ts';
-import { createFakeConfirm, installDialogPolyfill } from './dialog-support.ts';
-import { createTestStore } from '../unit/application/support.ts';
+import { LabelManager } from '../../../../src/components/management/LabelManager.ts';
+import { createFakeConfirm, installDialogPolyfill } from '../../../support/dialog.ts';
+import { createTestStore } from '../../../support/store.ts';
 
 beforeAll(installDialogPolyfill);
 beforeEach(() => document.body.replaceChildren());

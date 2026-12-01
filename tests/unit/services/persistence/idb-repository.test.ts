@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { WorkspacePersistence } from '../../../src/application/ports.ts';
-import type { Workspace } from '../../../src/domain/model.ts';
-import { createIdbWorkspaceRepository } from '../../../src/infrastructure/idb-repository.ts';
-import { createMemoryWorkspaceRepository } from '../../../src/infrastructure/memory-repository.ts';
-import { DB_NAME, STORE_BOARDS, STORE_EVENTS, STORE_META, openDatabase, runTransaction } from '../../../src/infrastructure/idb.ts';
-import { isWorkspace } from '../../../src/infrastructure/guards-v3.ts';
-import { BOARD_STORAGE_KEY, LEGACY_BOARD_STORAGE_KEY } from '../../../src/infrastructure/v2/schema.ts';
-import type { StorageAdapter } from '../../../src/infrastructure/v2/storage.ts';
-import { FIXED_NOW, emptyBoard } from '../../support/v3.ts';
+import type { WorkspacePersistence } from '../../../../src/services/ports.ts';
+import type { Workspace } from '../../../../src/domain/model.ts';
+import { createIdbWorkspaceRepository } from '../../../../src/services/persistence/idb-repository.ts';
+import { createMemoryWorkspaceRepository } from '../../../../src/services/persistence/memory-repository.ts';
+import { DB_NAME, STORE_BOARDS, STORE_EVENTS, STORE_META, openDatabase, runTransaction } from '../../../../src/services/persistence/idb.ts';
+import { isWorkspace } from '../../../../src/services/persistence/guards-v3.ts';
+import { BOARD_STORAGE_KEY, LEGACY_BOARD_STORAGE_KEY } from '../../../../src/services/persistence/v2/schema.ts';
+import type { StorageAdapter } from '../../../../src/services/persistence/v2/storage.ts';
+import { FIXED_NOW, emptyBoard } from '../../../support/v3.ts';
 import { newFactory } from './idb-support.ts';
-import persistedTagged from '../../fixtures/v2/persisted-tagged.json';
-import legacyMvp from '../../fixtures/v2/legacy-mvp.json';
+import persistedTagged from '../../../fixtures/v2/persisted-tagged.json';
+import legacyMvp from '../../../fixtures/v2/legacy-mvp.json';
 
 function ids(): () => string {
   let n = 0;

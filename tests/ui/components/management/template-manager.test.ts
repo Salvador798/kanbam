@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTemplateManager } from '../../src/ui/components/TemplateManager.ts';
-import { createTaskModal } from '../../src/ui/components/TaskModal.ts';
-import { createTestStore } from '../unit/application/support.ts';
+import { createTemplateManager } from '../../../../src/components/management/TemplateManager.ts';
+import { createTaskModal } from '../../../../src/components/task/TaskModal.ts';
+import { createTestStore } from '../../../support/store.ts';
 
 function mount() {
   const created = createTestStore([{ title: 'Alpha', tags: ['Bug'] }]);

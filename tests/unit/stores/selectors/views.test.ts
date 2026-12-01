@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FILTERS } from '../../../src/application/index.ts';
+import { DEFAULT_FILTERS } from '../../../../src/stores/index.ts';
 import {
   listRows,
   monthGrid,
   sortRows,
   tasksByDueDate,
   undatedCount,
-} from '../../../src/application/views.ts';
-import { archiveTask, updateTask } from '../../../src/domain/index.ts';
-import { ctx, unwrapOk } from '../../support/v3.ts';
-import { TODAY, buildBoard } from './support.ts';
+} from '../../../../src/stores/selectors/views.ts';
+import { archiveTask, updateTask } from '../../../../src/domain/index.ts';
+import { ctx, unwrapOk } from '../../../support/v3.ts';
+import { TODAY, buildBoard } from '../../../support/store.ts';
 
 const board = buildBoard([
   { title: 'Zeta', columnId: 'todo', priority: 'low', dueDate: '2026-03-12', estimate: 5, tags: ['ui'] },

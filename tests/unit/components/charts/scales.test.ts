@@ -19,7 +19,7 @@ import {
   spreadOffsets,
   stackSeries,
   timeTicks,
-} from '../../../src/ui/charts/scales.ts';
+} from '../../../../src/components/charts/scales.ts';
 
 describe('linearScale', () => {
   it('maps the domain onto the range and back', () => {

@@ -1,67 +1,48 @@
-import { MOVE_HELP_ID } from './components/TaskCard.ts';
 import {
   bindShortcuts,
   createAnnouncer,
   createMoveRunner,
   setupBoardDnd,
   setupMoveControls,
-} from './interaction/index.ts';
-import { Board } from './components/Board.ts';
-import { createBulkBar } from './components/BulkBar.ts';
-import { CalendarView, createCalendarCursor } from './components/CalendarView.ts';
-import type { CalendarCursor } from './components/CalendarView.ts';
-import { ListView } from './components/ListView.ts';
-import { MetricsView } from './components/MetricsView.ts';
-import type { RangeOption } from './metrics/map.ts';
-import { createCommandPalette } from './command-palette/index.ts';
-import type { PaletteCommand } from './command-palette/index.ts';
-import { BoardManager } from './components/BoardManager.ts';
-import { ColumnEditor } from './components/ColumnEditor.ts';
-import { LabelManager } from './components/LabelManager.ts';
-import { createArchiveDialog } from './components/ArchiveDialog.ts';
-import { createTaskDetail } from './components/TaskDetail.ts';
-import { createTemplateManager } from './components/TemplateManager.ts';
-import { createConfirmModal, createTaskModal } from './components/TaskModal.ts';
-import { createToast } from './components/Toast.ts';
-import type { ToastType } from './components/Toast.ts';
-import { Toolbar } from './components/Toolbar.ts';
-import { listRows } from '../application/index.ts';
-import type { BoardStore } from '../application/index.ts';
+} from '../lib/interaction/index.ts';
+import { BoardPage } from '../pages/BoardPage.ts';
+import { NotFoundPage } from '../pages/NotFoundPage.ts';
+import { MainLayout } from '../layouts/MainLayout.ts';
+import { VIEW_ROUTES, createRouter, viewHash } from './router.ts';
+import type { ResolvedRoute, RouteChange } from './router.ts';
+import { createBulkBar } from '../components/board/BulkBar.ts';
+import { CalendarPage, createCalendarCursor } from '../pages/CalendarPage.ts';
+import type { CalendarCursor } from '../pages/CalendarPage.ts';
+import { ListPage } from '../pages/ListPage.ts';
+import { MetricsPage } from '../pages/MetricsPage.ts';
+import type { RangeOption } from '../components/charts/map.ts';
+import { createCommandPalette } from '../components/command-palette/index.ts';
+import type { PaletteCommand } from '../components/command-palette/index.ts';
+import { BoardManager } from '../components/management/BoardManager.ts';
+import { ColumnEditor } from '../components/management/ColumnEditor.ts';
+import { LabelManager } from '../components/management/LabelManager.ts';
+import { createArchiveDialog } from '../components/management/ArchiveDialog.ts';
+import { createTaskDetail } from '../components/task/TaskDetail.ts';
+import { createTemplateManager } from '../components/management/TemplateManager.ts';
+import { createConfirmModal, createTaskModal } from '../components/task/TaskModal.ts';
+import { createToast } from '../components/ui/Toast.ts';
+import type { ToastType } from '../components/ui/Toast.ts';
+import { Toolbar } from '../components/board/Toolbar.ts';
+import { listRows } from '../stores/index.ts';
+import type { BoardStore } from '../stores/index.ts';
+import type { ViewMode } from '../services/ports.ts';
 import type { Task } from '../domain/index.ts';
-import { htmlToElement, requireElement } from './utils/dom.ts';
-import { rememberFocus } from './utils/focus.ts';
+import { requireElement } from '../lib/utils/dom.ts';
+import { rememberFocus } from '../lib/utils/focus.ts';
 
 export function App(store: BoardStore): HTMLElement {
-  const shell = htmlToElement(`
-    <div class="app-shell">
-      <p id="${MOVE_HELP_ID}" class="visually-hidden">
-        Para mover la tarjeta enfocada usa Alt más las flechas: izquierda y derecha cambian de
-        columna, arriba y abajo cambian el orden.
-      </p>
-      <div data-slot="board"></div>
-      <footer class="app-footer">
-        <details class="shortcuts-help">
-          <summary>Atajos de teclado</summary>
-          <dl class="shortcuts-list">
-            <dt><kbd>N</kbd></dt><dd>Nueva tarjeta</dd>
-            <dt><kbd>/</kbd></dt><dd>Buscar</dd>
-            <dt><kbd>Ctrl</kbd> + <kbd>Z</kbd></dt><dd>Deshacer</dd>
-            <dt><kbd>Ctrl</kbd> + <kbd>Y</kbd> o <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></dt><dd>Rehacer</dd>
-            <dt><kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>Mover la tarjeta enfocada de columna</dd>
-            <dt><kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Reordenar la tarjeta enfocada</dd>
-            <dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Paleta de comandos (Ctrl+K)</dd>
-            <dt><kbd>Ctrl</kbd> + <kbd>A</kbd></dt><dd>Seleccionar todas las tarjetas visibles</dd>
-            <dt><kbd>Esc</kbd></dt><dd>Cerrar diálogos o limpiar la selección</dd>
-          </dl>
-        </details>
-      </footer>
-    </div>
-  `);
 
-  const toast = createToast();
-  const boardContainer = requireElement<HTMLDivElement>(shell, '[data-slot="board"]');
+  const layout = MainLayout();
+  const shell = layout.element;
+  const boardContainer = layout.outlet;
   boardContainer.setAttribute('data-shortcut-collection', '');
   const announcer = createAnnouncer(shell);
+  const toast = createToast();
   const runMove = createMoveRunner(store, announcer, (message) => toast.show(message, 'error'));
   setupBoardDnd(boardContainer, store, runMove);
   setupMoveControls(boardContainer, store, runMove);
@@ -104,9 +85,14 @@ export function App(store: BoardStore): HTMLElement {
     });
   };
 
+  let route: ResolvedRoute | null = null;
+  let renders = 0;
+
   const toolbar = Toolbar({
     store,
     onNewTask: () => taskModal.openCreate(),
+    getView: () => (route?.kind === 'view' ? route.view : null),
+    onSelectView: (view) => router.navigate(view),
     onRequestResetDemo: handleRequestResetDemo,
     onNotify,
     onManageBoards: () => boardManager.open(),
@@ -150,10 +136,10 @@ export function App(store: BoardStore): HTMLElement {
         action('labels', 'Etiquetas', () => labelManager.open()),
         action('templates', 'Plantillas', () => templateManager.open()),
         action('archive', 'Tarjetas archivadas', () => archiveDialog.open()),
-        action('view-board', 'Ver tablero', () => store.setActiveView('board')),
-        action('view-list', 'Ver lista', () => store.setActiveView('list')),
-        action('view-calendar', 'Ver calendario', () => store.setActiveView('calendar')),
-        action('view-metrics', 'Ver métricas', () => store.setActiveView('metrics')),
+        action('view-board', 'Ver tablero', () => router.navigate('board')),
+        action('view-list', 'Ver lista', () => router.navigate('list')),
+        action('view-calendar', 'Ver calendario', () => router.navigate('calendar')),
+        action('view-metrics', 'Ver métricas', () => router.navigate('metrics')),
       ];
       const boards: PaletteCommand[] = store.getBoards().map((candidate) => ({
         id: `board:${candidate.id}`,
@@ -186,7 +172,7 @@ export function App(store: BoardStore): HTMLElement {
     },
   });
 
-  shell.prepend(toolbar.element);
+  layout.mountHeader(toolbar.element);
   shell.append(
     bulkBar.element,
     palette.element,
@@ -237,18 +223,28 @@ export function App(store: BoardStore): HTMLElement {
     });
   };
 
+  const showsView = (view: ViewMode): boolean => route?.kind === 'view' && route.view === view;
+
   const render = () => {
+    renders += 1;
     document.documentElement.dataset.theme = store.getTheme();
     toolbar.sync();
     const restoreFocus = boardContainer.contains(document.activeElement) ? rememberFocus() : null;
-    const view = store.getActiveView();
-    boardContainer.dataset.view = view;
-    // metrics holds no cards: keyboard card shortcuts must not treat it as a collection
-    boardContainer.toggleAttribute('data-shortcut-collection', view !== 'metrics');
+    const current = route;
+    boardContainer.dataset.view = current?.kind === 'view' ? current.view : 'not-found';
+    // metrics and not-found hold no cards: keyboard card shortcuts must not treat them as a collection
+    boardContainer.toggleAttribute(
+      'data-shortcut-collection',
+      current?.kind === 'view' && current.view !== 'metrics',
+    );
     disposeMetrics?.();
     disposeMetrics = null;
-    if (view === 'metrics') {
-      const metrics = MetricsView({
+    if (current === null) {
+      boardContainer.replaceChildren();
+    } else if (current.kind === 'not-found') {
+      boardContainer.replaceChildren(NotFoundPage({ homeHash: viewHash('board') }));
+    } else if (current.view === 'metrics') {
+      const metrics = MetricsPage({
         store,
         ...(metricsRange === undefined ? {} : { initialRange: metricsRange }),
         onRangeChange: (range) => {
@@ -257,18 +253,18 @@ export function App(store: BoardStore): HTMLElement {
       });
       disposeMetrics = metrics.dispose;
       boardContainer.replaceChildren(metrics.element);
-    } else if (view === 'list') {
-      boardContainer.replaceChildren(ListView({ store }));
-    } else if (view === 'calendar') {
+    } else if (current.view === 'list') {
+      boardContainer.replaceChildren(ListPage({ store }));
+    } else if (current.view === 'calendar') {
       const boardId = store.getActiveBoardId();
       if (calendarCursor === null || calendarBoardId !== boardId) {
         calendarCursor = createCalendarCursor(store.getReferenceDate());
         calendarBoardId = boardId;
       }
-      boardContainer.replaceChildren(CalendarView({ store, cursor: calendarCursor }));
+      boardContainer.replaceChildren(CalendarPage({ store, cursor: calendarCursor }));
     } else {
       boardContainer.replaceChildren(
-        Board({
+        BoardPage({
           store,
           onEditTask: handleEdit,
           onDeleteTask: handleDelete,
@@ -277,6 +273,26 @@ export function App(store: BoardStore): HTMLElement {
     }
     restoreFocus?.();
   };
+
+  /** Moves focus to the page and announces it; the view switcher keeps focus for arrow-key navigation. */
+  const announceArrival = (arrived: ResolvedRoute): void => {
+    const title = arrived.kind === 'view' ? `Vista: ${VIEW_ROUTES[arrived.view].title}` : 'Página no encontrada';
+    announcer.announce(title);
+    if (toolbar.element.querySelector('.view-switcher')?.contains(document.activeElement)) return;
+    boardContainer.focus({ preventScroll: true });
+  };
+
+  // the url is the source of truth: the store's active view (and its per-board "last view") follows it
+  const router = createRouter({
+    defaultView: () => store.getActiveView(),
+    onRoute: (next: ResolvedRoute, change: RouteChange) => {
+      route = next;
+      const before = renders;
+      if (next.kind === 'view') store.setActiveView(next.view);
+      if (renders === before) render();
+      if (change !== 'initial') announceArrival(next);
+    },
+  });
 
   const searchInput = requireElement<HTMLInputElement>(toolbar.element, '[data-role="search"]');
   const travel = (action: 'undo' | 'redo') => {
@@ -324,9 +340,14 @@ export function App(store: BoardStore): HTMLElement {
     ) {
       return;
     }
+    // store-driven view changes (saved view, board switch) travel through the router
+    if (next.activeView !== previous.activeView && !showsView(next.activeView)) {
+      router.navigate(next.activeView);
+      return;
+    }
     render();
   });
-  render();
+  router.start();
 
   const startupWarning = store.getStartupWarning();
   if (startupWarning !== undefined) {

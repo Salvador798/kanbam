@@ -8,7 +8,7 @@ import {
   openDatabase,
   runTransaction,
   toPortError,
-} from '../../../src/infrastructure/idb.ts';
+} from '../../../../src/services/persistence/idb.ts';
 import { newFactory } from './idb-support.ts';
 
 async function count(db: IDBDatabase, store: string): Promise<number> {

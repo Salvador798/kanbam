@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseMarkdown } from '../../../src/ui/markdown/parse.ts';
-import type { MdBlock, MdInline } from '../../../src/ui/markdown/parse.ts';
+import { parseMarkdown } from '../../../../src/lib/markdown/parse.ts';
+import type { MdBlock, MdInline } from '../../../../src/lib/markdown/parse.ts';
 
 const text = (value: string): MdInline => ({ type: 'text', value });
 const para = (...children: MdInline[]): MdBlock => ({ type: 'paragraph', children });

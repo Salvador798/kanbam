@@ -1,4 +1,4 @@
-import { getDueDateEvaluation, getSubtaskProgress } from '../domain/index.ts';
+import { getDueDateEvaluation, getSubtaskProgress } from '../../domain/index.ts';
 import type {
   Board,
   DueDateStatus,
@@ -6,10 +6,10 @@ import type {
   Priority,
   SubtaskProgress,
   Task,
-} from '../domain/index.ts';
+} from '../../domain/index.ts';
 import { effectiveFilters, filterTasks } from './filters.ts';
 import type { BoardFilters } from './filters.ts';
-import type { SortSpec } from './ports.ts';
+import type { SortSpec } from '../../services/ports.ts';
 
 /** A visible, non-archived task with the fields the list view needs already derived. */
 export interface TaskRow {

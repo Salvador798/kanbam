@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAnnouncer, createAnnouncementQueue } from '../../../src/ui/interaction/announcer.ts';
+import { createAnnouncer, createAnnouncementQueue } from '../../../../src/lib/interaction/announcer.ts';
 
 describe('createAnnouncementQueue', () => {
   it('clears first and then sets the message on the next tick, even for repeats', () => {

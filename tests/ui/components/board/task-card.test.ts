@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TaskCard } from '../../src/ui/components/TaskCard.ts';
-import { buildBoard } from '../unit/application/support.ts';
-import { ctx, unwrapOk } from '../support/v3.ts';
-import { addComment, blockTask } from '../../src/domain/index.ts';
+import { TaskCard } from '../../../../src/components/board/TaskCard.ts';
+import { buildBoard } from '../../../support/store.ts';
+import { ctx, unwrapOk } from '../../../support/v3.ts';
+import { addComment, blockTask } from '../../../../src/domain/index.ts';
 
 function render(options: { blocked?: boolean; comments?: number; estimate?: number }, onOpen = vi.fn()) {
   let board = buildBoard([{ title: 'Alpha', ...(options.estimate === undefined ? {} : { estimate: options.estimate }) }]);

@@ -1,5 +1,12 @@
-import type { BoardStore, ViewMode } from '../../application/index.ts';
-import { el } from '../utils/dom.ts';
+import type { ViewMode } from '../../services/ports.ts';
+import { el } from '../../lib/utils/dom.ts';
+
+export interface ViewSwitcherProps {
+  /** Shown view, or null when none is (e.g. the not-found page): nothing is checked then. */
+  readonly getView: () => ViewMode | null;
+  /** Asks the router to show a view; the url is the source of truth. */
+  readonly onSelect: (view: ViewMode) => void;
+}
 
 export interface ViewSwitcherHandle {
   readonly element: HTMLElement;
@@ -14,7 +21,7 @@ const OPTIONS: readonly { readonly view: ViewMode; readonly label: string }[] = 
 ];
 
 /** Segmented control (radio group): arrow keys move and select, Tab leaves the group. */
-export function ViewSwitcher({ store }: { readonly store: BoardStore }): ViewSwitcherHandle {
+export function ViewSwitcher({ getView, onSelect }: ViewSwitcherProps): ViewSwitcherHandle {
   const group = el('div', {
     className: 'view-switcher',
     attrs: { role: 'radiogroup', 'aria-label': 'Vista' },
@@ -26,7 +33,7 @@ export function ViewSwitcher({ store }: { readonly store: BoardStore }): ViewSwi
       attrs: { type: 'button', role: 'radio' },
     });
     button.dataset.view = view;
-    button.addEventListener('click', () => store.setActiveView(view));
+    button.addEventListener('click', () => onSelect(view));
     return button;
   });
   group.append(...buttons);
@@ -35,20 +42,21 @@ export function ViewSwitcher({ store }: { readonly store: BoardStore }): ViewSwi
     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
     if (step === 0) return;
     event.preventDefault();
-    const current = Math.max(0, OPTIONS.findIndex((option) => option.view === store.getActiveView()));
+    const current = Math.max(0, OPTIONS.findIndex((option) => option.view === getView()));
     const next = OPTIONS[(current + step + OPTIONS.length) % OPTIONS.length];
     if (next === undefined) return;
-    store.setActiveView(next.view);
+    onSelect(next.view);
     sync();
     buttons.find((button) => button.dataset.view === next.view)?.focus();
   });
 
   const sync = (): void => {
-    const active = store.getActiveView();
-    for (const button of buttons) {
+    const active = getView();
+    for (const [index, button] of buttons.entries()) {
       const checked = button.dataset.view === active;
       button.setAttribute('aria-checked', String(checked));
-      button.tabIndex = checked ? 0 : -1;
+      // with nothing checked the group stays reachable through its first option
+      button.tabIndex = checked || (active === null && index === 0) ? 0 : -1;
     }
   };
   sync();

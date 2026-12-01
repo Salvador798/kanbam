@@ -1,4 +1,4 @@
-import type { BoardStore } from '../../application/index.ts';
+import type { BoardStore } from '../../stores/index.ts';
 import { resolveKeyboardMove } from './keyboard-move.ts';
 import type { MoveRunner } from './move-runner.ts';
 

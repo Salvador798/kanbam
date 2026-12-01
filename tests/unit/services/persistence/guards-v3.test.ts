@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardEvent } from '../../../src/domain/events.ts';
-import type { Board, Task, Workspace } from '../../../src/domain/model.ts';
+import type { BoardEvent } from '../../../../src/domain/events.ts';
+import type { Board, Task, Workspace } from '../../../../src/domain/model.ts';
 import {
   isBoard,
   isBoardEvent,
@@ -12,8 +12,8 @@ import {
   isWorkspace,
   sanitizeEvent,
   sanitizeWorkspace,
-} from '../../../src/infrastructure/guards-v3.ts';
-import { FIXED_NOW, emptyBoard } from '../../support/v3.ts';
+} from '../../../../src/services/persistence/guards-v3.ts';
+import { FIXED_NOW, emptyBoard } from '../../../support/v3.ts';
 
 function task(overrides: Partial<Task> = {}): Task {
   return {

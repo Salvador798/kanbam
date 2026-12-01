@@ -1,6 +1,6 @@
 // v3 JSON export/import. Import also accepts every earlier format through the migration chain.
-import type { BoardEvent } from '../domain/events.ts';
-import type { Ctx, Workspace } from '../domain/model.ts';
+import type { BoardEvent } from '../../domain/events.ts';
+import type { Ctx, Workspace } from '../../domain/model.ts';
 import { isBoardEvent, isRecord, isWorkspace, sanitizeEvent, sanitizeWorkspace } from './guards-v3.ts';
 import { migratePayloadToV3 } from './migrate-v3.ts';
 import { err, ok } from './v2/result.ts';

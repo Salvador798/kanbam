@@ -1,9 +1,9 @@
-import type { BoardStore, StoreResult } from '../../application/index.ts';
+import type { BoardStore, StoreResult } from '../../stores/index.ts';
 import type { Column } from '../../domain/index.ts';
-import { appendOptions, el } from '../utils/dom.ts';
-import { createIcon } from '../utils/icons.ts';
-import { createManagerDialog, pluralize } from '../utils/manager-dialog.ts';
-import type { ToastType } from './Toast.ts';
+import { appendOptions, el } from '../../lib/utils/dom.ts';
+import { createIcon } from '../../lib/utils/icons.ts';
+import { createManagerDialog, pluralize } from '../ui/manager-dialog.ts';
+import type { ToastType } from '../ui/Toast.ts';
 
 export interface ColumnEditorProps {
   store: BoardStore;

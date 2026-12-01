@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FILTERS, filterTasks, hasActiveFilters } from '../../../src/application/index.ts';
-import type { BoardFilters } from '../../../src/application/index.ts';
-import { TODAY, buildBoard } from './support.ts';
+import { DEFAULT_FILTERS, filterTasks, hasActiveFilters } from '../../../../src/stores/index.ts';
+import type { BoardFilters } from '../../../../src/stores/index.ts';
+import { TODAY, buildBoard } from '../../../support/store.ts';
 
 function labelId(name: string): string {
   const found = board.labels.find((label) => label.name === name);

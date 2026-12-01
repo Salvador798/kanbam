@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createCfdChart, createCycleTimeChart, createThroughputChart, createWipAgingChart } from '../../src/ui/charts/index.ts';
-import type { Chart } from '../../src/ui/charts/index.ts';
+import { createCfdChart, createCycleTimeChart, createThroughputChart, createWipAgingChart } from '../../../../src/components/charts/index.ts';
+import type { Chart } from '../../../../src/components/charts/index.ts';
 
 const EVIL = '<img src=x onerror=alert(1)>';
 

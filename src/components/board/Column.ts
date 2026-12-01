@@ -1,7 +1,7 @@
 import type { Column as ColumnModel, Label, Task, WipEvaluation } from '../../domain/index.ts';
-import type { MoveAction } from '../interaction/index.ts';
-import { el } from '../utils/dom.ts';
-import { getWipView } from '../view-model.ts';
+import type { MoveAction } from '../../lib/interaction/index.ts';
+import { el } from '../../lib/utils/dom.ts';
+import { getWipView } from '../../stores/selectors/view-model.ts';
 import { TaskCard } from './TaskCard.ts';
 
 export interface ColumnProps {

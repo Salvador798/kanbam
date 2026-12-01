@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createLocalStoragePreferences } from '../../../src/infrastructure/index.ts';
-import { createTestStore } from './support.ts';
+import { createLocalStoragePreferences } from '../../../src/services/index.ts';
+import { createTestStore } from '../../support/store.ts';
 
 function setup() {
   const preferences = createLocalStoragePreferences(null);

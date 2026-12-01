@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createManualPersistence, createTestStore } from './support.ts';
+import { createManualPersistence, createTestStore } from '../../support/store.ts';
 
 describe('templates', () => {
   it('adds, updates, lists and removes templates (undoable)', () => {

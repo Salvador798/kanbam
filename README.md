@@ -26,20 +26,26 @@ El objetivo de **Kanbam** fue construir una aplicación completa y lista para us
 ## Arquitectura
 
 ```text
-domain  <──  application  <──  ui  ──>  interaction
-   ▲              ▲                         
-   └──────── infrastructure (adaptadores) ──┘ solo se conectan en main.ts
+domain  <──  stores  ──>  services/ports.ts  <──  services (adaptadores)
+   ▲            ▲
+   └── app · layouts · pages · components · lib        (UI)
+main.ts: único lugar donde los servicios concretos se conectan al store
 ```
 
-| Capa | Responsabilidad |
+| Carpeta | Responsabilidad |
 | --- | --- |
 | `domain` | Núcleo puro: tipos, validación, fechas, operaciones inmutables que devuelven `Result`. Sin imports de otras capas ni del navegador. |
-| `application` | Casos de uso: store inmutable con Pub/Sub, filtros, historial undo/redo y puertos (`BoardPersistence`, `ThemePersistence`, `BoardSerializer`). Solo importa `domain`. |
-| `infrastructure` | Adaptadores: repositorio `localStorage`, esquema versionado, migraciones, migración del formato legado, guards de runtime, import/export JSON, seed. |
-| `ui` | Componentes DOM (`Toolbar`, `Board`, `Column`, `TaskCard`, `TaskModal`, `Toast`), view-model y estilos. Importa `application` y tipos de `domain`. |
-| `ui/interaction` | Lógica de interacción: funciones puras y testeadas (posición de drop, movimiento por teclado, atajos, anuncios) y controladores DOM delegados (drag & drop, controles de movimiento). |
+| `stores` | Store inmutable con Pub/Sub, historial undo/redo y `selectors/` puros (filtros, vistas, métricas, actividad, view-model). Solo importa `domain` y los puertos de `services/ports.ts`. |
+| `services` | `ports.ts` (contratos) y adaptadores concretos: `persistence/` (IndexedDB, memoria, esquema, migraciones, guards, import/export, seed), `supabase/`, preferencias y tema. |
+| `app` | `App.ts` (cableado de store, toasts y diálogos globales) y `router.ts` (router por hash: `#/tablero`, `#/lista`, `#/calendario`, `#/metricas`; cualquier otra ruta muestra «Página no encontrada»). |
+| `layouts` | `MainLayout`: cabecera (barra de herramientas, selector de tablero y de vista), contenedor de la página y pie. |
+| `pages` | Una página por ruta: `BoardPage`, `ListPage`, `CalendarPage`, `MetricsPage`, `NotFoundPage`. |
+| `components` | Componentes DOM por área: `ui/`, `board/`, `task/`, `management/`, `charts/`, `command-palette/`. |
+| `lib` | Utilidades sin estado de negocio: `interaction/` (drag & drop, teclado, atajos, anuncios), `markdown/`, `utils/` (DOM, foco, iconos). |
 
-**Regla de dependencias:** `domain` no importa nada; `application` solo importa `domain` y recibe la persistencia por puertos inyectados; `ui` importa `application` y tipos de `domain`; únicamente `main.ts` (composition root) conoce las implementaciones concretas de `infrastructure`. `domain` y `application` no usan `document`, `window` ni `localStorage`.
+**Regla de dependencias:** `domain` no importa nada; `stores` solo importa `domain` y `services/ports.ts`; `app`, `layouts`, `pages` y `components` nunca importan servicios concretos (solo tipos de los puertos); únicamente `main.ts` (composition root) conoce las implementaciones concretas de `services`. `domain` y `stores` no usan `document`, `window` ni `localStorage`.
+
+**Rutas:** la URL es la fuente de verdad de la vista activa. Al cargar sin hash se redirige a la última vista del tablero; el botón «atrás» recorre las vistas y, al cambiar de ruta, el foco pasa a la página y se anuncia el cambio.
 
 ## Decisiones técnicas (sin framework)
 
@@ -92,6 +98,7 @@ pnpm preview      # vista previa del build
 pnpm typecheck    # verificación de tipos
 pnpm test         # pruebas (una ejecución)
 pnpm test:watch   # pruebas en modo watch
+pnpm test:e2e     # pruebas end-to-end (Playwright)
 ```
 
 ## Integración continua
@@ -102,19 +109,31 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en
 
 ```text
 src/
+├── main.ts              # composition root: construye servicios y store, monta la app
+├── app/                 # App.ts (cableado), router.ts (hash router)
+├── layouts/             # MainLayout
+├── pages/               # BoardPage, ListPage, CalendarPage, MetricsPage, NotFoundPage
+├── components/
+│   ├── ui/              # Toast, ConfirmButton, manager-dialog
+│   ├── board/           # Board, Column, TaskCard, BulkBar, ViewSwitcher, Toolbar, SavedViews
+│   ├── task/            # TaskModal, TaskDetail
+│   ├── management/      # tableros, columnas, etiquetas, plantillas, archivo
+│   ├── charts/          # gráficos SVG accesibles y su mapeo de datos
+│   └── command-palette/ # paleta de comandos (Ctrl+K)
+├── stores/              # board-store, history, debounce
+│   └── selectors/       # filters, views, metrics, activity, view-model (puros)
+├── services/
+│   ├── ports.ts         # contratos (persistencia, tema, preferencias, serializador)
+│   ├── persistence/     # IndexedDB, memoria, migraciones, guards, serialización, seed, v2/
+│   ├── supabase/        # configuración y esquema SQL
+│   └── preferences.ts · theme.ts
 ├── domain/              # tipos, validación, fechas, operaciones puras con Result
-├── application/         # store (Pub/Sub), filtros, historial, puertos
-├── infrastructure/      # localStorage, esquema, migraciones, legado, guards, import/export, seed
-├── ui/
-│   ├── components/      # Toolbar, Board, Column, TaskCard, TaskModal, Toast
-│   ├── interaction/     # drop-position, keyboard-move, shortcuts, announcer, touch-drag (puras)
-│   │                    # dnd-controller, move-controls, move-runner (DOM delegado)
-│   ├── styles/          # tokens, base, layout y estilos por componente
-│   ├── utils/           # dom, focus, tags
-│   ├── view-model.ts    # derivación de textos/estados para la vista
-│   └── App.ts           # raíz de la UI: store, atajos, anunciador
-└── main.ts              # composition root
-tests/
-├── unit/                # application, infrastructure, ui, ui-view
-└── e2e/                 # flujos completos sobre dominio + store
+├── lib/                 # interaction/, markdown/, utils/
+├── public/              # estáticos (favicon), servidos como raíz (publicDir)
+└── styles/              # tokens, base, layout y estilos por componente
+tests/                   # espeja la estructura de src/
+├── unit/                # pruebas puras (entorno node)
+├── ui/                  # pruebas de DOM (happy-dom)
+├── contract/ · migration/ · fixtures/ · support/
+└── e2e/                 # Playwright (pnpm test:e2e)
 ```

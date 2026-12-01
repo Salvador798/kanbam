@@ -14,8 +14,8 @@
 //   and averages, but they do count in the CFD and in `summary.completed`.
 // - Undo/redo are compensating events and replay like any other event.
 // - Percentiles use the nearest-rank method.
-import type { BoardEvent, EventOrigin } from '../domain/events.ts';
-import type { Board, Column } from '../domain/model.ts';
+import type { BoardEvent, EventOrigin } from '../../domain/events.ts';
+import type { Board, Column } from '../../domain/model.ts';
 
 export interface ColumnInterval {
   readonly columnId: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LABEL_COLORS } from '../../../src/domain/index.ts';
-import { createTestStore, titlesIn } from './support.ts';
+import { createTestStore, titlesIn } from '../../support/store.ts';
 
 describe('column management', () => {
   it('addColumn appends a column and is undoable', async () => {

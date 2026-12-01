@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { LABEL_COLORS } from '../../../src/domain/model.ts';
+import { LABEL_COLORS } from '../../../../src/domain/model.ts';
 import {
   fnv1a,
   labelColorForName,
   migratePayloadToV3,
   migrateV2ToV3,
-} from '../../../src/infrastructure/migrate-v3.ts';
-import { isWorkspace } from '../../../src/infrastructure/guards-v3.ts';
-import { createSeedBoard } from '../../../src/infrastructure/v2/seed.ts';
-import type { PersistedBoardEnvelope } from '../../../src/infrastructure/v2/schema.ts';
-import { ctx } from '../../support/v3.ts';
-import tagged from '../../fixtures/v2/persisted-tagged.json';
-import legacyMvp from '../../fixtures/v2/legacy-mvp.json';
-import v0Payload from '../../fixtures/v2/v0-payload.json';
-import v1Envelope from '../../fixtures/v2/v1-envelope.json';
-import persistedSeed from '../../fixtures/v2/persisted-seed.json';
+} from '../../../../src/services/persistence/migrate-v3.ts';
+import { isWorkspace } from '../../../../src/services/persistence/guards-v3.ts';
+import { createSeedBoard } from '../../../../src/services/persistence/v2/seed.ts';
+import type { PersistedBoardEnvelope } from '../../../../src/services/persistence/v2/schema.ts';
+import { ctx } from '../../../support/v3.ts';
+import tagged from '../../../fixtures/v2/persisted-tagged.json';
+import legacyMvp from '../../../fixtures/v2/legacy-mvp.json';
+import v0Payload from '../../../fixtures/v2/v0-payload.json';
+import v1Envelope from '../../../fixtures/v2/v1-envelope.json';
+import persistedSeed from '../../../fixtures/v2/persisted-seed.json';
 
 const NOW = '2026-06-01T08:00:00.000Z';
 
