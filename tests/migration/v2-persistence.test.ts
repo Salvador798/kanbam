@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { isBoardState } from '../../src/infrastructure/v2/guards.ts';
-import { createLocalStorageBoardRepository } from '../../src/infrastructure/v2/repository.ts';
-import { migrateBoardPayload } from '../../src/infrastructure/v2/migrations.ts';
+import { isBoardState } from '../../src/services/persistence/v2/guards.ts';
+import { createLocalStorageBoardRepository } from '../../src/services/persistence/v2/repository.ts';
+import { migrateBoardPayload } from '../../src/services/persistence/v2/migrations.ts';
 import {
   BOARD_STORAGE_KEY,
   CURRENT_SCHEMA_VERSION,
   LEGACY_BOARD_STORAGE_KEY,
-} from '../../src/infrastructure/v2/schema.ts';
-import { createSeedBoard } from '../../src/infrastructure/v2/seed.ts';
-import { exportBoardToJson, importBoardFromJson } from '../../src/infrastructure/v2/serialization.ts';
-import type { StorageAdapter } from '../../src/infrastructure/v2/storage.ts';
-import type { BoardState } from '../../src/infrastructure/v2/types.ts';
-import { isWorkspace } from '../../src/infrastructure/guards-v3.ts';
-import { migratePayloadToV3, migrateV2ToV3 } from '../../src/infrastructure/migrate-v3.ts';
+} from '../../src/services/persistence/v2/schema.ts';
+import { createSeedBoard } from '../../src/services/persistence/v2/seed.ts';
+import { exportBoardToJson, importBoardFromJson } from '../../src/services/persistence/v2/serialization.ts';
+import type { StorageAdapter } from '../../src/services/persistence/v2/storage.ts';
+import type { BoardState } from '../../src/services/persistence/v2/types.ts';
+import { isWorkspace } from '../../src/services/persistence/guards-v3.ts';
+import { migratePayloadToV3, migrateV2ToV3 } from '../../src/services/persistence/migrate-v3.ts';
 import { ctx } from '../support/v3.ts';
 import exportSeed from '../fixtures/v2/export-seed.json';
 import legacyMvp from '../fixtures/v2/legacy-mvp.json';
