@@ -1,5 +1,6 @@
 import { MOVE_HELP_ID } from '../components/board/TaskCard.ts';
-import { htmlToElement, requireElement } from '../lib/utils/dom.ts';
+import { html, render } from '../lib/html.ts';
+import { requireElement } from '../lib/utils/dom.ts';
 
 export interface MainLayoutHandle {
   readonly element: HTMLElement;
@@ -16,7 +17,7 @@ export interface MainLayoutOptions {
 
 /** App frame: account bar, header (toolbar, board and view switchers), page outlet and footer. */
 export function MainLayout(options: MainLayoutOptions = {}): MainLayoutHandle {
-  const shell = htmlToElement(`
+  const shell = render(html`
     <div class="app-shell">
       <p id="${MOVE_HELP_ID}" class="visually-hidden">
         Para mover la tarjeta enfocada usa Alt más las flechas: izquierda y derecha cambian de
@@ -42,7 +43,7 @@ export function MainLayout(options: MainLayoutOptions = {}): MainLayoutHandle {
     </div>
   `);
   const outlet = requireElement<HTMLElement>(shell, '[data-slot="board"]');
-  const accountBar = options.account === undefined ? null : htmlToElement('<div class="app-account"></div>');
+  const accountBar = options.account === undefined ? null : render(html`<div class="app-account"></div>`);
   if (accountBar !== null && options.account !== undefined) {
     accountBar.append(options.account);
     shell.prepend(accountBar);

@@ -74,7 +74,7 @@ describe('ColumnEditor', () => {
   it('adds a column from the form', () => {
     const { store, root } = mount();
     q<HTMLInputElement>(root, '[data-role="new-column-title"]').value = 'QA';
-    q<HTMLFormElement>(root, 'form[data-role="new-column-form"]').dispatchEvent(new Event('submit', { cancelable: true }));
+    q<HTMLFormElement>(root, 'form[data-role="new-column-form"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(titles(store)).toContain('QA');
   });
 

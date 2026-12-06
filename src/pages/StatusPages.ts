@@ -1,26 +1,4 @@
-import { el } from '../lib/utils/dom.ts';
-
-/** Shown when the Supabase environment variables are missing or invalid (there is no guest mode). */
-export function ConfigErrorPage(): HTMLElement {
-  return el(
-    'section',
-    { className: 'status-page', attrs: { role: 'alert' } },
-    el('h1', { className: 'login-brand', text: 'Kanbam' }),
-    el('h2', { className: 'login-title', text: 'Falta la configuración de Supabase' }),
-    el('p', {
-      text: 'Define VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY (clave publicable) en tu archivo .env y vuelve a iniciar la aplicación. Consulta .env.example.',
-    }),
-  );
-}
-
-export function LoadingPage(message = 'Cargando…'): HTMLElement {
-  return el(
-    'section',
-    { className: 'status-page', attrs: { role: 'status', 'aria-live': 'polite' } },
-    el('h1', { className: 'login-brand', text: 'Kanbam' }),
-    el('p', { text: message }),
-  );
-}
+import { html, on, render } from '../lib/html.ts';
 
 export interface LoadFailedOptions {
   readonly message: string;
@@ -28,18 +6,42 @@ export interface LoadFailedOptions {
   readonly onSignOut: () => void;
 }
 
+/** Shown when the Supabase environment variables are missing or invalid (there is no guest mode). */
+export function ConfigErrorPage(): HTMLElement {
+  return render(html`
+    <section class="status-page" role="alert">
+      <h1 class="login-brand">Kanbam</h1>
+      <h2 class="login-title">Falta la configuración de Supabase</h2>
+      <p>
+        Define VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY (clave publicable) en tu archivo .env y vuelve
+        a iniciar la aplicación. Consulta .env.example.
+      </p>
+    </section>
+  `);
+}
+
+export function LoadingPage(message = 'Cargando…'): HTMLElement {
+  return render(html`
+    <section class="status-page" role="status" aria-live="polite">
+      <h1 class="login-brand">Kanbam</h1>
+      <p>${message}</p>
+    </section>
+  `);
+}
+
 /** Shown when the user's boards could not be loaded after signing in. */
 export function LoadFailedPage({ message, onRetry, onSignOut }: LoadFailedOptions): HTMLElement {
-  const retry = el('button', { className: 'btn btn-primary', text: 'Reintentar', attrs: { type: 'button' } });
-  const signOut = el('button', { className: 'btn btn-ghost', text: 'Cerrar sesión', attrs: { type: 'button' } });
-  retry.addEventListener('click', onRetry);
-  signOut.addEventListener('click', onSignOut);
-  return el(
-    'section',
-    { className: 'status-page', attrs: { role: 'alert' } },
-    el('h1', { className: 'login-brand', text: 'Kanbam' }),
-    el('h2', { className: 'login-title', text: 'No se pudieron cargar tus tableros' }),
-    el('p', { text: message }),
-    el('div', { className: 'status-actions' }, retry, signOut),
-  );
+  const page = render(html`
+    <section class="status-page" role="alert">
+      <h1 class="login-brand">Kanbam</h1>
+      <h2 class="login-title">No se pudieron cargar tus tableros</h2>
+      <p>${message}</p>
+      <div class="status-actions">
+        <button class="btn btn-primary" type="button" data-action="retry">Reintentar</button>
+        <button class="btn btn-ghost" type="button" data-action="sign-out">Cerrar sesión</button>
+      </div>
+    </section>
+  `);
+  on(page, { retry: () => onRetry(), 'sign-out': () => onSignOut() });
+  return page;
 }

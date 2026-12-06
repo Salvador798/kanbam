@@ -1,6 +1,7 @@
 import type { BoardStore } from '../../stores/index.ts';
 import type { Task } from '../../domain/index.ts';
-import { el } from '../../lib/utils/dom.ts';
+import { html, on, render, type Template } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
 import { createConfirmButton } from '../ui/ConfirmButton.ts';
 import type { ToastOptions, ToastType } from '../ui/Toast.ts';
@@ -23,29 +24,44 @@ function formatDate(iso: string | null): string {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
 
+function archivedItemTemplate(task: Task, columnTitle: string | undefined): Template {
+  return html`
+    <li class="archive-item" data-role="archived-item" data-task-id="${task.id}">
+      <div class="archive-info">
+        <strong class="archive-title">${task.title}</strong>
+        <span class="archive-meta">Archivada el ${formatDate(task.archivedAt)} · ${columnTitle ?? 'columna eliminada'}</span>
+      </div>
+      <div class="detail-actions">
+        <button
+          type="button"
+          class="btn btn-sm"
+          data-action="restore"
+          aria-label="Restaurar tarjeta: ${task.title}"
+        >Restaurar</button>
+        <span data-slot="delete"></span>
+      </div>
+    </li>
+  `;
+}
+
 export function createArchiveDialog({ store, toast }: ArchiveDialogProps): ArchiveDialogHandle {
-  const dialog = el('dialog', { className: 'dialog archive-dialog', attrs: { 'aria-labelledby': 'archive-dialog-title' } });
-  const list = el('ul', { className: 'archive-list' });
-  const empty = el('p', { className: 'detail-empty', text: 'No hay tarjetas archivadas.' });
-  const closeButton = el('button', {
-    className: 'btn btn-ghost btn-sm',
-    text: '×',
-    attrs: { type: 'button', 'aria-label': 'Cerrar' },
-  });
-  closeButton.dataset.action = 'close';
-  dialog.append(
-    el(
-      'div',
-      { className: 'dialog-form' },
-      el(
-        'div',
-        { className: 'dialog-header' },
-        el('h2', { text: 'Tarjetas archivadas', attrs: { id: 'archive-dialog-title' } }),
-        closeButton,
-      ),
-      el('div', { className: 'dialog-body' }, list, empty),
-    ),
-  );
+  const dialog = render<HTMLDialogElement>(html`
+    <dialog class="dialog archive-dialog" aria-labelledby="archive-dialog-title">
+      <div class="dialog-form">
+        <div class="dialog-header">
+          <h2 id="archive-dialog-title">Tarjetas archivadas</h2>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="close" aria-label="Cerrar">×</button>
+        </div>
+        <div class="dialog-body">
+          <ul class="archive-list"></ul>
+          <p class="detail-empty">No hay tarjetas archivadas.</p>
+        </div>
+      </div>
+    </dialog>
+  `);
+  const list = requireElement<HTMLElement>(dialog, '.archive-list');
+  const empty = requireElement<HTMLElement>(dialog, '.detail-empty');
+  const closeButton = requireElement<HTMLElement>(dialog, '.dialog-header [data-action="close"]');
 
   let unsubscribe: (() => void) | null = null;
   let restoreFocus: (() => void) | null = null;
@@ -53,57 +69,48 @@ export function createArchiveDialog({ store, toast }: ArchiveDialogProps): Archi
   const close = (): void => {
     if (dialog.open) dialog.close();
   };
-  closeButton.addEventListener('click', close);
 
-  const row = (task: Task): HTMLElement => {
+  const deleteTask = (task: Task): void => {
+    const result = store.deleteTask(task.id);
+    if (!result.ok) return void toast.show(result.error.message, 'error');
+    toast.show('Tarjeta eliminada', 'info');
+  };
+
+  const restoreTask = (taskId: string): void => {
+    const result = store.restoreTask(taskId);
+    if (!result.ok) return void toast.show(result.error.message, 'error');
+    toast.show('Tarjeta restaurada', 'success');
+  };
+
+  const renderRow = (task: Task): HTMLElement => {
     const column = store.getColumns().find((candidate) => candidate.id === task.columnId);
-    const restore = el('button', {
-      className: 'btn btn-sm',
-      text: 'Restaurar',
-      attrs: { type: 'button', 'aria-label': `Restaurar tarjeta: ${task.title}` },
-    });
-    restore.dataset.action = 'restore';
-    restore.addEventListener('click', () => {
-      const result = store.restoreTask(task.id);
-      if (!result.ok) return void toast.show(result.error.message, 'error');
-      toast.show('Tarjeta restaurada', 'success');
-    });
-    const remove = createConfirmButton({
-      label: 'Eliminar definitivamente',
-      ariaLabel: `Eliminar definitivamente: ${task.title}`,
-      action: 'delete',
-      confirmLabel: 'Sí, eliminar',
-      onConfirm: () => {
-        const result = store.deleteTask(task.id);
-        if (!result.ok) return void toast.show(result.error.message, 'error');
-        toast.show('Tarjeta eliminada', 'info');
-      },
-    });
-    const item = el(
-      'li',
-      { className: 'archive-item' },
-      el(
-        'div',
-        { className: 'archive-info' },
-        el('strong', { className: 'archive-title', text: task.title }),
-        el('span', {
-          className: 'archive-meta',
-          text: `Archivada el ${formatDate(task.archivedAt)} · ${column?.title ?? 'columna eliminada'}`,
-        }),
-      ),
-      el('div', { className: 'detail-actions' }, restore, remove),
+    const item = render(archivedItemTemplate(task, column?.title));
+    requireElement(item, '[data-slot="delete"]').replaceWith(
+      createConfirmButton({
+        label: 'Eliminar definitivamente',
+        ariaLabel: `Eliminar definitivamente: ${task.title}`,
+        action: 'delete',
+        confirmLabel: 'Sí, eliminar',
+        onConfirm: () => deleteTask(task),
+      }),
     );
-    item.dataset.role = 'archived-item';
     return item;
   };
 
-  const render = (): void => {
+  const renderList = (): void => {
     const tasks = store.getArchivedTasks();
-    list.replaceChildren(...tasks.map(row));
+    list.replaceChildren(...tasks.map(renderRow));
     list.hidden = tasks.length === 0;
     empty.hidden = tasks.length > 0;
   };
 
+  on(dialog, {
+    close: () => close(),
+    restore: (button) => {
+      const taskId = button.closest<HTMLElement>('[data-task-id]')?.dataset.taskId;
+      if (taskId !== undefined) restoreTask(taskId);
+    },
+  });
   dialog.addEventListener('close', () => {
     unsubscribe?.();
     unsubscribe = null;
@@ -125,8 +132,8 @@ export function createArchiveDialog({ store, toast }: ArchiveDialogProps): Archi
     open: () => {
       if (dialog.open) return;
       restoreFocus = rememberFocus();
-      render();
-      unsubscribe = store.subscribe(render);
+      renderList();
+      unsubscribe = store.subscribe(renderList);
       dialog.showModal();
       closeButton.focus();
     },

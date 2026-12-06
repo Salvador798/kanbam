@@ -15,7 +15,9 @@ import {
   validateTaskTitle,
 } from '../../domain/index.ts';
 import type { ColumnId, Subtask, Task } from '../../domain/index.ts';
-import { appendOptions, el, htmlToElement, requireElement, setFieldError } from '../../lib/utils/dom.ts';
+import { html, on, render, renderFragment } from '../../lib/html.ts';
+import type { Template } from '../../lib/html.ts';
+import { requireElement, setFieldError } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
 import { addTagsFromText, labelsOf, removeTag } from '../../stores/selectors/view-model.ts';
 
@@ -38,94 +40,159 @@ interface DraftSubtask {
   readonly completed: boolean;
 }
 
+interface SelectOption {
+  readonly value: string;
+  readonly label: string;
+}
+
 type FieldName = 'title' | 'description' | 'tags' | 'dueDate' | 'subtasks';
 
-const TEMPLATE = `
-  <dialog class="dialog task-dialog" aria-labelledby="task-dialog-title">
-    <form class="dialog-form" novalidate>
-      <div class="dialog-header">
-        <h2 id="task-dialog-title">Nueva tarjeta</h2>
-        <button class="btn btn-ghost btn-sm" type="button" data-action="close" aria-label="Cerrar">×</button>
-      </div>
+// ---- templates -------------------------------------------------------------------------
 
-      <div class="dialog-body">
-        <p class="form-error" id="task-form-error" role="alert" hidden></p>
+function optionsTemplate(options: readonly SelectOption[]): Template {
+  return html`${options.map((option) => html`<option value="${option.value}">${option.label}</option>`)}`;
+}
 
-        <div class="field" data-role="template-field" hidden>
-          <label for="task-template-input">Desde plantilla</label>
-          <select id="task-template-input" class="select" name="template"></select>
+const priorityOptions: readonly SelectOption[] = PRIORITIES.map((value) => ({
+  value,
+  label: PRIORITY_LABELS[value],
+}));
+
+function taskDialogTemplate(): Template {
+  return html`
+    <dialog class="dialog task-dialog" aria-labelledby="task-dialog-title">
+      <form class="dialog-form" novalidate>
+        <div class="dialog-header">
+          <h2 id="task-dialog-title">Nueva tarjeta</h2>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="close" aria-label="Cerrar">×</button>
         </div>
 
-        <div class="field">
-          <label for="task-title-input">Título <span aria-hidden="true">*</span></label>
-          <input id="task-title-input" class="input" name="title" type="text" autocomplete="off"
-            required aria-required="true" placeholder="Ej. Ajustar diseño en móvil" />
-          <span class="field-error" id="task-title-error" hidden></span>
-        </div>
+        <div class="dialog-body">
+          <p class="form-error" id="task-form-error" role="alert" hidden></p>
 
-        <div class="field">
-          <label for="task-desc-input">Descripción</label>
-          <textarea id="task-desc-input" class="textarea" name="description" rows="3"
-            placeholder="Detalles opcionales..."></textarea>
-          <span class="field-error" id="task-desc-error" hidden></span>
-        </div>
+          <div class="field" data-role="template-field" hidden>
+            <label for="task-template-input">Desde plantilla</label>
+            <select id="task-template-input" class="select" name="template" data-action="select-template"></select>
+          </div>
 
-        <div class="form-row">
           <div class="field">
-            <label for="task-priority-input">Prioridad</label>
-            <select id="task-priority-input" class="select" name="priority"></select>
+            <label for="task-title-input">Título <span aria-hidden="true">*</span></label>
+            <input id="task-title-input" class="input" name="title" type="text" autocomplete="off"
+              maxlength="${TITLE_MAX_LENGTH}" required aria-required="true"
+              placeholder="Ej. Ajustar diseño en móvil" data-action="input-title" />
+            <span class="field-error" id="task-title-error" hidden></span>
           </div>
+
           <div class="field">
-            <label for="task-column-input">Columna</label>
-            <select id="task-column-input" class="select" name="columnId"></select>
+            <label for="task-desc-input">Descripción</label>
+            <textarea id="task-desc-input" class="textarea" name="description" rows="3"
+              maxlength="${DESCRIPTION_MAX_LENGTH}" placeholder="Detalles opcionales..."
+              data-action="input-description"></textarea>
+            <span class="field-error" id="task-desc-error" hidden></span>
           </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="task-priority-input">Prioridad</label>
+              <select id="task-priority-input" class="select" name="priority">${optionsTemplate(priorityOptions)}</select>
+            </div>
+            <div class="field">
+              <label for="task-column-input">Columna</label>
+              <select id="task-column-input" class="select" name="columnId"></select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="task-due-input">Fecha límite (opcional)</label>
+            <input id="task-due-input" class="input" name="dueDate" type="date" data-action="input-due" />
+            <span class="field-error" id="task-due-error" hidden></span>
+          </div>
+
+          <div class="field" role="group" aria-labelledby="task-tags-label">
+            <span class="field-label" id="task-tags-label">Etiquetas</span>
+            <ul class="chip-list" data-role="chips" aria-label="Etiquetas seleccionadas"></ul>
+            <div class="tag-entry">
+              <input id="task-tag-input" class="input" type="text" autocomplete="off"
+                maxlength="${TAG_MAX_LENGTH}" aria-label="Nueva etiqueta"
+                placeholder="Escribe una etiqueta y pulsa Enter" data-action="tag-key" />
+              <button class="btn btn-sm" type="button" data-action="add-tag">Añadir</button>
+            </div>
+            <div class="tag-suggestions" role="group" aria-label="Etiquetas sugeridas" data-role="suggestions"></div>
+            <span class="field-error" id="task-tags-error" hidden></span>
+          </div>
+
+          <fieldset class="field subtasks">
+            <legend>Subtareas <span data-role="subtask-count"></span></legend>
+            <ul class="subtask-list" data-role="subtasks"></ul>
+            <div class="tag-entry">
+              <input id="task-subtask-input" class="input" type="text" autocomplete="off"
+                maxlength="${SUBTASK_TITLE_MAX_LENGTH}" aria-label="Nueva subtarea"
+                placeholder="Añadir subtarea y pulsar Enter" data-action="subtask-key" />
+              <button class="btn btn-sm" type="button" data-action="add-subtask">Añadir</button>
+            </div>
+            <span class="field-hint" data-role="subtask-hint" hidden>
+              En una tarjeta existente, los cambios en subtareas se guardan al instante.
+            </span>
+            <span class="field-error" id="task-subtasks-error" hidden></span>
+          </fieldset>
         </div>
 
-        <div class="field">
-          <label for="task-due-input">Fecha límite (opcional)</label>
-          <input id="task-due-input" class="input" name="dueDate" type="date" />
-          <span class="field-error" id="task-due-error" hidden></span>
+        <div class="dialog-actions">
+          <button class="btn" type="button" data-action="close">Cancelar</button>
+          <button class="btn btn-primary" type="submit" data-role="submit-btn">Crear tarjeta</button>
         </div>
+      </form>
+    </dialog>
+  `;
+}
 
-        <div class="field" role="group" aria-labelledby="task-tags-label">
-          <span class="field-label" id="task-tags-label">Etiquetas</span>
-          <ul class="chip-list" data-role="chips" aria-label="Etiquetas seleccionadas"></ul>
-          <div class="tag-entry">
-            <input id="task-tag-input" class="input" type="text" autocomplete="off"
-              maxlength="${TAG_MAX_LENGTH}" aria-label="Nueva etiqueta"
-              placeholder="Escribe una etiqueta y pulsa Enter" />
-            <button class="btn btn-sm" type="button" data-action="add-tag">Añadir</button>
-          </div>
-          <div class="tag-suggestions" role="group" aria-label="Etiquetas sugeridas" data-role="suggestions"></div>
-          <span class="field-error" id="task-tags-error" hidden></span>
-        </div>
+function chipTemplate(tag: string): Template {
+  return html`
+    <li class="chip">
+      <span>${tag}</span>
+      <button class="chip-remove" type="button" aria-label="Quitar etiqueta ${tag}"
+        data-action="remove-tag" data-tag="${tag}">×</button>
+    </li>
+  `;
+}
 
-        <fieldset class="field subtasks">
-          <legend>Subtareas <span data-role="subtask-count"></span></legend>
-          <ul class="subtask-list" data-role="subtasks"></ul>
-          <div class="tag-entry">
-            <input id="task-subtask-input" class="input" type="text" autocomplete="off"
-              maxlength="${SUBTASK_TITLE_MAX_LENGTH}" aria-label="Nueva subtarea"
-              placeholder="Añadir subtarea y pulsar Enter" />
-            <button class="btn btn-sm" type="button" data-action="add-subtask">Añadir</button>
-          </div>
-          <span class="field-hint" data-role="subtask-hint" hidden>
-            En una tarjeta existente, los cambios en subtareas se guardan al instante.
-          </span>
-          <span class="field-error" id="task-subtasks-error" hidden></span>
-        </fieldset>
-      </div>
+function suggestionTemplate(tag: string): Template {
+  return html`
+    <button class="btn btn-ghost btn-sm suggestion" type="button" aria-label="Añadir etiqueta ${tag}"
+      data-action="add-suggestion" data-tag="${tag}">+ ${tag}</button>
+  `;
+}
 
-      <div class="dialog-actions">
-        <button class="btn" type="button" data-action="close">Cancelar</button>
-        <button class="btn btn-primary" type="submit" data-role="submit-btn">Crear tarjeta</button>
-      </div>
-    </form>
-  </dialog>
-`;
+function subtaskRowTemplate(subtask: Subtask | DraftSubtask): Template {
+  const rowClass = subtask.completed ? 'subtask-row is-done' : 'subtask-row';
+  return html`
+    <li class="${rowClass}" data-subtask-id="${subtask.id}">
+      <input type="checkbox" aria-label="Completar subtarea: ${subtask.title}" data-action="toggle-subtask" />
+      <input class="input subtask-title" type="text" aria-label="Título de la subtarea"
+        maxlength="${SUBTASK_TITLE_MAX_LENGTH}" value="${subtask.title}"
+        data-action="rename-subtask" />
+      <button class="btn btn-ghost btn-sm" type="button" aria-label="Quitar subtarea: ${subtask.title}"
+        data-action="remove-subtask">Quitar</button>
+    </li>
+  `;
+}
+
+/** Backdrop click closes the dialog, but not when a text-selection drag ends outside the card. */
+function closeOnBackdropPress(dialog: HTMLDialogElement, close: () => void): void {
+  let pressedOnBackdrop = false;
+  dialog.addEventListener('mousedown', (event) => {
+    pressedOnBackdrop = event.target === dialog;
+  });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog && pressedOnBackdrop) close();
+    pressedOnBackdrop = false;
+  });
+}
+
+// ---- task form -------------------------------------------------------------------------
 
 export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHandle {
-  const dialog = htmlToElement<HTMLDialogElement>(TEMPLATE);
+  const dialog = render<HTMLDialogElement>(taskDialogTemplate());
   const query = <T extends Element>(selector: string): T => requireElement<T>(dialog, selector);
 
   const heading = query<HTMLHeadingElement>('#task-dialog-title');
@@ -155,48 +222,21 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     subtasks: { control: subtaskInput, error: query('#task-subtasks-error') },
   };
 
-  titleInput.maxLength = TITLE_MAX_LENGTH;
-  descInput.maxLength = DESCRIPTION_MAX_LENGTH;
-  appendOptions(
-    priorityInput,
-    PRIORITIES.map((value) => ({ value, label: PRIORITY_LABELS[value] })),
-  );
-  /** Columns are dynamic: the select is rebuilt from the active board on every open. */
-  const renderColumnOptions = () => {
-    columnInput.replaceChildren();
-    appendOptions(
-      columnInput,
-      store.getColumns().map((column) => ({ value: column.id, label: column.title })),
-    );
-  };
-  renderColumnOptions();
-
-  /** Template choices are rebuilt on every create-mode open; hidden when the board has none. */
-  const renderTemplateOptions = () => {
-    const templates = store.getTemplates();
-    templateInput.replaceChildren();
-    appendOptions(templateInput, [
-      { value: '', label: 'Sin plantilla' },
-      ...templates.map((template) => ({ value: template.id, label: template.name })),
-    ]);
-    templateField.hidden = templates.length === 0;
-  };
-
   let editingTaskId: string | null = null;
   let tags: readonly string[] = [];
   let draftSubtasks: readonly DraftSubtask[] = [];
   let draftSeq = 0;
   let restoreFocus: (() => void) | null = null;
 
-  const setError = (field: FieldName, message: string | null) =>
+  const setError = (field: FieldName, message: string | null): void =>
     setFieldError(fields[field].control, fields[field].error, message);
 
-  const setFormError = (message: string | null) => {
+  const setFormError = (message: string | null): void => {
     formError.textContent = message ?? '';
     formError.hidden = message === null;
   };
 
-  const clearErrors = () => {
+  const clearErrors = (): void => {
     (Object.keys(fields) as FieldName[]).forEach((field) => setError(field, null));
     setFormError(null);
   };
@@ -204,45 +244,39 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
   /** Returns an error message to display, or null when applied. */
   const outcome = (result: StoreResult): string | null => (result.ok ? null : result.error.message);
 
-  // ---- tags ----------------------------------------------------------------------------
+  // ---- selects ---------------------------------------------------------------------------
 
-  const renderTags = () => {
-    chipList.replaceChildren(
-      ...tags.map((tag) => {
-        const remove = el('button', {
-          className: 'chip-remove',
-          text: '×',
-          attrs: { type: 'button', 'aria-label': `Quitar etiqueta ${tag}` },
-        });
-        remove.addEventListener('click', () => {
-          tags = removeTag(tags, tag);
-          setError('tags', null);
-          renderTags();
-          tagInput.focus();
-        });
-        return el(
-          'li',
-          { className: 'chip' },
-          el('span', { text: tag }),
-          remove,
-        );
-      }),
-    );
-
-    const lowered = tags.map((tag) => tag.toLowerCase());
-    suggestions.replaceChildren(
-      ...DEFAULT_TAG_SUGGESTIONS.filter((tag) => !lowered.includes(tag.toLowerCase())).map(
-        (tag) => {
-          const button = el('button', {
-            className: 'btn btn-ghost btn-sm suggestion',
-            text: `+ ${tag}`,
-            attrs: { type: 'button', 'aria-label': `Añadir etiqueta ${tag}` },
-          });
-          button.addEventListener('click', () => commitTags(tag));
-          return button;
-        },
+  /** Columns are dynamic: the select is rebuilt from the active board on every open. */
+  const renderColumnOptions = (): void => {
+    columnInput.replaceChildren(
+      renderFragment(
+        optionsTemplate(store.getColumns().map((column) => ({ value: column.id, label: column.title }))),
       ),
     );
+  };
+  renderColumnOptions();
+
+  /** Template choices are rebuilt on every create-mode open; hidden when the board has none. */
+  const renderTemplateOptions = (): void => {
+    const templates = store.getTemplates();
+    templateInput.replaceChildren(
+      renderFragment(
+        optionsTemplate([
+          { value: '', label: 'Sin plantilla' },
+          ...templates.map((template) => ({ value: template.id, label: template.name })),
+        ]),
+      ),
+    );
+    templateField.hidden = templates.length === 0;
+  };
+
+  // ---- tags ------------------------------------------------------------------------------
+
+  const renderTags = (): void => {
+    chipList.replaceChildren(renderFragment(html`${tags.map(chipTemplate)}`));
+    const lowered = tags.map((tag) => tag.toLowerCase());
+    const available = DEFAULT_TAG_SUGGESTIONS.filter((tag) => !lowered.includes(tag.toLowerCase()));
+    suggestions.replaceChildren(renderFragment(html`${available.map(suggestionTemplate)}`));
   };
 
   const commitTags = (raw: string): boolean => {
@@ -257,23 +291,12 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     return true;
   };
 
-  const commitTagInput = () => {
+  const commitTagInput = (): void => {
     if (tagInput.value.trim() === '') return;
     if (commitTags(tagInput.value)) tagInput.value = '';
   };
 
-  tagInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ',') {
-      event.preventDefault();
-      commitTagInput();
-    }
-  });
-  query('[data-action="add-tag"]').addEventListener('click', () => {
-    commitTagInput();
-    tagInput.focus();
-  });
-
-  // ---- subtasks ------------------------------------------------------------------------
+  // ---- subtasks --------------------------------------------------------------------------
 
   const currentSubtasks = (): readonly Subtask[] => {
     if (editingTaskId === null) return draftSubtasks;
@@ -285,10 +308,7 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     const valid = validateSubtaskTitle(title);
     if (!valid.ok) return valid.error.message;
     draftSeq += 1;
-    draftSubtasks = [
-      ...draftSubtasks,
-      { id: `draft-${draftSeq}`, title: valid.value, completed: false },
-    ];
+    draftSubtasks = [...draftSubtasks, { id: `draft-${draftSeq}`, title: valid.value, completed: false }];
     return null;
   };
 
@@ -312,73 +332,24 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     return null;
   };
 
-  const updateSubtaskCount = () => {
+  const updateSubtaskCount = (): void => {
     const subtasks = currentSubtasks();
     const done = subtasks.filter((s) => s.completed).length;
     subtaskCount.textContent = subtasks.length === 0 ? '' : `(${done}/${subtasks.length})`;
   };
 
-  const renderSubtasks = () => {
-    subtaskList.replaceChildren(
-      ...currentSubtasks().map((subtask) => {
-        const row = el('li', { className: 'subtask-row' });
-        const checkbox = el('input', {
-          attrs: { type: 'checkbox', 'aria-label': `Completar subtarea: ${subtask.title}` },
-        });
-        checkbox.checked = subtask.completed;
-        row.classList.toggle('is-done', subtask.completed);
-
-        const titleField = el('input', {
-          className: 'input subtask-title',
-          attrs: {
-            type: 'text',
-            'aria-label': 'Título de la subtarea',
-            maxlength: String(SUBTASK_TITLE_MAX_LENGTH),
-          },
-        });
-        titleField.value = subtask.title;
-
-        const remove = el('button', {
-          className: 'btn btn-ghost btn-sm',
-          text: 'Quitar',
-          attrs: { type: 'button', 'aria-label': `Quitar subtarea: ${subtask.title}` },
-        });
-
-        checkbox.addEventListener('change', () => {
-          const error = toggleSubtask(subtask.id);
-          setError('subtasks', error);
-          if (error !== null) checkbox.checked = !checkbox.checked;
-          row.classList.toggle('is-done', checkbox.checked);
-          updateSubtaskCount();
-        });
-
-        // committed on `change` without re-rendering, so a click on "Quitar" is never lost
-        titleField.addEventListener('change', () => {
-          const error = renameSubtask(subtask.id, titleField.value);
-          setError('subtasks', error);
-          if (error !== null) titleField.value = subtask.title;
-        });
-        titleField.addEventListener('keydown', (event) => {
-          if (event.key !== 'Enter') return;
-          event.preventDefault();
-          titleField.dispatchEvent(new Event('change'));
-        });
-
-        remove.addEventListener('click', () => {
-          const error = removeSubtask(subtask.id);
-          setError('subtasks', error);
-          renderSubtasks();
-          subtaskInput.focus();
-        });
-
-        row.append(checkbox, titleField, remove);
-        return row;
-      }),
-    );
+  const renderSubtasks = (): void => {
+    const subtasks = currentSubtasks();
+    subtaskList.replaceChildren(renderFragment(html`${subtasks.map(subtaskRowTemplate)}`));
+    const checkboxes = subtaskList.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    subtasks.forEach((subtask, index) => {
+      const checkbox = checkboxes[index];
+      if (checkbox !== undefined) checkbox.checked = subtask.completed;
+    });
     updateSubtaskCount();
   };
 
-  const commitSubtaskInput = () => {
+  const commitSubtaskInput = (): void => {
     if (subtaskInput.value.trim() === '') {
       setError('subtasks', 'Escribe el título de la subtarea.');
       return;
@@ -392,14 +363,9 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     subtaskInput.focus();
   };
 
-  subtaskInput.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    commitSubtaskInput();
-  });
-  query('[data-action="add-subtask"]').addEventListener('click', commitSubtaskInput);
+  const subtaskIdOf = (element: HTMLElement): string => element.closest<HTMLElement>('[data-subtask-id]')?.dataset.subtaskId ?? '';
 
-  templateInput.addEventListener('change', () => {
+  const applyTemplate = (): void => {
     const template = store.getTemplates().find((candidate) => candidate.id === templateInput.value);
     if (template === undefined || editingTaskId !== null) return;
     titleInput.value = template.title;
@@ -413,11 +379,11 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     clearErrors();
     renderTags();
     renderSubtasks();
-  });
+  };
 
-  // ---- open / close --------------------------------------------------------------------
+  // ---- open / close ----------------------------------------------------------------------
 
-  const present = () => {
+  const present = (): void => {
     restoreFocus = rememberFocus();
     renderTags();
     renderSubtasks();
@@ -426,27 +392,18 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     titleInput.focus();
   };
 
-  const close = () => {
+  const close = (): void => {
     if (dialog.open) dialog.close();
   };
 
-  dialog.addEventListener('close', () => {
-    editingTaskId = null;
-    draftSubtasks = [];
-    clearErrors();
-    const restore = restoreFocus;
-    restoreFocus = null;
-    restore?.();
-  });
-
-  const resetFields = () => {
+  const resetFields = (): void => {
     form.reset();
     tagInput.value = '';
     subtaskInput.value = '';
     clearErrors();
   };
 
-  const openCreate = (defaultColumn?: ColumnId) => {
+  const openCreate = (defaultColumn?: ColumnId): void => {
     if (dialog.open) return;
     renderColumnOptions();
     editingTaskId = null;
@@ -461,7 +418,7 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     present();
   };
 
-  const openEdit = (task: Task) => {
+  const openEdit = (task: Task): void => {
     if (dialog.open) return;
     editingTaskId = task.id;
     renderColumnOptions();
@@ -478,28 +435,9 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     present();
   };
 
-  dialog.querySelectorAll('[data-action="close"]').forEach((button) => {
-    button.addEventListener('click', close);
-  });
+  // ---- submit ----------------------------------------------------------------------------
 
-  // close on backdrop click, but not when a text selection drag ends outside the card
-  let pressedOnBackdrop = false;
-  dialog.addEventListener('mousedown', (event) => {
-    pressedOnBackdrop = event.target === dialog;
-  });
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog && pressedOnBackdrop) close();
-    pressedOnBackdrop = false;
-  });
-
-  titleInput.addEventListener('input', () => setError('title', null));
-  descInput.addEventListener('input', () => setError('description', null));
-  dueInput.addEventListener('input', () => setError('dueDate', null));
-
-  // ---- submit --------------------------------------------------------------------------
-
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
+  const submit = (): void => {
     setFormError(null);
 
     if (tagInput.value.trim() !== '' && !commitTags(tagInput.value)) {
@@ -557,7 +495,103 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
 
     close();
     onSaved?.(mode);
+  };
+
+  // ---- events ----------------------------------------------------------------------------
+
+  on(dialog, {
+    close,
+    'add-tag': () => {
+      commitTagInput();
+      tagInput.focus();
+    },
+    'remove-tag': (button) => {
+      tags = removeTag(tags, button.dataset.tag ?? '');
+      setError('tags', null);
+      renderTags();
+      tagInput.focus();
+    },
+    'add-suggestion': (button) => void commitTags(button.dataset.tag ?? ''),
+    'add-subtask': commitSubtaskInput,
+    'remove-subtask': (button) => {
+      setError('subtasks', removeSubtask(subtaskIdOf(button)));
+      renderSubtasks();
+      subtaskInput.focus();
+    },
   });
+
+  on(
+    dialog,
+    {
+      'select-template': applyTemplate,
+      'toggle-subtask': (checkbox) => {
+        if (!(checkbox instanceof HTMLInputElement)) return;
+        const error = toggleSubtask(subtaskIdOf(checkbox));
+        setError('subtasks', error);
+        if (error !== null) checkbox.checked = !checkbox.checked;
+        checkbox.closest('.subtask-row')?.classList.toggle('is-done', checkbox.checked);
+        updateSubtaskCount();
+      },
+      // committed on `change` without re-rendering, so a click on "Quitar" is never lost
+      'rename-subtask': (field) => {
+        if (!(field instanceof HTMLInputElement)) return;
+        const id = subtaskIdOf(field);
+        const error = renameSubtask(id, field.value);
+        setError('subtasks', error);
+        if (error !== null) field.value = currentSubtasks().find((s) => s.id === id)?.title ?? '';
+      },
+    },
+    'change',
+  );
+
+  on(
+    dialog,
+    {
+      'tag-key': (_input, event) => {
+        if (!(event instanceof KeyboardEvent) || (event.key !== 'Enter' && event.key !== ',')) return;
+        event.preventDefault();
+        commitTagInput();
+      },
+      'subtask-key': (_input, event) => {
+        if (!(event instanceof KeyboardEvent) || event.key !== 'Enter') return;
+        event.preventDefault();
+        commitSubtaskInput();
+      },
+      'rename-subtask': (field, event) => {
+        if (!(event instanceof KeyboardEvent) || event.key !== 'Enter') return;
+        event.preventDefault();
+        // `change` bubbles to the delegated listener above
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+    },
+    'keydown',
+  );
+
+  on(
+    dialog,
+    {
+      'input-title': () => setError('title', null),
+      'input-description': () => setError('description', null),
+      'input-due': () => setError('dueDate', null),
+    },
+    'input',
+  );
+
+  // `submit` does not bubble when dispatched on the form itself, so it is bound directly
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    submit();
+  });
+
+  dialog.addEventListener('close', () => {
+    editingTaskId = null;
+    draftSubtasks = [];
+    clearErrors();
+    const restore = restoreFocus;
+    restoreFocus = null;
+    restore?.();
+  });
+  closeOnBackdropPress(dialog, close);
 
   return {
     element: dialog,
@@ -567,6 +601,8 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     isOpen: () => dialog.open,
   };
 }
+
+// ---- confirm dialog --------------------------------------------------------------------
 
 export interface ConfirmOptions {
   title: string;
@@ -584,8 +620,8 @@ export interface ConfirmModalHandle {
   isOpen: () => boolean;
 }
 
-export function createConfirmModal(): ConfirmModalHandle {
-  const dialog = htmlToElement<HTMLDialogElement>(`
+function confirmDialogTemplate(): Template {
+  return html`
     <dialog class="dialog confirm-dialog" role="alertdialog"
       aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
       <div class="dialog-form">
@@ -599,7 +635,11 @@ export function createConfirmModal(): ConfirmModalHandle {
         </div>
       </div>
     </dialog>
-  `);
+  `;
+}
+
+export function createConfirmModal(): ConfirmModalHandle {
+  const dialog = render<HTMLDialogElement>(confirmDialogTemplate());
 
   const titleEl = requireElement<HTMLHeadingElement>(dialog, '#confirm-dialog-title');
   const messageEl = requireElement<HTMLParagraphElement>(dialog, '#confirm-dialog-message');
@@ -609,9 +649,20 @@ export function createConfirmModal(): ConfirmModalHandle {
   let pendingConfirm: (() => void) | null = null;
   let restoreFocus: (() => void) | null = null;
 
-  const close = () => {
+  const close = (): void => {
     if (dialog.open) dialog.close();
   };
+
+  on(dialog, {
+    cancel: close,
+    confirm: () => {
+      const action = pendingConfirm;
+      pendingConfirm = null;
+      // close first so focus returns to the page before the action may re-render it
+      close();
+      action?.();
+    },
+  });
 
   dialog.addEventListener('close', () => {
     pendingConfirm = null;
@@ -619,25 +670,7 @@ export function createConfirmModal(): ConfirmModalHandle {
     restoreFocus = null;
     restore?.();
   });
-
-  cancelBtn.addEventListener('click', close);
-
-  let pressedOnBackdrop = false;
-  dialog.addEventListener('mousedown', (event) => {
-    pressedOnBackdrop = event.target === dialog;
-  });
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog && pressedOnBackdrop) close();
-    pressedOnBackdrop = false;
-  });
-
-  confirmBtn.addEventListener('click', () => {
-    const action = pendingConfirm;
-    pendingConfirm = null;
-    // close first so focus returns to the page before the action may re-render it
-    close();
-    action?.();
-  });
+  closeOnBackdropPress(dialog, close);
 
   return {
     element: dialog,

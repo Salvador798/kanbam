@@ -7,8 +7,9 @@ import {
   TITLE_MAX_LENGTH,
   isValidPriority,
 } from '../../domain/index.ts';
-import type { CardTemplate } from '../../domain/index.ts';
-import { appendOptions, el } from '../../lib/utils/dom.ts';
+import type { CardTemplate, Label } from '../../domain/index.ts';
+import { html, on, render, renderFragment, type Template } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
 import { createConfirmButton } from '../ui/ConfirmButton.ts';
 import type { ToastOptions, ToastType } from '../ui/Toast.ts';
@@ -25,82 +26,169 @@ export interface TemplateManagerHandle {
 
 const P = 'template-manager';
 
-function role<T extends HTMLElement>(element: T, name: string): T {
-  element.dataset.role = name;
-  return element;
+function fieldTemplate(id: string, label: string, control: Template, hint?: Template): Template {
+  return html`
+    <div class="field">
+      <label for="${id}">${label}</label>
+      ${control}
+      ${hint}
+    </div>
+  `;
+}
+
+function optionTemplate(value: string, label: string): Template {
+  return html`<option value="${value}">${label}</option>`;
+}
+
+function templateFormTemplate(): Template {
+  return html`
+    <form class="template-form" novalidate>
+      <h3 class="detail-heading" data-role="form-heading">Nueva plantilla</h3>
+      <p class="form-error" id="${P}-form-error" role="alert" data-role="form-error" hidden></p>
+      ${fieldTemplate(
+        `${P}-name`,
+        'Nombre de la plantilla',
+        html`<input
+          class="input"
+          id="${P}-name"
+          type="text"
+          maxlength="${TEMPLATE_NAME_MAX_LENGTH}"
+          autocomplete="off"
+          data-role="name-input"
+        />`,
+      )}
+      ${fieldTemplate(
+        `${P}-card-title`,
+        'Título de la tarjeta',
+        html`<input
+          class="input"
+          id="${P}-card-title"
+          type="text"
+          maxlength="${TITLE_MAX_LENGTH}"
+          autocomplete="off"
+          data-role="title-input"
+        />`,
+      )}
+      ${fieldTemplate(
+        `${P}-desc`,
+        'Descripción',
+        html`<textarea
+          class="textarea"
+          id="${P}-desc"
+          rows="3"
+          maxlength="${DESCRIPTION_MAX_LENGTH}"
+          data-role="description-input"
+        ></textarea>`,
+      )}
+      ${fieldTemplate(
+        `${P}-priority`,
+        'Prioridad',
+        html`<select class="select" id="${P}-priority" data-role="priority-input">
+          ${PRIORITIES.map((value) => optionTemplate(value, PRIORITY_LABELS[value]))}
+        </select>`,
+      )}
+      <div class="field">
+        <span class="field-label">Etiquetas</span>
+        <div class="template-labels" role="group" aria-label="Etiquetas"></div>
+      </div>
+      ${fieldTemplate(
+        `${P}-subtasks`,
+        'Subtareas (una por línea)',
+        html`<textarea
+          class="textarea"
+          id="${P}-subtasks"
+          rows="3"
+          aria-describedby="${P}-subtasks-hint"
+          data-role="subtasks-input"
+        ></textarea>`,
+        html`<span class="field-hint" id="${P}-subtasks-hint">Cada línea será una subtarea.</span>`,
+      )}
+      <div class="detail-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-action="save-template">Crear plantilla</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-edit" hidden>Cancelar edición</button>
+      </div>
+    </form>
+  `;
+}
+
+function dialogTemplate(): Template {
+  return html`
+    <dialog class="dialog template-dialog" aria-labelledby="${P}-title">
+      <div class="dialog-form">
+        <div class="dialog-header">
+          <h2 id="${P}-title">Plantillas de tarjeta</h2>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="close" aria-label="Cerrar">×</button>
+        </div>
+        <div class="dialog-body">
+          ${fieldTemplate(
+            `${P}-target`,
+            'Crear tarjetas en la columna',
+            html`<select class="select" id="${P}-target" data-role="target-column"></select>`,
+          )}
+          <ul class="template-list"></ul>
+          <p class="detail-empty">No hay plantillas en este tablero. Crea la primera abajo.</p>
+          ${templateFormTemplate()}
+        </div>
+      </div>
+    </dialog>
+  `;
+}
+
+function templateItemTemplate(template: CardTemplate): Template {
+  return html`
+    <li class="template-item" data-role="template-item" data-template-id="${template.id}">
+      <div class="archive-info">
+        <strong>${template.name}</strong>
+        <span class="archive-meta">${template.title} · ${PRIORITY_LABELS[template.priority]} · ${template.subtasks.length} subtareas</span>
+      </div>
+      <div class="detail-actions">
+        <button
+          type="button"
+          class="btn btn-sm"
+          data-action="use-template"
+          aria-label="Crear tarjeta desde la plantilla: ${template.name}"
+        >Crear tarjeta</button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          data-action="edit-template"
+          aria-label="Editar plantilla: ${template.name}"
+        >Editar</button>
+        <span data-slot="delete"></span>
+      </div>
+    </li>
+  `;
+}
+
+function labelOptionTemplate(label: Label): Template {
+  return html`
+    <label class="template-label-option" data-role="label-option">
+      <input type="checkbox" value="${label.id}" data-action="toggle-label" />
+      <span class="label-chip label-${label.color}">${label.name}</span>
+    </label>
+  `;
 }
 
 export function createTemplateManager({ store, toast }: TemplateManagerProps): TemplateManagerHandle {
-  const dialog = el('dialog', { className: 'dialog template-dialog', attrs: { 'aria-labelledby': `${P}-title` } });
+  const dialog = render<HTMLDialogElement>(dialogTemplate());
 
   // ---- form (persistent so typing survives store updates) --------------------------------
-  const nameInput = role(
-    el('input', { className: 'input', attrs: { id: `${P}-name`, type: 'text', maxlength: String(TEMPLATE_NAME_MAX_LENGTH), autocomplete: 'off' } }),
-    'name-input',
-  );
-  const titleInput = role(
-    el('input', { className: 'input', attrs: { id: `${P}-card-title`, type: 'text', maxlength: String(TITLE_MAX_LENGTH), autocomplete: 'off' } }),
-    'title-input',
-  );
-  const descInput = role(
-    el('textarea', { className: 'textarea', attrs: { id: `${P}-desc`, rows: '3', maxlength: String(DESCRIPTION_MAX_LENGTH) } }),
-    'description-input',
-  );
-  const priorityInput = role(el('select', { className: 'select', attrs: { id: `${P}-priority` } }), 'priority-input');
-  appendOptions(priorityInput, PRIORITIES.map((value) => ({ value, label: PRIORITY_LABELS[value] })));
+  const field = <T extends HTMLElement>(role: string): T => requireElement<T>(dialog, `[data-role="${role}"]`);
+  const nameInput = field<HTMLInputElement>('name-input');
+  const titleInput = field<HTMLInputElement>('title-input');
+  const descInput = field<HTMLTextAreaElement>('description-input');
+  const priorityInput = field<HTMLSelectElement>('priority-input');
+  const subtasksInput = field<HTMLTextAreaElement>('subtasks-input');
+  const formError = field<HTMLElement>('form-error');
+  const formHeading = field<HTMLElement>('form-heading');
+  const targetColumn = field<HTMLSelectElement>('target-column');
+  const labelGroup = requireElement<HTMLElement>(dialog, '.template-labels');
+  const list = requireElement<HTMLElement>(dialog, '.template-list');
+  const empty = requireElement<HTMLElement>(dialog, '.detail-empty');
+  const saveButton = requireElement<HTMLElement>(dialog, '[data-action="save-template"]');
+  const cancelEdit = requireElement<HTMLElement>(dialog, '[data-action="cancel-edit"]');
+  const closeButton = requireElement<HTMLElement>(dialog, '.dialog-header [data-action="close"]');
   priorityInput.value = 'medium';
-  const subtasksInput = role(
-    el('textarea', { className: 'textarea', attrs: { id: `${P}-subtasks`, rows: '3', 'aria-describedby': `${P}-subtasks-hint` } }),
-    'subtasks-input',
-  );
-  const labelGroup = el('div', { className: 'template-labels', attrs: { role: 'group', 'aria-label': 'Etiquetas' } });
-  const formError = role(el('p', { className: 'form-error', attrs: { id: `${P}-form-error`, role: 'alert' } }), 'form-error');
-  formError.hidden = true;
-  const formHeading = el('h3', { className: 'detail-heading', text: 'Nueva plantilla' });
-  const saveButton = el('button', { className: 'btn btn-primary btn-sm', text: 'Crear plantilla', attrs: { type: 'button' } });
-  saveButton.dataset.action = 'save-template';
-  const cancelEdit = el('button', { className: 'btn btn-ghost btn-sm', text: 'Cancelar edición', attrs: { type: 'button' } });
-  cancelEdit.dataset.action = 'cancel-edit';
-  cancelEdit.hidden = true;
-
-  const targetColumn = role(el('select', { className: 'select', attrs: { id: `${P}-target` } }), 'target-column');
-  const list = el('ul', { className: 'template-list' });
-  const empty = el('p', { className: 'detail-empty', text: 'No hay plantillas en este tablero. Crea la primera abajo.' });
-
-  const closeButton = el('button', { className: 'btn btn-ghost btn-sm', text: '×', attrs: { type: 'button', 'aria-label': 'Cerrar' } });
-  closeButton.dataset.action = 'close';
-
-  const field = (id: string, label: string, control: HTMLElement, hintId?: string, hint?: string): HTMLElement =>
-    el('div', { className: 'field' }, el('label', { text: label, attrs: { for: id } }), control,
-      ...(hintId === undefined || hint === undefined ? [] : [el('span', { className: 'field-hint', text: hint, attrs: { id: hintId } })]));
-
-  dialog.append(
-    el(
-      'div',
-      { className: 'dialog-form' },
-      el('div', { className: 'dialog-header' }, el('h2', { text: 'Plantillas de tarjeta', attrs: { id: `${P}-title` } }), closeButton),
-      el(
-        'div',
-        { className: 'dialog-body' },
-        field(`${P}-target`, 'Crear tarjetas en la columna', targetColumn),
-        list,
-        empty,
-        el(
-          'form',
-          { className: 'template-form', attrs: { novalidate: '' } },
-          formHeading,
-          formError,
-          field(`${P}-name`, 'Nombre de la plantilla', nameInput),
-          field(`${P}-card-title`, 'Título de la tarjeta', titleInput),
-          field(`${P}-desc`, 'Descripción', descInput),
-          field(`${P}-priority`, 'Prioridad', priorityInput),
-          el('div', { className: 'field' }, el('span', { className: 'field-label', text: 'Etiquetas' }), labelGroup),
-          field(`${P}-subtasks`, 'Subtareas (una por línea)', subtasksInput, `${P}-subtasks-hint`, 'Cada línea será una subtarea.'),
-          el('div', { className: 'detail-actions' }, saveButton, cancelEdit),
-        ),
-      ),
-    ),
-  );
 
   let editingId: string | null = null;
   let selectedLabels = new Set<string>();
@@ -110,7 +198,6 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
   const close = (): void => {
     if (dialog.open) dialog.close();
   };
-  closeButton.addEventListener('click', close);
 
   const showFormError = (message: string | null): void => {
     formError.textContent = message ?? '';
@@ -121,60 +208,46 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
   const renderLabels = (): void => {
     const labels = store.getLabels();
     if (labels.length === 0) {
-      labelGroup.replaceChildren(el('span', { className: 'field-hint', text: 'Este tablero aún no tiene etiquetas.' }));
+      labelGroup.replaceChildren(
+        renderFragment(html`<span class="field-hint">Este tablero aún no tiene etiquetas.</span>`),
+      );
       return;
     }
-    labelGroup.replaceChildren(
-      ...labels.map((label) => {
-        const box = el('input', { attrs: { type: 'checkbox', value: label.id } });
-        box.checked = selectedLabels.has(label.id);
-        box.addEventListener('change', () => {
-          if (box.checked) selectedLabels.add(label.id);
-          else selectedLabels.delete(label.id);
-        });
-        const wrap = el('label', { className: 'template-label-option' }, box, el('span', { className: `label-chip label-${label.color}`, text: label.name }));
-        wrap.dataset.role = 'label-option';
-        return wrap;
-      }),
-    );
+    const fragment = renderFragment(html`${labels.map(labelOptionTemplate)}`);
+    for (const box of fragment.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
+      box.checked = selectedLabels.has(box.value);
+    }
+    labelGroup.replaceChildren(fragment);
   };
 
   const renderColumns = (): void => {
     const previous = targetColumn.value;
-    targetColumn.replaceChildren();
     const columns = store.getColumns();
-    appendOptions(targetColumn, columns.map((column) => ({ value: column.id, label: column.title })));
+    targetColumn.replaceChildren(
+      renderFragment(html`${columns.map((column) => optionTemplate(column.id, column.title))}`),
+    );
     targetColumn.value = columns.some((column) => column.id === previous) ? previous : (columns[0]?.id ?? '');
   };
 
-  const resetForm = (): void => {
-    editingId = null;
-    selectedLabels = new Set();
-    nameInput.value = '';
-    titleInput.value = '';
-    descInput.value = '';
-    priorityInput.value = 'medium';
-    subtasksInput.value = '';
-    formHeading.textContent = 'Nueva plantilla';
-    saveButton.textContent = 'Crear plantilla';
-    cancelEdit.hidden = true;
+  const setFormMode = (template: CardTemplate | null): void => {
+    editingId = template?.id ?? null;
+    selectedLabels = new Set(template?.labelIds);
+    nameInput.value = template?.name ?? '';
+    titleInput.value = template?.title ?? '';
+    descInput.value = template?.description ?? '';
+    priorityInput.value = template?.priority ?? 'medium';
+    subtasksInput.value = template?.subtasks.join('\n') ?? '';
+    formHeading.textContent = template === null ? 'Nueva plantilla' : 'Editar plantilla';
+    saveButton.textContent = template === null ? 'Crear plantilla' : 'Guardar plantilla';
+    cancelEdit.hidden = template === null;
     showFormError(null);
     renderLabels();
   };
 
+  const resetForm = (): void => setFormMode(null);
+
   const startEdit = (template: CardTemplate): void => {
-    editingId = template.id;
-    selectedLabels = new Set(template.labelIds);
-    nameInput.value = template.name;
-    titleInput.value = template.title;
-    descInput.value = template.description;
-    priorityInput.value = template.priority;
-    subtasksInput.value = template.subtasks.join('\n');
-    formHeading.textContent = 'Editar plantilla';
-    saveButton.textContent = 'Guardar plantilla';
-    cancelEdit.hidden = false;
-    showFormError(null);
-    renderLabels();
+    setFormMode(template);
     nameInput.focus();
   };
 
@@ -185,52 +258,28 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
     close();
   };
 
+  const removeTemplate = (template: CardTemplate): void => {
+    const result = store.removeTemplate(template.id);
+    if (!result.ok) return void toast.show(result.error.message, 'error');
+    if (editingId === template.id) resetForm();
+    toast.show('Plantilla eliminada', 'info');
+  };
+
   const renderItem = (template: CardTemplate): HTMLElement => {
-    const useButton = el('button', {
-      className: 'btn btn-sm',
-      text: 'Crear tarjeta',
-      attrs: { type: 'button', 'aria-label': `Crear tarjeta desde la plantilla: ${template.name}` },
-    });
-    useButton.dataset.action = 'use-template';
-    useButton.addEventListener('click', () => useTemplate(template));
-    const edit = el('button', {
-      className: 'btn btn-ghost btn-sm',
-      text: 'Editar',
-      attrs: { type: 'button', 'aria-label': `Editar plantilla: ${template.name}` },
-    });
-    edit.dataset.action = 'edit-template';
-    edit.addEventListener('click', () => startEdit(template));
-    const remove = createConfirmButton({
-      label: 'Eliminar',
-      ariaLabel: `Eliminar plantilla: ${template.name}`,
-      action: 'delete-template',
-      confirmLabel: 'Sí, eliminar',
-      onConfirm: () => {
-        const result = store.removeTemplate(template.id);
-        if (!result.ok) return void toast.show(result.error.message, 'error');
-        if (editingId === template.id) resetForm();
-        toast.show('Plantilla eliminada', 'info');
-      },
-    });
-    const item = el(
-      'li',
-      { className: 'template-item' },
-      el(
-        'div',
-        { className: 'archive-info' },
-        el('strong', { text: template.name }),
-        el('span', {
-          className: 'archive-meta',
-          text: `${template.title} · ${PRIORITY_LABELS[template.priority]} · ${template.subtasks.length} subtareas`,
-        }),
-      ),
-      el('div', { className: 'detail-actions' }, useButton, edit, remove),
+    const item = render(templateItemTemplate(template));
+    requireElement(item, '[data-slot="delete"]').replaceWith(
+      createConfirmButton({
+        label: 'Eliminar',
+        ariaLabel: `Eliminar plantilla: ${template.name}`,
+        action: 'delete-template',
+        confirmLabel: 'Sí, eliminar',
+        onConfirm: () => removeTemplate(template),
+      }),
     );
-    item.dataset.role = 'template-item';
     return item;
   };
 
-  const render = (): void => {
+  const renderList = (): void => {
     const templates = store.getTemplates();
     list.replaceChildren(...templates.map(renderItem));
     list.hidden = templates.length === 0;
@@ -240,16 +289,15 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
     else renderLabels();
   };
 
-  saveButton.addEventListener('click', () => {
+  const saveTemplate = (): void => {
     const priority = priorityInput.value;
     if (!isValidPriority(priority)) return;
-    const labelIds = store.getLabels().filter((label) => selectedLabels.has(label.id)).map((label) => label.id);
     const input = {
       name: nameInput.value,
       title: titleInput.value,
       description: descInput.value,
       priority,
-      labelIds,
+      labelIds: store.getLabels().filter((label) => selectedLabels.has(label.id)).map((label) => label.id),
       subtasks: subtasksInput.value.split('\n').map((line) => line.trim()).filter((line) => line !== ''),
     };
     const result = editingId === null ? store.addTemplate(input) : store.updateTemplate(editingId, input);
@@ -261,8 +309,32 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
     const wasEditing = editingId !== null;
     resetForm();
     toast.show(wasEditing ? 'Plantilla guardada' : 'Plantilla creada', 'success');
+  };
+
+  const withTemplate = (action: (template: CardTemplate) => void) => (button: HTMLElement): void => {
+    const id = button.closest<HTMLElement>('[data-template-id]')?.dataset.templateId;
+    const template = store.getTemplates().find((candidate) => candidate.id === id);
+    if (template !== undefined) action(template);
+  };
+
+  on(dialog, {
+    close,
+    'save-template': saveTemplate,
+    'cancel-edit': resetForm,
+    'use-template': withTemplate(useTemplate),
+    'edit-template': withTemplate(startEdit),
   });
-  cancelEdit.addEventListener('click', resetForm);
+  on(
+    dialog,
+    {
+      'toggle-label': (control) => {
+        if (!(control instanceof HTMLInputElement)) return;
+        if (control.checked) selectedLabels.add(control.value);
+        else selectedLabels.delete(control.value);
+      },
+    },
+    'change',
+  );
 
   dialog.addEventListener('close', () => {
     unsubscribe?.();
@@ -286,8 +358,8 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
       if (dialog.open) return;
       restoreFocus = rememberFocus();
       resetForm();
-      render();
-      unsubscribe = store.subscribe(render);
+      renderList();
+      unsubscribe = store.subscribe(renderList);
       dialog.showModal();
       closeButton.focus();
     },

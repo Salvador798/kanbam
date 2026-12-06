@@ -1,4 +1,6 @@
-import { htmlToElement, requireElement } from '../lib/utils/dom.ts';
+import { html, on, render } from '../lib/html.ts';
+import { requireElement, setFieldError } from '../lib/utils/dom.ts';
+import type { Template } from '../lib/html.ts';
 import type { AuthStore } from '../stores/auth-store.ts';
 
 export interface LoginPageHandle {
@@ -25,13 +27,12 @@ const COPY: Record<Mode, { title: string; submit: string; toggle: string; toggle
   },
 };
 
-/** Email + password form that signs in or creates an account through the auth store. */
-export function LoginPage(auth: AuthStore): LoginPageHandle {
-  const page = htmlToElement(`
+function LoginTemplate(): Template {
+  return html`
     <section class="login-page" aria-labelledby="login-title">
       <h1 class="login-brand">Kanbam</h1>
       <h2 id="login-title" class="login-title" data-role="title"></h2>
-      <form class="login-form" novalidate>
+      <form class="login-form" data-action="submit" novalidate>
         <div class="field">
           <label for="login-email">Correo electrónico</label>
           <input id="login-email" class="input" name="email" type="email" autocomplete="email" required />
@@ -44,10 +45,17 @@ export function LoginPage(auth: AuthStore): LoginPageHandle {
         <p class="form-notice" id="login-notice" role="status" hidden></p>
         <button class="btn btn-primary" type="submit" data-role="submit"></button>
       </form>
-      <p class="login-switch"><span data-role="hint"></span> <button class="btn btn-ghost" type="button" data-role="toggle"></button></p>
+      <p class="login-switch">
+        <span data-role="hint"></span>
+        <button class="btn btn-ghost" type="button" data-role="toggle" data-action="toggle-mode"></button>
+      </p>
     </section>
-  `);
-  const form = requireElement<HTMLFormElement>(page, 'form');
+  `;
+}
+
+/** Email + password form that signs in or creates an account through the auth store. */
+export function LoginPage(auth: AuthStore): LoginPageHandle {
+  const page = render(LoginTemplate());
   const email = requireElement<HTMLInputElement>(page, '#login-email');
   const password = requireElement<HTMLInputElement>(page, '#login-password');
   const errorBox = requireElement<HTMLElement>(page, '#login-error');
@@ -87,47 +95,46 @@ export function LoginPage(auth: AuthStore): LoginPageHandle {
     }
   };
 
-  const showFieldError = (control: HTMLInputElement, message: string): void => {
-    errorBox.textContent = message;
-    errorBox.hidden = false;
-    control.setAttribute('aria-invalid', 'true');
-    control.setAttribute('aria-describedby', errorBox.id);
+  const rejectField = (control: HTMLInputElement, message: string): void => {
+    setFieldError(control, errorBox, message);
     control.focus();
   };
 
-  form.addEventListener('submit', (event) => {
+  const handleSubmit = (_form: HTMLElement, event: Event): void => {
     event.preventDefault();
     if (auth.getState().pending) return;
     email.removeAttribute('aria-invalid');
     password.removeAttribute('aria-invalid');
     const emailValue = email.value.trim();
     if (emailValue === '' || !email.checkValidity()) {
-      showFieldError(email, 'Escribe un correo electrónico válido.');
+      rejectField(email, 'Escribe un correo electrónico válido.');
       return;
     }
     if (password.value === '') {
-      showFieldError(password, 'Escribe tu contraseña.');
+      rejectField(password, 'Escribe tu contraseña.');
       return;
     }
     if (mode === 'sign-up' && password.value.length < 6) {
-      showFieldError(password, 'La contraseña debe tener al menos 6 caracteres.');
+      rejectField(password, 'La contraseña debe tener al menos 6 caracteres.');
       return;
     }
     void (mode === 'sign-in'
       ? auth.signIn(emailValue, password.value)
       : auth.signUp(emailValue, password.value));
-  });
+  };
 
-  toggle.addEventListener('click', () => {
+  const handleToggleMode = (): void => {
     mode = mode === 'sign-in' ? 'sign-up' : 'sign-in';
     auth.clearMessages();
     renderMode();
     renderState();
-  });
+  };
+
+  on(page, { submit: handleSubmit }, 'submit');
+  on(page, { 'toggle-mode': handleToggleMode });
 
   renderMode();
   renderState();
   const unsubscribe = auth.subscribe(renderState);
   return { element: page, dispose: unsubscribe };
 }
-

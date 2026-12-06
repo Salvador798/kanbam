@@ -1,6 +1,8 @@
 import { PRIORITY_LABELS, getSubtaskProgress } from '../../domain/index.ts';
 import type { Label, Task } from '../../domain/index.ts';
-import { el } from '../../lib/utils/dom.ts';
+import { html, on, render } from '../../lib/html.ts';
+import type { Template } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import type { MoveAction } from '../../lib/interaction/index.ts';
 import { createIcon } from '../../lib/utils/icons.ts';
 import type { IconName } from '../../lib/utils/icons.ts';
@@ -33,64 +35,72 @@ const MOVE_BUTTONS: ReadonlyArray<{ action: MoveAction; icon: IconName; label: s
   { action: 'move-right', icon: 'arrow-right', label: 'Mover a la columna siguiente' },
 ];
 
-function MoveControls(task: Task, moves: Readonly<Record<MoveAction, boolean>>): HTMLElement {
-  const group = el('div', {
-    className: 'task-move',
-    attrs: { role: 'group', 'aria-label': `Mover tarjeta: ${task.title}` },
-  });
-  for (const { action, icon, label } of MOVE_BUTTONS) {
-    const button = el('button', {
-      className: 'btn btn-ghost btn-sm task-move-btn',
-      attrs: { type: 'button', 'aria-label': `${label}: ${task.title}`, title: label },
-    });
-    button.append(createIcon(icon));
-    button.dataset.action = action;
-    button.disabled = !moves[action];
-    group.append(button);
-  }
-  return group;
+function MoveControls(task: Task): Template {
+  return html`
+    <div class="task-move" role="group" aria-label="Mover tarjeta: ${task.title}">
+      ${MOVE_BUTTONS.map(
+        ({ action, label }) => html`
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm task-move-btn"
+            aria-label="${label}: ${task.title}"
+            title="${label}"
+            data-action="${action}"
+          ></button>
+        `,
+      )}
+    </div>
+  `;
 }
 
-/** Decorative "blocked" glyph (static geometry); the adjacent text carries the meaning. */
-function blockIcon(): SVGSVGElement {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  for (const [name, value] of Object.entries({
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': '2',
-    'stroke-linecap': 'round',
-    'aria-hidden': 'true',
-    focusable: 'false',
-  })) {
-    svg.setAttribute(name, value);
-  }
-  svg.classList.add('icon', 'task-blocked-icon');
-  const circle = document.createElementNS(ns, 'circle');
-  circle.setAttribute('cx', '12');
-  circle.setAttribute('cy', '12');
-  circle.setAttribute('r', '9');
-  const slash = document.createElementNS(ns, 'path');
-  slash.setAttribute('d', 'm5.6 5.6 12.8 12.8');
-  svg.append(circle, slash);
-  return svg;
+/** Decorative "blocked" glyph (static geometry, no equivalent in `createIcon`); text carries the meaning. */
+const BLOCKED_ICON = html`<svg class="icon task-blocked-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>`;
+
+function SelectCheckbox(task: Task): Template {
+  return html`
+    <label class="task-select">
+      <input type="checkbox" class="task-select-input" aria-label="Seleccionar: ${task.title}" data-action="select" draggable="false" />
+      <span class="task-select-mark" aria-hidden="true"></span>
+    </label>
+  `;
 }
 
-function createActionButton(
-  label: string,
-  ariaLabel: string,
-  action: string,
-  handler: () => void,
-): HTMLButtonElement {
-  const button = el('button', {
-    className: 'btn btn-ghost btn-sm',
-    text: label,
-    attrs: { type: 'button', 'aria-label': ariaLabel },
-  });
-  button.dataset.action = action;
-  button.addEventListener('click', handler);
-  return button;
+function BlockedNotice(reason: string): Template {
+  return html`
+    <p class="task-blocked" title="${reason}">
+      ${BLOCKED_ICON}<span class="task-blocked-label">Bloqueada</span><span class="task-blocked-reason">: ${reason}</span>
+    </p>
+  `;
+}
+
+function SubtaskProgress(summary: string): Template {
+  return html`
+    <span class="subtask-progress" title="Subtareas completadas / total">
+      <span class="visually-hidden">Subtareas </span>${summary}<span class="subtask-bar" aria-hidden="true"><span></span></span>
+    </span>
+  `;
+}
+
+function TaskMeta(task: Task, labels: readonly Label[], referenceDate: Date): Template {
+  const due = getDueBadge(task.dueDate, referenceDate);
+  const summary = getSubtaskSummary(task);
+  return html`
+    <div class="task-meta">
+      <span class="task-priority prio-${task.priority}"><span class="visually-hidden">Prioridad </span>${PRIORITY_LABELS[task.priority]}</span>
+      ${labelsOf(task, labels).map(
+        // `color` is a closed enum key (LabelColor), safe to use as a class suffix
+        (label) => html`<span class="task-tag label-chip label-${label.color}">${label.name}</span>`,
+      )}
+      ${due === null ? null : html`<span class="task-due due-${due.status}">${due.text}</span>`}
+      ${summary === null ? null : SubtaskProgress(summary)}
+      ${task.estimate === null
+        ? null
+        : html`<span class="task-estimate" title="Estimación"><span class="visually-hidden">Estimación </span>Est. ${task.estimate}</span>`}
+      ${task.comments.length === 0
+        ? null
+        : html`<span class="task-comments" title="Comentarios"><span class="visually-hidden">Comentarios </span>${task.comments.length}</span>`}
+    </div>
+  `;
 }
 
 /**
@@ -109,131 +119,58 @@ export function TaskCard({
   selected = false,
   onSelect,
 }: TaskCardProps): HTMLElement {
-  const card = el('article', {
-    className: 'task-card',
-    attrs: {
-      tabindex: '0',
-      'aria-label': describeTask(task, columnTitle, referenceDate, labels),
-      'aria-describedby': MOVE_HELP_ID,
-    },
-  });
-  card.draggable = true;
-  card.dataset.taskId = task.id;
-  card.dataset.columnId = task.columnId;
-  card.dataset.priority = task.priority;
+  const card = render(html`
+    <article
+      class="task-card"
+      tabindex="0"
+      draggable="true"
+      aria-label="${describeTask(task, columnTitle, referenceDate, labels)}"
+      aria-describedby="${MOVE_HELP_ID}"
+      data-task-id="${task.id}"
+      data-column-id="${task.columnId}"
+      data-priority="${task.priority}"
+    >
+      ${onSelect === undefined ? null : SelectCheckbox(task)}
+      <h3 class="task-title">
+        <button type="button" class="task-open" aria-label="Abrir detalle: ${task.title}" data-action="open-detail">${task.title}</button>
+      </h3>
+      ${task.blocked === null ? null : BlockedNotice(task.blocked.reason)}
+      ${task.description.trim() === '' ? null : html`<p class="task-desc">${task.description}</p>`}
+      ${TaskMeta(task, labels, referenceDate)}
+      <div class="task-footer">
+        ${moves === undefined ? null : MoveControls(task)}
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Editar tarjeta: ${task.title}" data-action="edit">Editar</button>
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Eliminar tarjeta: ${task.title}" data-action="delete">Eliminar</button>
+      </div>
+    </article>
+  `);
 
   if (onSelect !== undefined) {
     // Dragging a selected card moves only that card; bulk moves go through the BulkBar.
     card.classList.toggle('selected', selected);
     card.setAttribute('aria-selected', String(selected));
-    const checkbox = el('input', {
-      className: 'task-select-input',
-      attrs: { type: 'checkbox', 'aria-label': `Seleccionar: ${task.title}` },
-    });
-    checkbox.checked = selected;
-    checkbox.dataset.action = 'select';
-    checkbox.draggable = false;
-    checkbox.addEventListener('click', (event) => {
-      event.stopPropagation();
-      onSelect(task, event.shiftKey);
-    });
-    card.append(
-      el('label', { className: 'task-select' }, checkbox, el('span', { className: 'task-select-mark', attrs: { 'aria-hidden': 'true' } })),
-    );
+    requireElement<HTMLInputElement>(card, '.task-select-input').checked = selected;
   }
-
-  const open = el('button', {
-    className: 'task-open',
-    text: task.title,
-    attrs: { type: 'button', 'aria-label': `Abrir detalle: ${task.title}` },
-  });
-  open.dataset.action = 'open-detail';
-  open.addEventListener('click', () => onOpen?.(task));
-  card.append(el('h3', { className: 'task-title' }, open));
-  if (task.blocked !== null) {
-    card.append(
-      el(
-        'p',
-        { className: 'task-blocked', attrs: { title: task.blocked.reason } },
-        blockIcon(),
-        el('span', { className: 'task-blocked-label', text: 'Bloqueada' }),
-        el('span', { className: 'task-blocked-reason', text: `: ${task.blocked.reason}` }),
-      ),
-    );
-  }
-  if (task.description.trim() !== '') {
-    card.append(el('p', { className: 'task-desc', text: task.description }));
-  }
-
-  const meta = el('div', { className: 'task-meta' });
-  meta.append(
-    el(
-      'span',
-      { className: `task-priority prio-${task.priority}` },
-      el('span', { className: 'visually-hidden', text: 'Prioridad ' }),
-      PRIORITY_LABELS[task.priority],
-    ),
-  );
-  for (const label of labelsOf(task, labels)) {
-    // `color` is a closed enum key (LabelColor), safe to use as a class suffix
-    meta.append(el('span', { className: `task-tag label-chip label-${label.color}`, text: label.name }));
-  }
-  const due = getDueBadge(task.dueDate, referenceDate);
-  if (due) {
-    meta.append(el('span', { className: `task-due due-${due.status}`, text: due.text }));
+  if (moves !== undefined) {
+    for (const { action, icon } of MOVE_BUTTONS) {
+      const button = requireElement<HTMLButtonElement>(card, `.task-move-btn[data-action="${action}"]`);
+      button.append(createIcon(icon));
+      button.disabled = !moves[action];
+    }
   }
   const progress = getSubtaskProgress(task.subtasks);
-  const summary = getSubtaskSummary(task);
-  if (summary !== null) {
-    const bar = el('span', { className: 'subtask-bar', attrs: { 'aria-hidden': 'true' } }, el('span'));
-    const fill = bar.firstElementChild;
-    if (fill instanceof HTMLElement) fill.style.setProperty('--done', String(progress.completed / progress.total));
-    meta.append(
-      el(
-        'span',
-        {
-          className: 'subtask-progress',
-          attrs: { title: 'Subtareas completadas / total' },
-        },
-        el('span', { className: 'visually-hidden', text: 'Subtareas ' }),
-        summary,
-        bar,
-      ),
-    );
-  }
-  if (task.estimate !== null) {
-    meta.append(
-      el(
-        'span',
-        { className: 'task-estimate', attrs: { title: 'Estimación' } },
-        el('span', { className: 'visually-hidden', text: 'Estimación ' }),
-        `Est. ${task.estimate}`,
-      ),
-    );
-  }
-  if (task.comments.length > 0) {
-    meta.append(
-      el(
-        'span',
-        { className: 'task-comments', attrs: { title: 'Comentarios' } },
-        el('span', { className: 'visually-hidden', text: 'Comentarios ' }),
-        String(task.comments.length),
-      ),
-    );
-  }
-  card.append(meta);
+  const bar = card.querySelector<HTMLElement>('.subtask-bar > span');
+  bar?.style.setProperty('--done', String(progress.completed / progress.total));
 
-  card.append(
-    el(
-      'div',
-      { className: 'task-footer' },
-      ...(moves ? [MoveControls(task, moves)] : []),
-      createActionButton('Editar', `Editar tarjeta: ${task.title}`, 'edit', () => onEdit(task)),
-      createActionButton('Eliminar', `Eliminar tarjeta: ${task.title}`, 'delete', () =>
-        onDelete(task),
-      ),
-    ),
-  );
+  on(card, {
+    select: (_checkbox, event) => {
+      event.stopPropagation();
+      if (event instanceof MouseEvent) onSelect?.(task, event.shiftKey);
+    },
+    'open-detail': () => onOpen?.(task),
+    edit: () => onEdit(task),
+    delete: () => onDelete(task),
+  });
 
   return card;
 }

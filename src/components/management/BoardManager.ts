@@ -1,6 +1,7 @@
 import type { BoardStore, StoreResult } from '../../stores/index.ts';
 import type { Board } from '../../domain/index.ts';
-import { el, setFieldError } from '../../lib/utils/dom.ts';
+import { html, on, render, renderFragment, type Template } from '../../lib/html.ts';
+import { requireElement, setFieldError } from '../../lib/utils/dom.ts';
 import { createManagerDialog } from '../ui/manager-dialog.ts';
 import type { ConfirmModalHandle } from '../task/TaskModal.ts';
 import type { ToastType } from '../ui/Toast.ts';
@@ -15,6 +16,61 @@ export interface BoardManagerHandle {
   element: HTMLDialogElement;
   open: () => void;
   close: () => void;
+}
+
+function actionButton(board: Board, action: string, label: string, danger = false): Template {
+  return html`
+    <button
+      type="button"
+      class="${danger ? 'btn btn-ghost btn-sm btn-danger-text' : 'btn btn-ghost btn-sm'}"
+      data-action="${action}"
+      data-focus-key="${board.id}:${action}"
+      aria-label="${label} tablero ${board.name}"
+    >${label}</button>
+  `;
+}
+
+function renameFormTemplate(board: Board): Template {
+  return html`
+    <form class="inline-form" data-role="rename-form" data-action="save-rename" novalidate>
+      <input
+        type="text"
+        class="input"
+        id="rename-board-input"
+        data-role="rename-input"
+        data-focus-key="${board.id}:rename-input"
+        aria-label="Nuevo nombre para ${board.name}"
+        autocomplete="off"
+      />
+      <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-rename">Cancelar</button>
+      <span class="field-error" id="rename-board-error" data-role="rename-error" role="alert" hidden></span>
+    </form>
+  `;
+}
+
+function boardActionsTemplate(board: Board, archived: boolean): Template {
+  return html`
+    <div class="manager-actions">
+      ${archived
+        ? actionButton(board, 'restore', 'Restaurar')
+        : [
+            actionButton(board, 'rename', 'Renombrar'),
+            actionButton(board, 'duplicate', 'Duplicar'),
+            actionButton(board, 'archive', 'Archivar'),
+          ]}
+      ${actionButton(board, 'delete', 'Eliminar', true)}
+    </div>
+  `;
+}
+
+function boardRowTemplate(board: Board, archived: boolean, isActive: boolean): Template {
+  return html`
+    <li class="manager-row" data-board-id="${board.id}">
+      <span class="manager-name">${board.name}${isActive && html`<span class="manager-badge">Activo</span>`}</span>
+      ${boardActionsTemplate(board, archived)}
+    </li>
+  `;
 }
 
 export function BoardManager({ store, confirm, onNotify }: BoardManagerProps): BoardManagerHandle {
@@ -32,106 +88,86 @@ export function BoardManager({ store, confirm, onNotify }: BoardManagerProps): B
     return result.ok;
   };
 
-  const actionButton = (board: Board, action: string, label: string, danger = false) => {
-    const button = el('button', {
-      className: danger ? 'btn btn-ghost btn-sm btn-danger-text' : 'btn btn-ghost btn-sm',
-      text: label,
-      attrs: {
-        type: 'button',
-        'data-action': action,
-        'data-focus-key': `${board.id}:${action}`,
-        'aria-label': `${label} tablero ${board.name}`,
-      },
-    });
-    return button;
+  const stopRenaming = (): void => {
+    renamingId = null;
+    renameError = null;
   };
 
-  const renameForm = (board: Board) => {
-    const input = el('input', {
-      className: 'input',
-      attrs: {
-        type: 'text',
-        'data-role': 'rename-input',
-        'data-focus-key': `${board.id}:rename-input`,
-        'aria-label': `Nuevo nombre para ${board.name}`,
-        id: 'rename-board-input',
-        autocomplete: 'off',
-      },
-    });
-    input.value = board.name;
-    const error = el('span', {
-      className: 'field-error',
-      attrs: { id: 'rename-board-error', 'data-role': 'rename-error', role: 'alert', hidden: '' },
-    });
-    const cancel = el('button', {
-      className: 'btn btn-ghost btn-sm',
-      text: 'Cancelar',
-      attrs: { type: 'button', 'data-action': 'cancel-rename' },
-    });
-    cancel.addEventListener('click', () => {
-      renamingId = null;
-      renameError = null;
-      render();
-    });
-    const form = el(
-      'form',
-      { className: 'inline-form', attrs: { 'data-role': 'rename-form', novalidate: '' } },
-      input,
-      el('button', { className: 'btn btn-sm btn-primary', text: 'Guardar', attrs: { type: 'submit' } }),
-      cancel,
-      error,
-    );
-    if (renameError !== null) setFieldError(input, error, renameError);
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const result = store.renameBoard(board.id, input.value);
-      if (result.ok) {
-        renamingId = null;
-        renameError = null;
-        onNotify('Tablero renombrado.', 'success');
-        render();
-        return;
-      }
-      renameError = result.error.message;
-      setFieldError(input, error, renameError);
-      input.focus();
-    });
-    return form;
-  };
-
-  const activeRow = (board: Board, archived: boolean) => {
+  const renderRow = (board: Board, archived: boolean): HTMLElement => {
     const isActive = board.id === store.getActiveBoardId();
-    const row = el('li', {
-      className: 'manager-row',
-      attrs: { 'data-board-id': board.id, ...(isActive ? { 'data-active': 'true' } : {}) },
-    });
-    if (renamingId === board.id) {
-      row.append(renameForm(board));
+    if (renamingId !== board.id) {
+      const row = render(boardRowTemplate(board, archived, isActive));
+      if (isActive) row.dataset.active = 'true';
       return row;
     }
-    const name = el('span', { className: 'manager-name', text: board.name });
-    if (isActive) name.append(el('span', { className: 'manager-badge', text: 'Activo' }));
-    const actions = el('div', { className: 'manager-actions' });
-    if (archived) {
-      const restore = actionButton(board, 'restore', 'Restaurar');
-      restore.addEventListener('click', () => void run(store.restoreBoard(board.id), 'Tablero restaurado.'));
-      actions.append(restore);
-    } else {
-      const rename = actionButton(board, 'rename', 'Renombrar');
-      rename.addEventListener('click', () => {
-        renamingId = board.id;
-        renameError = null;
-        render();
-        shell.element.querySelector<HTMLInputElement>('[data-role="rename-input"]')?.focus();
-      });
-      const duplicate = actionButton(board, 'duplicate', 'Duplicar');
-      duplicate.addEventListener('click', () => void run(store.duplicateBoard(board.id), 'Tablero duplicado.'));
-      const archive = actionButton(board, 'archive', 'Archivar');
-      archive.addEventListener('click', () => void run(store.archiveBoard(board.id), 'Tablero archivado.'));
-      actions.append(rename, duplicate, archive);
+    const row = render(html`<li class="manager-row" data-board-id="${board.id}">${renameFormTemplate(board)}</li>`);
+    if (isActive) row.dataset.active = 'true';
+    const input = requireElement<HTMLInputElement>(row, '[data-role="rename-input"]');
+    input.value = board.name;
+    if (renameError !== null) {
+      setFieldError(input, requireElement<HTMLElement>(row, '[data-role="rename-error"]'), renameError);
     }
-    const remove = actionButton(board, 'delete', 'Eliminar', true);
-    remove.addEventListener('click', () => {
+    return row;
+  };
+
+  const renderBody = (): void => {
+    const restoreFocus = shell.captureFocus();
+    const archived = store.getArchivedBoards();
+    const fragment = renderFragment(html`
+      <ul class="manager-list" aria-label="Tableros"></ul>
+      ${archived.length > 0 &&
+      html`
+        <h3 class="manager-subtitle">Archivados</h3>
+        <ul class="manager-list" aria-label="Tableros archivados"></ul>
+      `}
+    `);
+    const [activeList, archivedList] = fragment.querySelectorAll('ul');
+    activeList?.append(...store.getBoards().map((board) => renderRow(board, false)));
+    archivedList?.append(...archived.map((board) => renderRow(board, true)));
+    shell.body.replaceChildren(fragment);
+    restoreFocus();
+  };
+
+  const boardIdOf = (element: HTMLElement): string =>
+    element.closest<HTMLElement>('[data-board-id]')?.dataset.boardId ?? '';
+
+  const boardOf = (element: HTMLElement): Board | undefined => {
+    const id = boardIdOf(element);
+    return [...store.getBoards(), ...store.getArchivedBoards()].find((board) => board.id === id);
+  };
+
+  const submitRename = (form: HTMLElement, event: Event): void => {
+    event.preventDefault();
+    const input = requireElement<HTMLInputElement>(form, '[data-role="rename-input"]');
+    const result = store.renameBoard(boardIdOf(form), input.value);
+    if (result.ok) {
+      stopRenaming();
+      onNotify('Tablero renombrado.', 'success');
+      renderBody();
+      return;
+    }
+    renameError = result.error.message;
+    setFieldError(input, requireElement<HTMLElement>(form, '[data-role="rename-error"]'), renameError);
+    input.focus();
+  };
+
+  on(shell.body, {
+    rename: (button) => {
+      renamingId = boardIdOf(button);
+      renameError = null;
+      renderBody();
+      shell.element.querySelector<HTMLInputElement>('[data-role="rename-input"]')?.focus();
+    },
+    'cancel-rename': () => {
+      stopRenaming();
+      renderBody();
+    },
+    duplicate: (button) => void run(store.duplicateBoard(boardIdOf(button)), 'Tablero duplicado.'),
+    archive: (button) => void run(store.archiveBoard(boardIdOf(button)), 'Tablero archivado.'),
+    restore: (button) => void run(store.restoreBoard(boardIdOf(button)), 'Tablero restaurado.'),
+    delete: (button) => {
+      const board = boardOf(button);
+      if (board === undefined) return;
       shell.setError(null);
       confirm({
         title: 'Eliminar tablero',
@@ -139,35 +175,17 @@ export function BoardManager({ store, confirm, onNotify }: BoardManagerProps): B
         confirmText: 'Eliminar',
         onConfirm: () => void run(store.deleteBoard(board.id), 'Tablero eliminado.'),
       });
-    });
-    actions.append(remove);
-    row.append(name, actions);
-    return row;
-  };
-
-  function render(): void {
-    const restoreFocus = shell.captureFocus();
-    const archived = store.getArchivedBoards();
-    const sections: Node[] = [
-      el('ul', { className: 'manager-list', attrs: { 'aria-label': 'Tableros' } }, ...store.getBoards().map((b) => activeRow(b, false))),
-    ];
-    if (archived.length > 0) {
-      sections.push(
-        el('h3', { className: 'manager-subtitle', text: 'Archivados' }),
-        el('ul', { className: 'manager-list', attrs: { 'aria-label': 'Tableros archivados' } }, ...archived.map((b) => activeRow(b, true))),
-      );
-    }
-    shell.body.replaceChildren(...sections);
-    restoreFocus();
-  }
+    },
+  });
+  on(shell.body, { 'save-rename': submitRename }, 'submit');
 
   store.subscribe(() => {
-    if (shell.isOpen()) render();
+    if (shell.isOpen()) renderBody();
   });
 
   return {
     element: shell.element,
-    open: () => shell.open(render),
+    open: () => shell.open(renderBody),
     close: shell.close,
   };
 }

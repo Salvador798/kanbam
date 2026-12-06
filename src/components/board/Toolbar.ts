@@ -9,7 +9,9 @@ import {
 } from '../../domain/index.ts';
 import { BoardSwitcher } from '../management/BoardSwitcher.ts';
 import { createDisclosure } from '../../lib/utils/disclosure.ts';
-import { appendOptions, createOption, htmlToElement, requireElement } from '../../lib/utils/dom.ts';
+import { html, on, render, renderFragment } from '../../lib/html.ts';
+import type { Template } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import { createIcon } from '../../lib/utils/icons.ts';
 import { SavedViews } from './SavedViews.ts';
 import type { ToastType } from '../ui/Toast.ts';
@@ -40,6 +42,10 @@ export interface ToolbarHandle {
 const SEARCH_DEBOUNCE_MS = 250;
 const DUE_FILTER_STATUSES = ['on_track', 'due_soon', 'overdue', 'none'] as const;
 
+function optionsMarkup(options: readonly { readonly value: string; readonly label: string }[]): Template {
+  return html`${options.map(({ value, label }) => html`<option value="${value}">${label}</option>`)}`;
+}
+
 function isDueFilterStatus(value: string): value is (typeof DUE_FILTER_STATUSES)[number] {
   return (DUE_FILTER_STATUSES as readonly string[]).includes(value);
 }
@@ -57,7 +63,7 @@ export function Toolbar({
   onOpenArchive,
   onOpenTemplates,
 }: ToolbarProps): ToolbarHandle {
-  const header = htmlToElement(`
+  const header = render(html`
     <header class="toolbar">
       <div class="toolbar-brand">
         <h1>Kanbam</h1>
@@ -78,7 +84,7 @@ export function Toolbar({
           <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="import">Importar</button>
           <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="reset-demo">Restaurar demo</button>
           <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="theme">Tema oscuro</button>
-          <input type="file" accept=".json,application/json" data-role="import-file" hidden />
+          <input type="file" accept=".json,application/json" data-role="import-file" data-action="import-file" hidden />
         </div>
       </div>
 
@@ -87,6 +93,7 @@ export function Toolbar({
           class="input search-input"
           type="search"
           data-role="search"
+          data-action="search"
           placeholder="Buscar tarjetas"
           aria-label="Buscar tarjetas por título o descripción"
         />
@@ -98,14 +105,16 @@ export function Toolbar({
           <span class="filter-count" data-role="filter-count" aria-hidden="true" hidden></span>
         </button>
         <div class="disclosure-panel filters-panel" id="filters-panel" role="group" aria-label="Filtros">
-          <select class="select" data-role="priority" aria-label="Filtrar por prioridad">
+          <select class="select" data-role="priority" data-action="filter-priority" aria-label="Filtrar por prioridad">
             <option value="all">Prioridad: todas</option>
+            ${optionsMarkup(PRIORITIES.map((value) => ({ value, label: PRIORITY_LABELS[value] })))}
           </select>
-          <select class="select" data-role="label" aria-label="Filtrar por etiqueta">
-            <option value="all">Etiqueta: todas</option>
+          <select class="select" data-role="label" data-action="filter-label" aria-label="Filtrar por etiqueta">
+            <option value="${ALL_LABELS}">Etiqueta: todas</option>
           </select>
-          <select class="select" data-role="due" aria-label="Filtrar por fecha límite">
+          <select class="select" data-role="due" data-action="filter-due" aria-label="Filtrar por fecha límite">
             <option value="all">Fecha límite: todas</option>
+            ${optionsMarkup(DUE_FILTER_STATUSES.map((value) => ({ value, label: DUE_DATE_STATUS_LABELS[value] })))}
           </select>
           <button class="btn btn-ghost btn-sm" type="button" data-action="clear-filters" hidden>
             Limpiar filtros
@@ -135,13 +144,11 @@ export function Toolbar({
   const menuRoot = requireElement<HTMLElement>(header, '[data-role="menu-root"]');
   const menuTrigger = requireElement<HTMLButtonElement>(header, '[data-role="menu-trigger"]');
   const menuPanel = requireElement<HTMLElement>(header, '#more-menu');
-  const newTaskBtn = requireElement<HTMLButtonElement>(header, '[data-action="new-task"]');
   const undoBtn = requireElement<HTMLButtonElement>(header, '[data-action="undo"]');
   const redoBtn = requireElement<HTMLButtonElement>(header, '[data-action="redo"]');
   const exportBtn = requireElement<HTMLButtonElement>(header, '[data-action="export"]');
   const importBtn = requireElement<HTMLButtonElement>(header, '[data-action="import"]');
   const importInput = requireElement<HTMLInputElement>(header, '[data-role="import-file"]');
-  const resetDemoBtn = requireElement<HTMLButtonElement>(header, '[data-action="reset-demo"]');
   const themeBtn = requireElement<HTMLButtonElement>(header, '[data-action="theme"]');
 
   const viewSwitcher = ViewSwitcher({ getView, onSelect: onSelectView });
@@ -152,21 +159,6 @@ export function Toolbar({
   const switcher = BoardSwitcher({ store, onManage: onManageBoards, onNotify });
   requireElement<HTMLElement>(header, '.toolbar-brand').append(switcher.element);
 
-  for (const [action, handler] of [
-    ['open-columns', onOpenColumns],
-    ['open-labels', onOpenLabels],
-    ['open-templates', onOpenTemplates],
-    ['open-archive', onOpenArchive],
-  ] as const) {
-    requireElement<HTMLButtonElement>(header, `[data-action="${action}"]`).addEventListener(
-      'click',
-      () => {
-        menu.close(true);
-        handler();
-      },
-    );
-  }
-
   undoBtn.append(createIcon('undo'));
   redoBtn.append(createIcon('redo'));
   menuTrigger.append(createIcon('more'));
@@ -175,32 +167,26 @@ export function Toolbar({
   const menu = createDisclosure(menuRoot, menuTrigger, menuPanel);
 
   /** Menu actions close the menu first so focus is back on the trigger before dialogs open. */
-  const fromMenu = (action: () => void) => () => {
+  const fromMenu = (action: () => void) => (): void => {
     menu.close(true);
     action();
   };
 
-  appendOptions(
-    prioritySelect,
-    PRIORITIES.map((value) => ({ value, label: PRIORITY_LABELS[value] })),
-  );
   // labels belong to the active board: options are rebuilt when the label set changes
   let renderedLabels = '';
-  const syncLabelOptions = () => {
+  const syncLabelOptions = (): void => {
     const labels = store.getLabels();
     const key = labels.map((label) => `${label.id}:${label.name}`).join('|');
     if (key === renderedLabels) return;
     renderedLabels = key;
-    labelSelect.replaceChildren(createOption('Etiqueta: todas', ALL_LABELS));
-    appendOptions(
-      labelSelect,
-      labels.map((label) => ({ value: label.id, label: label.name })),
+    labelSelect.replaceChildren(
+      renderFragment(
+        html`<option value="${ALL_LABELS}">Etiqueta: todas</option>${optionsMarkup(
+          labels.map((label) => ({ value: label.id, label: label.name })),
+        )}`,
+      ),
     );
   };
-  appendOptions(
-    dueSelect,
-    DUE_FILTER_STATUSES.map((value) => ({ value, label: DUE_DATE_STATUS_LABELS[value] })),
-  );
 
   // value last pushed to the store: lets `sync` tell typing apart from an external change
   let pushedSearch = '';
@@ -209,44 +195,21 @@ export function Toolbar({
     store.setFilters({ search: value });
   }, SEARCH_DEBOUNCE_MS);
 
-  searchInput.addEventListener('input', () => pushSearch(searchInput.value));
+  const runHistory = (action: () => ReturnType<BoardStore['undo']>): void => {
+    const result = action();
+    if (!result.ok) onNotify(result.error.message, 'error');
+  };
 
-  prioritySelect.addEventListener('change', () => {
-    const value = prioritySelect.value;
-    store.setFilters({ priority: isValidPriority(value) ? value : 'all' });
-  });
-
-  labelSelect.addEventListener('change', () => {
-    store.setFilters({ labelId: labelSelect.value });
-  });
-
-  dueSelect.addEventListener('change', () => {
-    const value = dueSelect.value;
-    store.setFilters({ dueStatus: isDueFilterStatus(value) ? value : 'all' });
-  });
-
-  clearFiltersBtn.addEventListener('click', () => {
+  const clearFilters = (): void => {
     pushSearch.cancel();
     searchInput.value = '';
     pushedSearch = '';
     store.clearFilters();
     // the clear button hides itself once filters are gone: keep focus inside the panel
     prioritySelect.focus();
-  });
-
-  const runHistory = (action: () => ReturnType<BoardStore['undo']>): void => {
-    const result = action();
-    if (!result.ok) onNotify(result.error.message, 'error');
   };
 
-  undoBtn.addEventListener('click', () => runHistory(() => store.undo()));
-  redoBtn.addEventListener('click', () => runHistory(() => store.redo()));
-
-  newTaskBtn.addEventListener('click', onNewTask);
-  resetDemoBtn.addEventListener('click', fromMenu(onRequestResetDemo));
-  themeBtn.addEventListener('click', fromMenu(() => store.toggleTheme()));
-
-  exportBtn.addEventListener('click', fromMenu(async () => {
+  const exportBoard = async (): Promise<void> => {
     const exported = await store.exportJson();
     if (!exported.ok) {
       onNotify(exported.error.message, 'error');
@@ -262,11 +225,9 @@ export function Toolbar({
 
     URL.revokeObjectURL(url);
     onNotify('Tablero exportado a JSON.', 'success');
-  }));
+  };
 
-  importBtn.addEventListener('click', fromMenu(() => importInput.click()));
-
-  importInput.addEventListener('change', async () => {
+  const importBoard = async (): Promise<void> => {
     const file = importInput.files?.[0];
     if (!file) return;
 
@@ -283,7 +244,39 @@ export function Toolbar({
     } finally {
       importInput.value = '';
     }
+  };
+
+  on(header, {
+    'new-task': onNewTask,
+    'open-columns': fromMenu(onOpenColumns),
+    'open-labels': fromMenu(onOpenLabels),
+    'open-templates': fromMenu(onOpenTemplates),
+    'open-archive': fromMenu(onOpenArchive),
+    export: fromMenu(exportBoard),
+    import: fromMenu(() => importInput.click()),
+    'reset-demo': fromMenu(onRequestResetDemo),
+    theme: fromMenu(() => store.toggleTheme()),
+    'clear-filters': clearFilters,
+    undo: () => runHistory(() => store.undo()),
+    redo: () => runHistory(() => store.redo()),
   });
+  on(header, { search: () => pushSearch(searchInput.value) }, 'input');
+  on(
+    header,
+    {
+      'filter-priority': () => {
+        const value = prioritySelect.value;
+        store.setFilters({ priority: isValidPriority(value) ? value : 'all' });
+      },
+      'filter-label': () => store.setFilters({ labelId: labelSelect.value }),
+      'filter-due': () => {
+        const value = dueSelect.value;
+        store.setFilters({ dueStatus: isDueFilterStatus(value) ? value : 'all' });
+      },
+      'import-file': importBoard,
+    },
+    'change',
+  );
 
   const sync = () => {
     switcher.sync();

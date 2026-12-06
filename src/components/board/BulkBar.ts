@@ -1,7 +1,9 @@
 import type { BoardStore } from '../../stores/index.ts';
 import { PRIORITIES, PRIORITY_LABELS } from '../../domain/index.ts';
 import type { Priority } from '../../domain/index.ts';
-import { appendOptions, el } from '../../lib/utils/dom.ts';
+import { html, on, render, renderFragment } from '../../lib/html.ts';
+import type { Template } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import type { ToastHandle } from '../ui/Toast.ts';
 import type { ConfirmOptions } from '../task/TaskModal.ts';
 
@@ -22,16 +24,8 @@ export const BULK_BAR_BODY_CLASS = 'has-bulk-bar';
 const cards = (n: number): string => `${n} ${n === 1 ? 'tarjeta' : 'tarjetas'}`;
 const participle = (n: number, word: string): string => (n === 1 ? `${word}a` : `${word}as`);
 
-function labelledSelect(label: string): HTMLSelectElement {
-  return el('select', { className: 'bulk-select', attrs: { 'aria-label': label } });
-}
-
-function actionButton(text: string, extra = ''): HTMLButtonElement {
-  return el('button', {
-    className: `btn btn-sm ${extra}`.trim(),
-    text,
-    attrs: { type: 'button' },
-  });
+function optionsMarkup(options: readonly { readonly value: string; readonly label: string }[]): Template {
+  return html`${options.map(({ value, label }) => html`<option value="${value}">${label}</option>`)}`;
 }
 
 /**
@@ -39,41 +33,44 @@ function actionButton(text: string, extra = ''): HTMLButtonElement {
  * the count and (when the columns/labels changed) the select options are updated.
  */
 export function createBulkBar({ store, toast, announce, confirm }: BulkBarProps): BulkBar {
-  const root = el('section', {
-    className: 'bulk-bar',
-    attrs: { role: 'region', 'aria-label': 'Acciones de selección' },
-  });
-  root.hidden = true;
+  const root = render(html`
+    <section class="bulk-bar" role="region" aria-label="Acciones de selección" hidden>
+      <p class="bulk-count"></p>
+      <div class="bulk-actions">
+        <div class="bulk-group">
+          <select class="bulk-select" aria-label="Mover a columna" data-role="move-column"></select>
+          <button type="button" class="btn btn-sm" data-action="move">Aplicar</button>
+        </div>
+        <div class="bulk-group">
+          <select class="bulk-select" aria-label="Etiqueta" data-role="label"></select>
+          <button type="button" class="btn btn-sm" data-action="add-label">Añadir</button>
+          <button type="button" class="btn btn-sm" data-action="remove-label">Quitar</button>
+        </div>
+        <div class="bulk-group">
+          <select class="bulk-select" aria-label="Prioridad" data-role="priority">
+            ${optionsMarkup(PRIORITIES.map((priority) => ({ value: priority, label: PRIORITY_LABELS[priority] })))}
+          </select>
+          <button type="button" class="btn btn-sm" data-action="set-priority">Fijar</button>
+        </div>
+        <div class="bulk-group">
+          <button type="button" class="btn btn-sm" data-action="archive">Archivar</button>
+          <button type="button" class="btn btn-sm btn-danger" data-action="delete">Eliminar</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="clear">Limpiar selección</button>
+        </div>
+      </div>
+    </section>
+  `);
 
-  const count = el('p', { className: 'bulk-count' });
-  const moveSelect = labelledSelect('Mover a columna');
-  const moveButton = actionButton('Aplicar');
-  const labelSelect = labelledSelect('Etiqueta');
-  const addLabelButton = actionButton('Añadir');
-  const removeLabelButton = actionButton('Quitar');
-  const prioritySelect = labelledSelect('Prioridad');
-  appendOptions(
-    prioritySelect,
-    PRIORITIES.map((priority) => ({ value: priority, label: PRIORITY_LABELS[priority] })),
-  );
+  const count = requireElement<HTMLElement>(root, '.bulk-count');
+  const moveSelect = requireElement<HTMLSelectElement>(root, '[data-role="move-column"]');
+  const labelSelect = requireElement<HTMLSelectElement>(root, '[data-role="label"]');
+  const prioritySelect = requireElement<HTMLSelectElement>(root, '[data-role="priority"]');
   prioritySelect.value = 'medium';
-  const priorityButton = actionButton('Fijar');
-  const archiveButton = actionButton('Archivar');
-  const deleteButton = actionButton('Eliminar', 'btn-danger');
-  const clearButton = actionButton('Limpiar selección', 'btn-ghost');
-
-  const group = (...children: HTMLElement[]) => el('div', { className: 'bulk-group' }, ...children);
-  root.append(
-    count,
-    el(
-      'div',
-      { className: 'bulk-actions' },
-      group(moveSelect, moveButton),
-      group(labelSelect, addLabelButton, removeLabelButton),
-      group(prioritySelect, priorityButton),
-      group(archiveButton, deleteButton, clearButton),
-    ),
-  );
+  const labelControls = [
+    labelSelect,
+    requireElement<HTMLButtonElement>(root, '[data-action="add-label"]'),
+    requireElement<HTMLButtonElement>(root, '[data-action="remove-label"]'),
+  ];
 
   const report = (result: ReturnType<BoardStore['archiveTasks']>, message: string, type: 'success' | 'info' = 'success') => {
     if (!result.ok) {
@@ -89,39 +86,37 @@ export function createBulkBar({ store, toast, announce, confirm }: BulkBarProps)
     });
   };
 
-  moveButton.addEventListener('click', () => {
+  const moveSelected = (): void => {
     const ids = store.getSelection();
     const column = store.getColumns().find((c) => c.id === moveSelect.value);
     if (ids.length === 0 || !column) return;
     report(store.moveTasks(ids, column.id), `${cards(ids.length)} ${participle(ids.length, 'movid')} a ${column.title}`);
-  });
+  };
 
-  const applyLabel = (on: boolean) => {
+  const applyLabel = (add: boolean): void => {
     const ids = store.getSelection();
     const label = store.getLabels().find((l) => l.id === labelSelect.value);
     if (ids.length === 0 || !label) return;
-    const message = on
+    const message = add
       ? `Etiqueta «${label.name}» ${participle(ids.length, 'añadid')} a ${cards(ids.length)}`
       : `Etiqueta «${label.name}» ${participle(ids.length, 'quitad')} de ${cards(ids.length)}`;
-    report(store.setLabelOnTasks(ids, label.id, on), message);
+    report(store.setLabelOnTasks(ids, label.id, add), message);
   };
-  addLabelButton.addEventListener('click', () => applyLabel(true));
-  removeLabelButton.addEventListener('click', () => applyLabel(false));
 
-  priorityButton.addEventListener('click', () => {
+  const setPriority = (): void => {
     const ids = store.getSelection();
     const priority = PRIORITIES.find((p): p is Priority => p === prioritySelect.value);
     if (ids.length === 0 || priority === undefined) return;
     report(store.setPriorityOnTasks(ids, priority), `Prioridad ${PRIORITY_LABELS[priority]} en ${cards(ids.length)}`);
-  });
+  };
 
-  archiveButton.addEventListener('click', () => {
+  const archiveSelected = (): void => {
     const ids = store.getSelection();
     if (ids.length === 0) return;
     report(store.archiveTasks(ids), `${cards(ids.length)} ${participle(ids.length, 'archivad')}`);
-  });
+  };
 
-  deleteButton.addEventListener('click', () => {
+  const deleteSelected = (): void => {
     const ids = store.getSelection();
     if (ids.length === 0) return;
     confirm({
@@ -134,9 +129,17 @@ export function createBulkBar({ store, toast, announce, confirm }: BulkBarProps)
         report(store.deleteTasks(current), `${cards(current.length)} ${participle(current.length, 'eliminad')}`, 'info');
       },
     });
-  });
+  };
 
-  clearButton.addEventListener('click', () => store.clearSelection());
+  on(root, {
+    move: moveSelected,
+    'add-label': () => applyLabel(true),
+    'remove-label': () => applyLabel(false),
+    'set-priority': setPriority,
+    archive: archiveSelected,
+    delete: deleteSelected,
+    clear: () => store.clearSelection(),
+  });
 
   let optionsKey = '';
   const syncOptions = () => {
@@ -147,16 +150,11 @@ export function createBulkBar({ store, toast, announce, confirm }: BulkBarProps)
     optionsKey = key;
     const prevColumn = moveSelect.value;
     const prevLabel = labelSelect.value;
-    moveSelect.replaceChildren();
-    appendOptions(moveSelect, columns.map((c) => ({ value: c.id, label: c.title })));
-    labelSelect.replaceChildren();
-    appendOptions(labelSelect, labels.map((l) => ({ value: l.id, label: l.name })));
+    moveSelect.replaceChildren(renderFragment(optionsMarkup(columns.map((c) => ({ value: c.id, label: c.title })))));
+    labelSelect.replaceChildren(renderFragment(optionsMarkup(labels.map((l) => ({ value: l.id, label: l.name })))));
     if (columns.some((c) => c.id === prevColumn)) moveSelect.value = prevColumn;
     if (labels.some((l) => l.id === prevLabel)) labelSelect.value = prevLabel;
-    const noLabels = labels.length === 0;
-    labelSelect.disabled = noLabels;
-    addLabelButton.disabled = noLabels;
-    removeLabelButton.disabled = noLabels;
+    for (const control of labelControls) control.disabled = labels.length === 0;
   };
 
   let lastCount = 0;

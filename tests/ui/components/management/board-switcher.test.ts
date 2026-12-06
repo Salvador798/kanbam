@@ -50,7 +50,7 @@ describe('BoardSwitcher', () => {
   it('creates a board from the inline form', () => {
     const { store, root, onNotify } = mountSwitcher();
     q<HTMLInputElement>(root, '[data-role="new-board-name"]').value = 'Proyecto X';
-    q<HTMLFormElement>(root, 'form').dispatchEvent(new Event('submit', { cancelable: true }));
+    q<HTMLFormElement>(root, 'form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
     expect(store.getBoards().map((b) => b.name)).toContain('Proyecto X');
     expect(onNotify).toHaveBeenCalledWith(expect.any(String), 'success');
@@ -61,7 +61,7 @@ describe('BoardSwitcher', () => {
     const { store, root } = mountSwitcher();
     const input = q<HTMLInputElement>(root, '[data-role="new-board-name"]');
     input.value = '   ';
-    q<HTMLFormElement>(root, 'form').dispatchEvent(new Event('submit', { cancelable: true }));
+    q<HTMLFormElement>(root, 'form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
     const error = q<HTMLElement>(root, '[data-role="new-board-error"]');
     expect(error.hidden).toBe(false);
@@ -101,7 +101,7 @@ describe('BoardManager', () => {
     q<HTMLButtonElement>(root, '[data-action="rename"]').click();
     const input = q<HTMLInputElement>(root, '[data-role="rename-input"]');
     input.value = 'Renombrado';
-    q<HTMLFormElement>(root, 'form[data-role="rename-form"]').dispatchEvent(new Event('submit', { cancelable: true }));
+    q<HTMLFormElement>(root, 'form[data-role="rename-form"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
     expect(store.getBoards()[0]?.name).toBe('Renombrado');
     expect(root.querySelector('[data-role="rename-input"]')).toBeNull();
@@ -111,7 +111,7 @@ describe('BoardManager', () => {
     const { store, root } = mountManager();
     q<HTMLButtonElement>(root, '[data-action="rename"]').click();
     q<HTMLInputElement>(root, '[data-role="rename-input"]').value = '';
-    q<HTMLFormElement>(root, 'form[data-role="rename-form"]').dispatchEvent(new Event('submit', { cancelable: true }));
+    q<HTMLFormElement>(root, 'form[data-role="rename-form"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
     expect(q<HTMLElement>(root, '[data-role="rename-error"]').hidden).toBe(false);
     expect(store.getBoards()[0]?.name).toBe('Test board');
