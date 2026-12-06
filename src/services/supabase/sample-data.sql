@@ -5,7 +5,7 @@
 -- How to apply:
 --   1. Run schema.sql first and create the account in the app (sign up and confirm the email).
 --   2. Supabase dashboard -> SQL Editor -> New query -> paste this file.
---   3. Replace the email in v_email below with that account's email -> Run.
+--   3. Run. With a single account nothing needs editing; with several, set v_email below first.
 -- Re-running is safe: rows that already exist are skipped (ids start with "sample-").
 -- To remove the sample data later:
 --   delete from public.kanbam_boards where id like 'sample-%';   -- events are deleted by cascade
@@ -15,13 +15,24 @@
 
 do $$
 declare
-  v_email    text := 'tu-correo@ejemplo.com';  -- <-- change this
+  v_email    text := '';  -- leave empty to use the only account; set an email when there are several
   v_user     uuid;
+  v_users    integer;
   v_position integer;
 begin
-  select u.id into v_user from auth.users u where lower(u.email) = lower(v_email);
-  if v_user is null then
-    raise exception 'No user with email %: sign up in the app first, then run this script.', v_email;
+  if v_email = '' then
+    select count(*) into v_users from auth.users;
+    if v_users = 0 then
+      raise exception 'There are no accounts yet: sign up in the app first, then run this script.';
+    elsif v_users > 1 then
+      raise exception 'There are % accounts: set v_email to the one that should get the sample data.', v_users;
+    end if;
+    select u.id, u.email into v_user, v_email from auth.users u;
+  else
+    select u.id into v_user from auth.users u where lower(u.email) = lower(v_email);
+    if v_user is null then
+      raise exception 'No user with email %: sign up in the app first, then run this script.', v_email;
+    end if;
   end if;
 
   select coalesce(max(b.position), -1) + 1 into v_position
