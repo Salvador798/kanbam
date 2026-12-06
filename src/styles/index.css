@@ -20,4 +20,5 @@
 @import './components/bulk.css';
 @import './components/charts.css';
 @import './components/not-found.css';
+@import './components/auth.css';
 @import '../components/command-palette/palette.css';

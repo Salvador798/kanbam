@@ -8,13 +8,18 @@ export const VIEW_ROUTES: Readonly<Record<ViewMode, { readonly path: string; rea
   metrics: { path: '/metricas', title: 'Métricas' },
 };
 
+/** Hash of the sign-in screen (shown by the bootstrap while signed out). */
+export const LOGIN_PATH = '/login';
+export const LOGIN_HASH = `#${LOGIN_PATH}`;
+
 export type Route =
   | { readonly kind: 'root' }
+  | { readonly kind: 'login' }
   | { readonly kind: 'view'; readonly view: ViewMode }
   | { readonly kind: 'not-found'; readonly path: string };
 
-/** A route that renders a page (everything except the bare root, which redirects). */
-export type ResolvedRoute = Exclude<Route, { kind: 'root' }>;
+/** A route that renders a page (the bare root and the login url just redirect to a view). */
+export type ResolvedRoute = Exclude<Route, { kind: 'root' | 'login' }>;
 
 export type RouteChange = 'initial' | 'navigate' | 'history';
 
@@ -27,6 +32,7 @@ export function parseRoute(hash: string): Route {
   const path = raw.split('?')[0] ?? '';
   if (path === '' || path === '/') return { kind: 'root' };
   const normalized = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+  if (normalized === LOGIN_PATH) return { kind: 'login' };
   const view = VIEW_BY_PATH.get(normalized);
   return view === undefined ? { kind: 'not-found', path: normalized } : { kind: 'view', view };
 }
@@ -67,7 +73,8 @@ export function createRouter({ win = window, defaultView, onRoute }: RouterOptio
 
   const resolve = (): ResolvedRoute => {
     const route = parseRoute(win.location.hash);
-    return route.kind === 'root' ? redirectRoot() : route;
+    // a signed-in user visiting the login url lands on the board
+    return route.kind === 'root' || route.kind === 'login' ? redirectRoot() : route;
   };
 
   const apply = (route: ResolvedRoute, change: RouteChange): void => {

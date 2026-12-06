@@ -1,6 +1,6 @@
 /**
  * Supabase connection settings, read from Vite env vars (see .env.example).
- * Missing or invalid settings return null: the app then runs in guest mode (local data only).
+ * Missing or invalid settings return null: the app then shows a configuration error screen (no guest mode).
  * Only the publishable key may reach the browser; secret / service_role keys are rejected.
  */
 export interface SupabaseConfig {
@@ -15,12 +15,17 @@ export interface SupabaseEnv {
 
 const SECRET_KEY_PREFIXES: readonly string[] = ['sb_secret_'];
 
+const LOCAL_HOSTS: readonly string[] = ['localhost', '127.0.0.1'];
+
+/** https only, except plain http for a local Supabase (`supabase start`) on localhost / 127.0.0.1. */
 function parseHttpsUrl(raw: string | undefined): string | null {
   const value = raw?.trim().replace(/\/+$/, '') ?? '';
   if (value === '') return null;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname !== '' ? url.origin : null;
+    const allowed =
+      url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.includes(url.hostname));
+    return allowed && url.hostname !== '' ? url.origin : null;
   } catch {
     return null;
   }

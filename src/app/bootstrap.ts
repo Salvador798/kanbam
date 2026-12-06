@@ -1,0 +1,178 @@
+import { AuthLayout } from '../layouts/AuthLayout.ts';
+import { ConfigErrorPage, LoadFailedPage, LoadingPage } from '../pages/StatusPages.ts';
+import { LoginPage } from '../pages/LoginPage.ts';
+import { createToast } from '../components/ui/Toast.ts';
+import { createAuthStore } from '../stores/auth-store.ts';
+import type { AuthStore } from '../stores/auth-store.ts';
+import type { BoardStore } from '../stores/index.ts';
+import type { AuthService, AuthUser } from '../services/ports.ts';
+import { createApp } from './App.ts';
+import type { AppHandle } from './App.ts';
+import { LOGIN_HASH, parseRoute } from './router.ts';
+
+export interface BootstrapDeps {
+  readonly root: HTMLElement;
+  /** `null` when the Supabase configuration is missing: the app shows a configuration screen. */
+  readonly auth: AuthService | null;
+  /** Loads the user's workspace and builds its board store; rejects with a user-facing message. */
+  readonly openWorkspace: (user: AuthUser) => Promise<BoardStore>;
+  readonly win?: Window;
+}
+
+export interface Bootstrap {
+  dispose(): void;
+}
+
+/** Decides what the page shows: configuration error, loading, login or the board app. */
+export function bootstrap({ root, auth, openWorkspace, win = window }: BootstrapDeps): Bootstrap {
+  if (auth === null) {
+    root.replaceChildren(wrapAuth(ConfigErrorPage()));
+    return { dispose: () => root.replaceChildren() };
+  }
+
+  const authStore: AuthStore = createAuthStore(auth);
+  let mounted: { app: AppHandle; store: BoardStore; userId: string } | null = null;
+  /** True while the user themselves is ending the session (expiry is the other way to get signed out). */
+  let signingOut = false;
+  let loginPage: { dispose(): void } | null = null;
+  let generation = 0;
+  let returnTo: string | null = null;
+  let disposed = false;
+
+  const clearLogin = (): void => {
+    loginPage?.dispose();
+    loginPage = null;
+  };
+
+  const teardownApp = (): void => {
+    mounted?.app.dispose();
+    mounted = null;
+  };
+
+  const showLoading = (message?: string): void => {
+    clearLogin();
+    root.replaceChildren(wrapAuth(LoadingPage(message)));
+  };
+
+  const showLogin = (): void => {
+    // an expired session cannot save anything any more: tell the user what was lost
+    const lostChanges = !signingOut && mounted !== null && mounted.store.getState().persistence !== 'idle';
+    teardownApp();
+    clearLogin();
+    generation += 1;
+    const current = parseRoute(win.location.hash);
+    if (current.kind !== 'login') {
+      if (current.kind !== 'root') returnTo = win.location.hash;
+      win.history.replaceState(null, '', LOGIN_HASH);
+    }
+    // signing out on purpose must not bring the next login back to this url
+    if (signingOut) returnTo = null;
+    const page = LoginPage(authStore);
+    loginPage = page;
+    root.replaceChildren(wrapAuth(page.element));
+    if (lostChanges) {
+      const toast = createToast();
+      root.append(toast.element);
+      toast.show('Tu sesión terminó y algunos cambios no se pudieron guardar.', 'error', { duration: 10_000 });
+    }
+    root.querySelector<HTMLElement>('#login-email')?.focus({ preventScroll: true });
+  };
+
+  const openFor = async (user: AuthUser): Promise<void> => {
+    generation += 1;
+    const mine = generation;
+    teardownApp();
+    showLoading('Cargando tus tableros…');
+    let store: BoardStore;
+    try {
+      store = await openWorkspace(user);
+    } catch (cause) {
+      if (mine !== generation || disposed) return;
+      const message = cause instanceof Error ? cause.message : 'Error desconocido.';
+      root.replaceChildren(
+        wrapAuth(
+          LoadFailedPage({
+            message,
+            onRetry: () => void openFor(user),
+            onSignOut: () => void authStore.signOut(),
+          }),
+        ),
+      );
+      return;
+    }
+    if (mine !== generation || disposed) return;
+    win.history.replaceState(null, '', returnTo ?? '#/');
+    returnTo = null;
+    const app = createApp(store, {
+      account: {
+        email: user.email,
+        signOut: async () => {
+          signingOut = true;
+          await authStore.signOut();
+          signingOut = false;
+          return { error: authStore.getState().error };
+        },
+      },
+    });
+    mounted = { app, store, userId: user.id };
+    root.replaceChildren(app.element);
+  };
+
+  const render = (): void => {
+    const state = authStore.getState();
+    if (state.status === 'loading') {
+      showLoading();
+    } else if (state.status === 'signed-out') {
+      showLogin();
+    } else if (state.user !== null && mounted?.userId !== state.user.id) {
+      void openFor(state.user);
+    }
+  };
+
+  // while signed out every url leads to the login screen
+  const onHashChange = (): void => {
+    if (authStore.getState().status === 'signed-out' && parseRoute(win.location.hash).kind !== 'login') {
+      returnTo = win.location.hash;
+      win.history.replaceState(null, '', LOGIN_HASH);
+    }
+  };
+  win.addEventListener('hashchange', onHashChange);
+
+  let lastStatus = authStore.getState().status;
+  let lastUserId = authStore.getState().user?.id ?? null;
+  const unsubscribe = authStore.subscribe((state) => {
+    // action progress (pending / messages) is handled by the login page itself
+    const userId = state.user?.id ?? null;
+    if (state.user !== null && userId === lastUserId && state.status === lastStatus) {
+      // same account, new address (USER_UPDATED)
+      mounted?.app.setAccountEmail(state.user.email);
+      return;
+    }
+    if (state.status === lastStatus && userId === lastUserId) return;
+    lastStatus = state.status;
+    lastUserId = userId;
+    render();
+  });
+
+  render();
+  void authStore.start();
+
+  return {
+    dispose() {
+      disposed = true;
+      generation += 1;
+      win.removeEventListener('hashchange', onHashChange);
+      unsubscribe();
+      authStore.dispose();
+      clearLogin();
+      teardownApp();
+      root.replaceChildren();
+    },
+  };
+}
+
+function wrapAuth(content: HTMLElement): HTMLElement {
+  const layout = AuthLayout();
+  layout.outlet.append(content);
+  return layout.element;
+}

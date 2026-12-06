@@ -1,9 +1,9 @@
 // In-memory WorkspacePersistence: starts from the workspace it is given; nothing survives a reload.
-import type { PersistChange, PortError, WorkspacePersistence } from '../ports.ts';
-import type { BoardEvent } from '../../domain/events.ts';
-import type { Board, Workspace } from '../../domain/model.ts';
-import { findStaleBoardId, nextBoardOrder, STALE_MESSAGE } from './persist-rules.ts';
-import { err, ok } from './result.ts';
+import type { PersistChange, PortError, WorkspacePersistence } from '../../src/services/ports.ts';
+import type { BoardEvent } from '../../src/domain/events.ts';
+import type { Board, Workspace } from '../../src/domain/model.ts';
+import { findStaleBoardId, nextBoardOrder, STALE_MESSAGE } from '../../src/services/persistence/persist-rules.ts';
+import { err, ok } from '../../src/services/persistence/result.ts';
 
 export interface MemoryWorkspaceRepositoryOptions {
   /** Data the repository starts from. */

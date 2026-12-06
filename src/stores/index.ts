@@ -67,3 +67,5 @@ export type {
   WipAgingGroup,
   WipAgingItem,
 } from './selectors/metrics.ts';
+export { CONFIRM_EMAIL_NOTICE, createAuthStore } from './auth-store.ts';
+export type { AuthListener, AuthState, AuthStore } from './auth-store.ts';

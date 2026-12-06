@@ -90,3 +90,28 @@ export interface PreferencesPersistence {
   loadLastView(boardId: string): ViewMode | null;
   saveLastView(boardId: string, view: ViewMode): void;
 }
+
+/** Signed-in account as the UI needs it. */
+export interface AuthUser {
+  readonly id: string;
+  readonly email: string;
+}
+
+/** Outcome of a sign-up: either a live session or a pending e-mail confirmation. */
+export type SignUpOutcome =
+  | { readonly kind: 'signed-in'; readonly user: AuthUser }
+  | { readonly kind: 'confirm-email' };
+
+export interface AuthFailure {
+  readonly message: string;
+}
+
+/** Authentication port (Supabase Auth in production). Messages are user-facing. */
+export interface AuthService {
+  getSession(): Promise<Result<AuthUser | null, AuthFailure>>;
+  signIn(email: string, password: string): Promise<Result<AuthUser, AuthFailure>>;
+  signUp(email: string, password: string): Promise<Result<SignUpOutcome, AuthFailure>>;
+  signOut(): Promise<Result<void, AuthFailure>>;
+  /** Notifies session changes (including the initial one); returns the unsubscribe function. */
+  onAuthChange(callback: (user: AuthUser | null) => void): () => void;
+}

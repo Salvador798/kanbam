@@ -9,8 +9,13 @@ export interface MainLayoutHandle {
   mountHeader(header: HTMLElement): void;
 }
 
-/** App frame: header (toolbar, board and view switchers), page outlet and footer. */
-export function MainLayout(): MainLayoutHandle {
+export interface MainLayoutOptions {
+  /** Account menu (email + sign out), shown in a bar above the header. */
+  readonly account?: HTMLElement;
+}
+
+/** App frame: account bar, header (toolbar, board and view switchers), page outlet and footer. */
+export function MainLayout(options: MainLayoutOptions = {}): MainLayoutHandle {
   const shell = htmlToElement(`
     <div class="app-shell">
       <p id="${MOVE_HELP_ID}" class="visually-hidden">
@@ -37,5 +42,14 @@ export function MainLayout(): MainLayoutHandle {
     </div>
   `);
   const outlet = requireElement<HTMLElement>(shell, '[data-slot="board"]');
-  return { element: shell, outlet, mountHeader: (header) => shell.prepend(header) };
+  const accountBar = options.account === undefined ? null : htmlToElement('<div class="app-account"></div>');
+  if (accountBar !== null && options.account !== undefined) {
+    accountBar.append(options.account);
+    shell.prepend(accountBar);
+  }
+  return {
+    element: shell,
+    outlet,
+    mountHeader: (header) => (accountBar === null ? shell.prepend(header) : accountBar.after(header)),
+  };
 }

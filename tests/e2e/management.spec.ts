@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 
 test('creates a board and switches back to the first one', async ({ page }) => {
   await page.goto('/');

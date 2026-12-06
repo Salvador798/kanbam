@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 
 test('the app loads the seeded demo board', async ({ page }) => {
   await page.goto('/');

@@ -18,10 +18,11 @@ Branch: `feat/supabase-persistence` · Delivery: ask-on-risk · Test runner: `pn
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
 | T1 | S4, S5, S6 | delegated (implementer, tech-lead skill) | done (typecheck ok, 809 tests ok, build ok) | this commit |
-| T2 | S1, S2, S3, S7 | delegated (implementer, tech-lead skill) | pending | |
+| T2 | S1, S2, S3, S7 | delegated (implementer, tech-lead skill); independent verifier (risk items 1, 2): 3 blockers fixed in one batch | done (typecheck ok, 885 tests ok, build ok; SQL not run on a live Postgres) | this commit |
 
 ## Log
 
 - L1 (2026-12-05, user): "Listo, quiero que me elimines todo lo necesario y trabajemos ya con el supabase de manera de que ya tengas todo ya ordenado de tener el services/ para trabajar con el fetch, el store es para el control de estado tipo pinia o zustand, el pages/ para las paginas y el layouts/ para el layout, el components/ para loscomponentes globales, quiero que me realices eso  me elimines llas cosas que ya no se van a utilizar como de indexDB y esas cosas por favor"
 - L2 (2026-12-05, user choice): "Login obligatorio (Recomendado)".
 - L3: Mapping: app is vanilla TS, custom hash router and store; store depends only on the `WorkspacePersistence` port (`src/services/ports.ts:41`), so a Supabase adapter replaces `idb-repository.ts` without changing store logic. `theme.ts`/`preferences.ts` import `persistence/v2/storage.ts`; `serialization.ts`/`migrate-v3.ts` import v2 types.
+- L4: Verifier on T2 found B1 (replaceAll delete-then-insert), B2 (non-atomic commit → false STALE), B3 (sign-out drops unsaved changes), seed race. Fixed with transactional RPCs `kanbam_commit`, `kanbam_replace_workspace`, `kanbam_seed_workspace` in schema.sql, client-side CHECK validation, unsaved-changes confirm on sign-out. Regression probes added. Pending: run schema.sql on Supabase; e2e suite needs E2E_EMAIL/E2E_PASSWORD.

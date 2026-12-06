@@ -7,6 +7,7 @@ import {
 } from '../lib/interaction/index.ts';
 import { BoardPage } from '../pages/BoardPage.ts';
 import { NotFoundPage } from '../pages/NotFoundPage.ts';
+import { AccountMenu } from '../components/account/AccountMenu.ts';
 import { MainLayout } from '../layouts/MainLayout.ts';
 import { VIEW_ROUTES, createRouter, viewHash } from './router.ts';
 import type { ResolvedRoute, RouteChange } from './router.ts';
@@ -35,9 +36,32 @@ import type { Task } from '../domain/index.ts';
 import { requireElement } from '../lib/utils/dom.ts';
 import { rememberFocus } from '../lib/utils/focus.ts';
 
-export function App(store: BoardStore): HTMLElement {
+export interface AppOptions {
+  /** Signed-in account shown in the header; omit for a header without account bar. */
+  readonly account?: {
+    readonly email: string;
+    /** Ends the session; resolves with a user-facing message when it failed. */
+    readonly signOut: () => Promise<{ readonly error: string | null }>;
+  };
+}
 
-  const layout = MainLayout();
+export interface AppHandle {
+  readonly element: HTMLElement;
+  setAccountEmail(email: string): void;
+  /** Removes every listener the app registered (router, shortcuts, store subscription). */
+  dispose(): void;
+}
+
+export function App(store: BoardStore, options: AppOptions = {}): HTMLElement {
+  return createApp(store, options).element;
+}
+
+export function createApp(store: BoardStore, options: AppOptions = {}): AppHandle {
+  const accountMenu =
+    options.account === undefined
+      ? null
+      : AccountMenu({ email: options.account.email, onSignOut: () => requestSignOut() });
+  const layout = MainLayout(accountMenu === null ? {} : { account: accountMenu.element });
   const shell = layout.element;
   const boardContainer = layout.outlet;
   boardContainer.setAttribute('data-shortcut-collection', '');
@@ -82,6 +106,26 @@ export function App(store: BoardStore): HTMLElement {
           toast.show(result.error.message, 'error');
         }
       },
+    });
+  };
+
+  /** Saves pending changes first; with unsaved ones left, asks before ending the session. */
+  const requestSignOut = async (): Promise<void> => {
+    const account = options.account;
+    if (account === undefined) return;
+    const endSession = async (): Promise<void> => {
+      const { error } = await account.signOut();
+      if (error !== null) toast.show(error, 'error');
+    };
+    if (await store.flush()) {
+      await endSession();
+      return;
+    }
+    confirmModal.open({
+      title: 'Cerrar sesión',
+      message: 'Hay cambios sin guardar que se perderán. ¿Cerrar sesión de todos modos?',
+      confirmText: 'Cerrar sesión',
+      onConfirm: () => void endSession(),
     });
   };
 
@@ -306,7 +350,7 @@ export function App(store: BoardStore): HTMLElement {
   };
 
   // Escape is intentionally not bound: <dialog> closes itself and must not be preventDefault-ed
-  bindShortcuts(
+  const unbindShortcuts = bindShortcuts(
     document,
     {
       'new-task': () => taskModal.openCreate(),
@@ -326,7 +370,7 @@ export function App(store: BoardStore): HTMLElement {
 
   // saving status changes alone must not rebuild the board (it would drop focus and scroll)
   let rendered = store.getState();
-  store.subscribe((next) => {
+  const unsubscribeStore = store.subscribe((next) => {
     const previous = rendered;
     rendered = next;
     if (
@@ -354,5 +398,15 @@ export function App(store: BoardStore): HTMLElement {
     toast.show(startupWarning, 'error');
   }
 
-  return shell;
+  return {
+    element: shell,
+    setAccountEmail: (email) => accountMenu?.setEmail(email),
+    dispose() {
+      unbindShortcuts();
+      unsubscribeStore();
+      router.dispose();
+      disposeMetrics?.();
+      disposeMetrics = null;
+    },
+  };
 }

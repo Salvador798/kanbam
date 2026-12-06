@@ -26,6 +26,17 @@ describe('parseSupabaseConfig', () => {
     expect(parseSupabaseConfig({ VITE_SUPABASE_URL: URL_OK, VITE_SUPABASE_PUBLISHABLE_KEY: '' })).toBeNull();
   });
 
+  it('allows plain http only for a local Supabase (localhost / 127.0.0.1)', () => {
+    for (const host of ['http://localhost:54321', 'http://127.0.0.1:54321']) {
+      expect(
+        parseSupabaseConfig({ VITE_SUPABASE_URL: host, VITE_SUPABASE_PUBLISHABLE_KEY: KEY_OK }),
+      ).toEqual({ url: host, publishableKey: KEY_OK });
+    }
+    expect(
+      parseSupabaseConfig({ VITE_SUPABASE_URL: 'http://localhost.evil.com', VITE_SUPABASE_PUBLISHABLE_KEY: KEY_OK }),
+    ).toBeNull();
+  });
+
   it('rejects non-https urls', () => {
     expect(
       parseSupabaseConfig({

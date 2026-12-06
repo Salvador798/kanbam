@@ -3,7 +3,9 @@ import type { PersistChange, WorkspacePersistence } from '../../../../src/servic
 import type { BoardEvent } from '../../../../src/domain/events.ts';
 import type { Board, Task, Workspace } from '../../../../src/domain/model.ts';
 import { createSeedWorkspace } from '../../../../src/services/persistence/seed.ts';
-import { createMemoryWorkspaceRepository } from '../../../../src/services/persistence/memory-repository.ts';
+import { createMemoryWorkspaceRepository } from '../../../support/memory-repository.ts';
+import { createFakeSupabase } from '../../../support/fake-supabase.ts';
+import { createSupabaseWorkspaceRepository } from '../../../../src/services/supabase/workspace-repository.ts';
 import { FIXED_NOW, emptyBoard } from '../../../support/v3.ts';
 
 function counterIds(prefix = 'gen'): () => string {
@@ -40,13 +42,30 @@ function change(overrides: Partial<PersistChange> = {}): PersistChange {
   return { putBoards: [], deleteBoardIds: [], events: [], expectedRevs: {}, ...overrides };
 }
 
-function createRepository(): WorkspacePersistence {
-  return createMemoryWorkspaceRepository({
-    initial: createSeedWorkspace({ now: FIXED_NOW, newId: counterIds() }, new Date(FIXED_NOW)),
-  });
-}
+const FACTORIES: readonly (readonly [string, () => WorkspacePersistence])[] = [
+  [
+    'memory',
+    () =>
+      createMemoryWorkspaceRepository({
+        initial: createSeedWorkspace({ now: FIXED_NOW, newId: counterIds() }, new Date(FIXED_NOW)),
+      }),
+  ],
+  [
+    'supabase (fake client)',
+    () => {
+      const store: Record<string, string> = {};
+      return createSupabaseWorkspaceRepository({
+        client: createFakeSupabase().client,
+        userId: 'user-1',
+        clock: () => FIXED_NOW,
+        newId: counterIds(),
+        storage: { getItem: (key) => store[key] ?? null, setItem: (key, value) => void (store[key] = value) },
+      });
+    },
+  ],
+];
 
-describe('WorkspacePersistence contract (memory)', () => {
+describe.each(FACTORIES)('WorkspacePersistence contract (%s)', (_name, createRepository) => {
   async function loaded(): Promise<{ repo: WorkspacePersistence; workspace: Workspace }> {
     const repo = createRepository();
     const { workspace } = await repo.load();

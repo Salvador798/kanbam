@@ -2,7 +2,10 @@
 -- Every object is prefixed with `kanbam_` so it can share a Supabase project with other apps.
 --
 -- How to apply: Supabase dashboard → SQL Editor → New query → paste this whole file → Run.
--- The script is idempotent: running it again does not drop data.
+-- The script is idempotent: running it again does not drop data (tables use `if not exists`,
+-- functions/policies/triggers are re-created in place).
+--
+-- Writes go through the transactional kanbam_* functions at the end of this file.
 --
 -- Security model:
 --   * Row Level Security is enabled AND forced on every table: a signed-in user only sees and
@@ -170,3 +173,197 @@ create policy kanbam_board_events_insert_own on public.kanbam_board_events
 drop policy if exists kanbam_board_events_delete_own on public.kanbam_board_events;
 create policy kanbam_board_events_delete_own on public.kanbam_board_events
   for delete to authenticated using (user_id = (select auth.uid()));
+
+-- ---------------------------------------------------------------------------------------------
+-- Transactional write functions (called by the client through supabase.rpc).
+-- Each function runs in ONE transaction: it either applies every change or none, so a failed
+-- write never leaves boards half-updated and a retry of the same change never hits a false
+-- conflict. They are SECURITY INVOKER: Row Level Security keeps applying and the user id always
+-- comes from auth.uid(), never from the payload.
+--
+-- Custom error codes: P0409 = stale write (a board is missing or its rev is not the expected
+-- one), P0401 = no authenticated user. Size/format violations surface as 23514 (check) and
+-- duplicate ids as 23505.
+-- ---------------------------------------------------------------------------------------------
+
+-- Internal helpers: insert boards (positions start at p_first_position) / events from JSON arrays.
+create or replace function public.kanbam_insert_boards(p_user uuid, p_boards jsonb, p_first_position integer)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  insert into public.kanbam_boards (user_id, id, name, data, rev, position, archived_at)
+  select p_user,
+         b.item->>'id',
+         b.item->>'name',
+         b.item->'data',
+         (b.item->>'rev')::integer,
+         p_first_position + (b.idx - 1)::integer,
+         (b.item->>'archived_at')::timestamptz
+  from jsonb_array_elements(coalesce(p_boards, '[]'::jsonb)) with ordinality as b(item, idx);
+end;
+$$;
+
+create or replace function public.kanbam_insert_events(p_user uuid, p_events jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  insert into public.kanbam_board_events (user_id, id, board_id, at, type, origin, data)
+  select p_user,
+         e.item->>'id',
+         e.item->>'board_id',
+         (e.item->>'at')::timestamptz,
+         e.item->>'type',
+         e.item->>'origin',
+         e.item->'data'
+  from jsonb_array_elements(coalesce(p_events, '[]'::jsonb)) as e(item);
+end;
+$$;
+
+-- kanbam_commit(p_change): one write-behind commit.
+--   p_change = { "put":    [{ id, name, data, rev, archived_at, expected }],  -- expected null = new board
+--                "delete": [{ id, expected }],                                -- expected null = no rev guard
+--                "events": [{ id, board_id, at, type, origin, data }] }
+-- Order: verify every expected rev (rows locked FOR UPDATE), delete, update, insert new boards
+-- (position = max + 1), insert events (events of boards deleted in this change are skipped).
+create or replace function public.kanbam_commit(p_change jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_user     uuid := (select auth.uid());
+  v_puts     jsonb := coalesce(p_change->'put', '[]'::jsonb);
+  v_deletes  jsonb := coalesce(p_change->'delete', '[]'::jsonb);
+  v_events   jsonb := coalesce(p_change->'events', '[]'::jsonb);
+  v_item     record;
+  v_rev      integer;
+  v_position integer;
+  v_deleted  text[];
+begin
+  if v_user is null then
+    raise exception 'not authenticated' using errcode = 'P0401';
+  end if;
+
+  for v_item in
+    select c.id, c.expected
+    from (
+      select p.item->>'id' as id, (p.item->>'expected')::integer as expected
+      from jsonb_array_elements(v_puts) as p(item)
+      union all
+      select d.item->>'id', (d.item->>'expected')::integer
+      from jsonb_array_elements(v_deletes) as d(item)
+    ) as c
+    where c.expected is not null
+    order by c.id
+  loop
+    select b.rev into v_rev
+    from public.kanbam_boards b
+    where b.user_id = v_user and b.id = v_item.id and b.deleted_at is null
+    for update;
+    if not found or v_rev <> v_item.expected then
+      raise exception 'stale write on board %', v_item.id using errcode = 'P0409';
+    end if;
+  end loop;
+
+  -- a board put without an expected rev must not exist yet
+  if exists (
+    select 1
+    from jsonb_array_elements(v_puts) as p(item)
+    join public.kanbam_boards b on b.user_id = v_user and b.id = p.item->>'id'
+    where p.item->>'expected' is null
+  ) then
+    raise exception 'board already exists' using errcode = 'P0409';
+  end if;
+
+  v_deleted := array(select d.item->>'id' from jsonb_array_elements(v_deletes) as d(item));
+  delete from public.kanbam_boards b where b.user_id = v_user and b.id = any (v_deleted);
+
+  update public.kanbam_boards b
+  set name = p.item->>'name',
+      data = p.item->'data',
+      rev = (p.item->>'rev')::integer,
+      archived_at = (p.item->>'archived_at')::timestamptz
+  from jsonb_array_elements(v_puts) as p(item)
+  where b.user_id = v_user and b.id = p.item->>'id' and p.item->>'expected' is not null;
+
+  select coalesce(max(b.position), -1) + 1 into v_position
+  from public.kanbam_boards b where b.user_id = v_user;
+  perform public.kanbam_insert_boards(
+    v_user,
+    (select coalesce(jsonb_agg(p.item order by p.idx), '[]'::jsonb)
+     from jsonb_array_elements(v_puts) with ordinality as p(item, idx)
+     where p.item->>'expected' is null),
+    v_position
+  );
+
+  perform public.kanbam_insert_events(
+    v_user,
+    (select coalesce(jsonb_agg(e.item), '[]'::jsonb)
+     from jsonb_array_elements(v_events) as e(item)
+     where not (e.item->>'board_id' = any (v_deleted)))
+  );
+end;
+$$;
+
+-- kanbam_replace_workspace(p_boards, p_events): JSON import. Deletes the user's boards (events
+-- cascade) and inserts the new ones in the same transaction: a failed insert restores everything.
+create or replace function public.kanbam_replace_workspace(p_boards jsonb, p_events jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+begin
+  if v_user is null then
+    raise exception 'not authenticated' using errcode = 'P0401';
+  end if;
+  delete from public.kanbam_boards b where b.user_id = v_user;
+  perform public.kanbam_insert_boards(v_user, p_boards, 0);
+  perform public.kanbam_insert_events(v_user, p_events);
+end;
+$$;
+
+-- kanbam_seed_workspace(p_boards, p_events): first-login demo data. Serialized per user with an
+-- advisory lock, and inserts only when the user has no boards, so two tabs opening an empty
+-- account at the same time create exactly one demo set. Returns true when it seeded.
+create or replace function public.kanbam_seed_workspace(p_boards jsonb, p_events jsonb)
+returns boolean
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+begin
+  if v_user is null then
+    raise exception 'not authenticated' using errcode = 'P0401';
+  end if;
+  perform pg_advisory_xact_lock(hashtext(v_user::text));
+  if exists (select 1 from public.kanbam_boards b where b.user_id = v_user and b.deleted_at is null) then
+    return false;
+  end if;
+  perform public.kanbam_insert_boards(v_user, p_boards, 0);
+  perform public.kanbam_insert_events(v_user, p_events);
+  return true;
+end;
+$$;
+
+revoke execute on function public.kanbam_insert_boards(uuid, jsonb, integer) from public, anon;
+revoke execute on function public.kanbam_insert_events(uuid, jsonb) from public, anon;
+revoke execute on function public.kanbam_commit(jsonb) from public, anon;
+revoke execute on function public.kanbam_replace_workspace(jsonb, jsonb) from public, anon;
+revoke execute on function public.kanbam_seed_workspace(jsonb, jsonb) from public, anon;
+grant execute on function public.kanbam_insert_boards(uuid, jsonb, integer) to authenticated;
+grant execute on function public.kanbam_insert_events(uuid, jsonb) to authenticated;
+grant execute on function public.kanbam_commit(jsonb) to authenticated;
+grant execute on function public.kanbam_replace_workspace(jsonb, jsonb) to authenticated;
+grant execute on function public.kanbam_seed_workspace(jsonb, jsonb) to authenticated;

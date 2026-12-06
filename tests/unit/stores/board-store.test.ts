@@ -4,12 +4,13 @@ import { labelColorForName } from '../../../src/domain/index.ts';
 import type { BoardStore } from '../../../src/stores/index.ts';
 import {
   createLocalStorageThemeRepository,
-  createMemoryWorkspaceRepository,
   createSeedWorkspace,
   exportWorkspaceToJson,
   importWorkspaceFromJson,
 } from '../../../src/services/index.ts';
-import type { MemoryWorkspaceRepository, StorageAdapter } from '../../../src/services/index.ts';
+import type { StorageAdapter } from '../../../src/services/index.ts';
+import { createMemoryWorkspaceRepository } from '../../support/memory-repository.ts';
+import type { MemoryWorkspaceRepository } from '../../support/memory-repository.ts';
 import { NOW, counterIds } from '../../support/store.ts';
 
 function createMemoryStorage(initial: Record<string, string> = {}): StorageAdapter & {
