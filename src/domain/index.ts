@@ -107,7 +107,7 @@ export {
 } from './columns.ts';
 export type { AddColumnInput } from './columns.ts';
 
-export { addLabel, removeLabel, updateLabel } from './labels.ts';
+export { addLabel, labelColorForName, removeLabel, updateLabel } from './labels.ts';
 export type { LabelInput, LabelPatch } from './labels.ts';
 
 export {

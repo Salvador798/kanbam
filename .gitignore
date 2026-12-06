@@ -30,3 +30,8 @@ coverage/
 # Playwright
 test-results/
 playwright-report/
+
+# Environment (only .env.example is tracked)
+.env
+.env.*
+!.env.example

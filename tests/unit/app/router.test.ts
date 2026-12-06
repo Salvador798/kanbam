@@ -39,3 +39,9 @@ describe('viewHash', () => {
     }
   });
 });
+
+describe('login route', () => {
+  it('parses #/login as the login route', () => {
+    expect(parseRoute('#/login')).toEqual({ kind: 'login' });
+  });
+});

@@ -2,7 +2,9 @@ import { listRows, sortRows } from '../stores/index.ts';
 import type { BoardStore, SortKey, SortSpec, TaskRow } from '../stores/index.ts';
 import { relativeTime } from '../stores/selectors/activity.ts';
 import { PRIORITY_LABELS } from '../domain/index.ts';
-import { el } from '../lib/utils/dom.ts';
+import { html, on, render } from '../lib/html.ts';
+import type { Template } from '../lib/html.ts';
+import { requireElement } from '../lib/utils/dom.ts';
 import { formatCalendarDate, getDueBadge, getSubtaskSummary } from '../stores/selectors/view-model.ts';
 
 export interface ListPageProps {
@@ -32,133 +34,153 @@ function nextSort(current: SortSpec, key: SortKey): SortSpec {
   return { key, direction: DESC_FIRST.has(key) ? 'desc' : 'asc' };
 }
 
-function cell(label: string, ...children: readonly (Node | string)[]): HTMLTableCellElement {
-  const td = el('td', {}, ...children);
-  td.setAttribute('data-label', label);
-  return td;
+const isSortKey = (value: string | undefined): value is SortKey =>
+  COLUMNS.some((column) => column.sortKey === value);
+
+function ariaSort(sort: SortSpec, key: SortKey): string {
+  if (sort.key !== key) return 'none';
+  return sort.direction === 'asc' ? 'ascending' : 'descending';
 }
 
-export function ListPage({ store }: ListPageProps): HTMLElement {
-  const root = el('section', { className: 'list-view', attrs: { 'aria-label': 'Lista de tarjetas' } });
-  root.setAttribute('data-shortcut-collection', '');
+// ---- sub-templates ----------------------------------------------------------------------
 
+function HeaderCell(column: Column, sort: SortSpec): Template {
+  const { sortKey } = column;
+  if (sortKey === undefined) return html`<th scope="col" class="list-unsortable">${column.header}</th>`;
+  return html`
+    <th scope="col" data-sort-key="${sortKey}" aria-sort="${ariaSort(sort, sortKey)}">
+      <button class="list-sort" type="button" data-action="sort">${column.header}</button>
+    </th>
+  `;
+}
+
+function DueCell(row: TaskRow, referenceDate: Date): Template {
+  const { dueDate } = row.task;
+  const badge = getDueBadge(dueDate, referenceDate);
+  const due =
+    dueDate === null
+      ? html`<span class="list-muted">Sin fecha</span>`
+      : html`<span class="list-due">${formatCalendarDate(dueDate)}</span>`;
+  if (badge === null) return html`<td data-label="Fecha límite">${due}</td>`;
+  return html`
+    <td data-label="Fecha límite" data-status="${badge.status}">
+      ${due}<span class="list-due-status">${badge.label}</span>
+    </td>
+  `;
+}
+
+function LabelsCell(row: TaskRow): Template {
+  if (row.labels.length === 0) return html`<td data-label="Etiquetas"><span class="list-muted">—</span></td>`;
+  return html`
+    <td data-label="Etiquetas">
+      <ul class="chip-list" aria-label="Etiquetas">
+        ${row.labels.map((label) => html`<li class="label-chip label-${label.color}">${label.name}</li>`)}
+      </ul>
+    </td>
+  `;
+}
+
+function TaskRowTemplate(row: TaskRow, isSelected: boolean, referenceDate: Date): Template {
+  const { task } = row;
+  const updated = relativeTime(task.updatedAt, referenceDate);
+  return html`
+    <tr class="${isSelected ? 'is-selected' : ''}" data-task-id="${task.id}" aria-selected="${String(isSelected)}">
+      <td class="list-select">
+        <input type="checkbox" aria-label="Seleccionar tarjeta: ${task.title}" data-action="select-row" />
+      </td>
+      <td data-label="Título">
+        <button class="list-title" type="button" data-action="open-detail">${task.title}</button>
+        ${row.blocked && html`<span class="list-flag">Bloqueada</span>`}
+      </td>
+      <td data-label="Columna">${row.columnTitle}</td>
+      <td data-label="Prioridad">${PRIORITY_LABELS[task.priority]}</td>
+      ${LabelsCell(row)}
+      ${DueCell(row, referenceDate)}
+      <td data-label="Subtareas">${getSubtaskSummary(task) ?? '—'}</td>
+      <td data-label="Actualizada"><time datetime="${task.updatedAt}">${updated === '' ? '—' : updated}</time></td>
+    </tr>
+  `;
+}
+
+function EmptyList(hasFilters: boolean): Template {
+  return html`
+    <p class="list-empty">
+      ${hasFilters ? 'Ninguna tarjeta coincide con los filtros actuales.' : 'Aún no hay tarjetas en este tablero.'}
+    </p>
+  `;
+}
+
+function ListTable(rows: readonly TaskRow[], selected: ReadonlySet<string>, sort: SortSpec, referenceDate: Date): Template {
+  return html`
+    <div class="list-scroll">
+      <table class="list-table">
+        <caption class="visually-hidden">Lista de tarjetas: ${rows.length} ${rows.length === 1 ? 'tarjeta' : 'tarjetas'}</caption>
+        <thead>
+          <tr>
+            <th class="list-select" scope="col">
+              <input type="checkbox" aria-label="Seleccionar todas las tarjetas visibles" data-action="select-all-rows" />
+            </th>
+            ${COLUMNS.map((column) => HeaderCell(column, sort))}
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map((row) => TaskRowTemplate(row, selected.has(row.task.id), referenceDate))}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// ---- page -------------------------------------------------------------------------------
+
+export function ListPage({ store }: ListPageProps): HTMLElement {
   const referenceDate = store.getReferenceDate();
   const sort = store.getSort();
   const rows = sortRows(listRows(store.getBoard(), store.getFilters(), referenceDate), sort);
+  const selected = new Set(store.getSelection());
 
-  if (rows.length === 0) {
-    root.append(
-      el('p', {
-        className: 'list-empty',
-        text: store.hasActiveFilters()
-          ? 'Ninguna tarjeta coincide con los filtros actuales.'
-          : 'Aún no hay tarjetas en este tablero.',
-      }),
-    );
-    return root;
+  const root = render(html`
+    <section class="list-view" aria-label="Lista de tarjetas" data-shortcut-collection>
+      ${rows.length === 0 ? EmptyList(store.hasActiveFilters()) : ListTable(rows, selected, sort, referenceDate)}
+    </section>
+  `);
+  if (rows.length === 0) return root;
+
+  // checkbox state is a live property, not an attribute
+  const selectAll = requireElement<HTMLInputElement>(root, '[data-action="select-all-rows"]');
+  selectAll.checked = selected.size === rows.length;
+  selectAll.indeterminate = selected.size > 0 && selected.size < rows.length;
+  for (const checkbox of root.querySelectorAll<HTMLInputElement>('[data-action="select-row"]')) {
+    checkbox.checked = checkbox.closest('tr')?.getAttribute('aria-selected') === 'true';
   }
 
-  const selected = new Set(store.getSelection());
+  // the store re-renders synchronously and may replace this page: look the target up again
   const focusLater = (selector: string): void => {
-    // the store re-renders synchronously and may replace this element: look the target up again
     document.querySelector<HTMLElement>(selector)?.focus();
   };
 
-  // ---- header ----------------------------------------------------------------------------
-  const headerRow = el('tr');
-  const selectAll = el('input', {
-    attrs: { type: 'checkbox', 'aria-label': 'Seleccionar todas las tarjetas visibles' },
-  });
-  selectAll.dataset.action = 'select-all-rows';
-  selectAll.checked = selected.size === rows.length;
-  selectAll.indeterminate = selected.size > 0 && selected.size < rows.length;
-  selectAll.addEventListener('click', () => {
-    if (selected.size === rows.length) store.clearSelection();
-    else store.selectAllVisible();
-    focusLater('[data-action="select-all-rows"]');
-  });
-  headerRow.append(el('th', { className: 'list-select', attrs: { scope: 'col' } }, selectAll));
-
-  for (const column of COLUMNS) {
-    const th = el('th', { attrs: { scope: 'col' } });
-    if (column.sortKey === undefined) {
-      th.textContent = column.header;
-      th.classList.add('list-unsortable');
-    } else {
-      const key = column.sortKey;
-      th.dataset.sortKey = key;
-      const active = sort.key === key;
-      th.setAttribute('aria-sort', active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none');
-      const button = el('button', { className: 'list-sort', text: column.header, attrs: { type: 'button' } });
-      button.addEventListener('click', () => {
-        store.setSort(nextSort(store.getSort(), key));
-        focusLater(`[data-sort-key="${key}"] button`);
-      });
-      th.append(button);
-    }
-    headerRow.append(th);
-  }
-
-  // ---- rows ------------------------------------------------------------------------------
-  const renderRow = (row: TaskRow): HTMLTableRowElement => {
-    const { task } = row;
-    const isSelected = selected.has(task.id);
-    const tr = el('tr', { className: isSelected ? 'is-selected' : '' });
-    tr.dataset.taskId = task.id;
-    tr.setAttribute('aria-selected', String(isSelected));
-
-    const checkbox = el('input', { attrs: { type: 'checkbox', 'aria-label': `Seleccionar tarjeta: ${task.title}` } });
-    checkbox.dataset.action = 'select-row';
-    checkbox.checked = isSelected;
-    checkbox.addEventListener('click', (event) => {
+  on(root, {
+    'select-all-rows': () => {
+      if (selected.size === rows.length) store.clearSelection();
+      else store.selectAllVisible();
+      focusLater('[data-action="select-all-rows"]');
+    },
+    'select-row': (checkbox, event) => {
+      const taskId = checkbox.closest<HTMLElement>('[data-task-id]')?.dataset.taskId;
+      if (taskId === undefined) return;
       const anchor = store.getSelection().at(-1);
-      if (event.shiftKey && anchor !== undefined && anchor !== task.id) store.selectRange(anchor, task.id);
-      else store.toggleSelected(task.id);
-    });
-
-    const open = el('button', { className: 'list-title', text: task.title, attrs: { type: 'button' } });
-    open.dataset.action = 'open-detail';
-    const title = cell('Título', open);
-    if (row.blocked) title.append(el('span', { className: 'list-flag', text: 'Bloqueada' }));
-
-    const labels = el('ul', { className: 'chip-list', attrs: { 'aria-label': 'Etiquetas' } });
-    labels.append(...row.labels.map((label) => el('li', { className: `label-chip label-${label.color}`, text: label.name })));
-
-    const badge = getDueBadge(task.dueDate, referenceDate);
-    const due = cell(
-      'Fecha límite',
-      task.dueDate === null
-        ? el('span', { className: 'list-muted', text: 'Sin fecha' })
-        : el('span', { className: 'list-due', text: `${formatCalendarDate(task.dueDate)}` }),
-    );
-    if (badge !== null) {
-      due.dataset.status = badge.status;
-      due.append(el('span', { className: 'list-due-status', text: badge.label }));
-    }
-
-    const subtasks = getSubtaskSummary(task);
-    const updated = relativeTime(task.updatedAt, referenceDate);
-
-    tr.append(
-      el('td', { className: 'list-select' }, checkbox),
-      title,
-      cell('Columna', row.columnTitle),
-      cell('Prioridad', PRIORITY_LABELS[task.priority]),
-      cell('Etiquetas', row.labels.length === 0 ? el('span', { className: 'list-muted', text: '—' }) : labels),
-      due,
-      cell('Subtareas', subtasks ?? '—'),
-      cell('Actualizada', el('time', { text: updated === '' ? '—' : updated, attrs: { datetime: task.updatedAt } })),
-    );
-    return tr;
-  };
-
-  const table = el(
-    'table',
-    { className: 'list-table' },
-    el('caption', { className: 'visually-hidden', text: `Lista de tarjetas: ${rows.length} ${rows.length === 1 ? 'tarjeta' : 'tarjetas'}` }),
-    el('thead', {}, headerRow),
-    el('tbody', {}, ...rows.map(renderRow)),
-  );
-  root.append(el('div', { className: 'list-scroll' }, table));
+      if (event instanceof MouseEvent && event.shiftKey && anchor !== undefined && anchor !== taskId) {
+        store.selectRange(anchor, taskId);
+      } else {
+        store.toggleSelected(taskId);
+      }
+    },
+    sort: (button) => {
+      const key = button.closest<HTMLElement>('[data-sort-key]')?.dataset.sortKey;
+      if (!isSortKey(key)) return;
+      store.setSort(nextSort(store.getSort(), key));
+      focusLater(`[data-sort-key="${key}"] button`);
+    },
+  });
   return root;
 }

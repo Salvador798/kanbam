@@ -16,7 +16,9 @@ import {
   toWipAgingData,
 } from '../components/charts/map.ts';
 import type { RangeOption } from '../components/charts/map.ts';
-import { appendOptions, el } from '../lib/utils/dom.ts';
+import { html, on, render } from '../lib/html.ts';
+import type { Template } from '../lib/html.ts';
+import { requireElement } from '../lib/utils/dom.ts';
 
 export interface MetricsPageProps {
   readonly store: BoardStore;
@@ -48,9 +50,46 @@ interface Mounted {
   resize(): void;
 }
 
-function card(chart: Mounted, help: string): HTMLElement {
-  return el('div', { className: 'metrics-card' }, chart.element, el('p', { className: 'metrics-help', text: help }));
+// ---- sub-templates ----------------------------------------------------------------------
+
+function MetricsHeader(): Template {
+  return html`
+    <div class="metrics-head">
+      <h2 class="metrics-title">Métricas de flujo</h2>
+      <label class="metrics-range" for="metrics-range">
+        <span>Periodo</span>
+        <select name="range" id="metrics-range" data-action="change-range">
+          ${RANGE_OPTIONS.map(
+            (option) => html`<option value="${option.value}">${option.label}</option>`,
+          )}
+        </select>
+      </label>
+    </div>
+  `;
 }
+
+function KpiRow(metrics: FlowMetrics): Template {
+  return html`
+    <div class="kpi-row">
+      ${toKpis(metrics.summary).map(
+        (kpi) => html`
+          <div class="kpi" data-kpi="${kpi.id}">
+            <span class="kpi-value">${kpi.value}</span><span class="kpi-label">${kpi.label}</span>
+          </div>
+        `,
+      )}
+    </div>
+  `;
+}
+
+/** A chart plus its help text; the chart element is a live node, so it is mounted after render. */
+function card(chart: Mounted, help: string): HTMLElement {
+  const element = render(html`<div class="metrics-card"><p class="metrics-help">${help}</p></div>`);
+  element.prepend(chart.element);
+  return element;
+}
+
+// ---- page -------------------------------------------------------------------------------
 
 export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageProps): MetricsPageHandle {
   let range: RangeOption = initialRange ?? DEFAULT_RANGE;
@@ -59,13 +98,15 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
   let charts: readonly Mounted[] = [];
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const select = el('select', { attrs: { name: 'range', id: 'metrics-range' } });
-  appendOptions(select, RANGE_OPTIONS);
+  const root = render(html`
+    <section class="metrics-view" aria-label="Métricas de flujo">
+      ${MetricsHeader()}
+      <div class="metrics-body" aria-live="polite"></div>
+    </section>
+  `);
+  const select = requireElement<HTMLSelectElement>(root, '#metrics-range');
+  const body = requireElement<HTMLElement>(root, '.metrics-body');
   select.value = range;
-  const label = el('label', { className: 'metrics-range', attrs: { for: 'metrics-range' } }, el('span', { text: 'Periodo' }), select);
-  const header = el('div', { className: 'metrics-head' }, el('h2', { className: 'metrics-title', text: 'Métricas de flujo' }), label);
-  const body = el('div', { className: 'metrics-body', attrs: { 'aria-live': 'polite' } });
-  const root = el('section', { className: 'metrics-view', attrs: { 'aria-label': 'Métricas de flujo' } }, header, body);
 
   const show = (...nodes: readonly Node[]): void => {
     charts = [];
@@ -74,35 +115,19 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
 
   const renderMetrics = (metrics: FlowMetrics): void => {
     const board = store.getBoard();
-    const tiles = toKpis(metrics.summary).map((kpi) => {
-      const tile = el(
-        'div',
-        { className: 'kpi' },
-        el('span', { className: 'kpi-value', text: kpi.value }),
-        el('span', { className: 'kpi-label', text: kpi.label }),
-      );
-      tile.dataset.kpi = kpi.id;
-      return tile;
-    });
     const cfd = createCfdChart(toCfdData(metrics));
     const throughput = createThroughputChart(toThroughputData(metrics));
     const cycle = createCycleTimeChart(toCycleTimeData(metrics, board));
     const aging = createWipAgingChart(toWipAgingData(metrics, board));
     charts = [cfd, throughput, cycle, aging];
+    const grid = render(html`<div class="metrics-grid"></div>`);
+    grid.append(card(cfd, HELP.cfd), card(throughput, HELP.throughput), card(cycle, HELP.cycle), card(aging, HELP.aging));
     show(
-      el('div', { className: 'kpi-row' }, ...tiles),
-      el(
-        'div',
-        { className: 'metrics-grid' },
-        card(cfd, HELP.cfd),
-        card(throughput, HELP.throughput),
-        card(cycle, HELP.cycle),
-        card(aging, HELP.aging),
-      ),
-      el('p', {
-        className: 'metrics-note',
-        text: 'Las tarjetas migradas desde versiones anteriores no cuentan en los tiempos.',
-      }),
+      render(KpiRow(metrics)),
+      grid,
+      render(html`
+        <p class="metrics-note">Las tarjetas migradas desde versiones anteriores no cuentan en los tiempos.</p>
+      `),
     );
     for (const chart of charts) chart.resize();
   };
@@ -112,41 +137,45 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
     const mine = token;
     const board = store.getBoard();
     if (board.tasks.length === 0) {
-      const empty = el('p', {
-        className: 'metrics-empty',
-        text: 'Aún no hay tarjetas en este tablero. Cuando muevas tarjetas entre columnas, aquí verás cómo fluye el trabajo.',
-      });
-      empty.dataset.state = 'empty';
-      show(empty);
+      show(
+        render(html`
+          <p class="metrics-empty" data-state="empty">
+            Aún no hay tarjetas en este tablero. Cuando muevas tarjetas entre columnas, aquí verás cómo fluye el trabajo.
+          </p>
+        `),
+      );
       return;
     }
-    const loading = el('p', { className: 'metrics-loading', text: 'Cargando métricas…' });
-    loading.dataset.state = 'loading';
-    show(loading);
+    show(render(html`<p class="metrics-loading" data-state="loading">Cargando métricas…</p>`));
     const result = await store.loadMetrics(rangeFor(range, store.getReferenceDate(), board.createdAt));
     if (disposed || mine !== token) return;
     if (!result.ok) {
-      const retry = el('button', { className: 'btn', text: 'Reintentar', attrs: { type: 'button' } });
-      retry.addEventListener('click', () => void load());
       show(
-        el(
-          'div',
-          { className: 'metrics-error', attrs: { role: 'alert' } },
-          el('p', { text: result.error.message }),
-          retry,
-        ),
+        render(html`
+          <div class="metrics-error" role="alert">
+            <p>${result.error.message}</p>
+            <button class="btn" type="button" data-action="retry">Reintentar</button>
+          </div>
+        `),
       );
       return;
     }
     renderMetrics(result.value);
   };
 
-  select.addEventListener('change', () => {
-    if (!isRangeOption(select.value)) return;
-    range = select.value;
-    onRangeChange?.(range);
-    void load();
-  });
+  on(root, { retry: () => void load() });
+  on(
+    root,
+    {
+      'change-range': () => {
+        if (!isRangeOption(select.value)) return;
+        range = select.value;
+        onRangeChange?.(range);
+        void load();
+      },
+    },
+    'change',
+  );
 
   const onWindowResize = (): void => {
     clearTimeout(resizeTimer);

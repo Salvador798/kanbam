@@ -9,7 +9,7 @@ export type ShortcutAction =
   | 'clear-selection';
 
 /** Elements marked with this attribute are the board/list region where Ctrl+A selects cards. */
-export const COLLECTION_SELECTOR = '[data-shortcut-collection]';
+const COLLECTION_SELECTOR = '[data-shortcut-collection]';
 
 export interface ShortcutEventLike {
   readonly key: string;

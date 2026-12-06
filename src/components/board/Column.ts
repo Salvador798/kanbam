@@ -1,6 +1,7 @@
 import type { Column as ColumnModel, Label, Task, WipEvaluation } from '../../domain/index.ts';
 import type { MoveAction } from '../../lib/interaction/index.ts';
-import { el } from '../../lib/utils/dom.ts';
+import { html, render } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import { getWipView } from '../../stores/selectors/view-model.ts';
 import { TaskCard } from './TaskCard.ts';
 
@@ -19,6 +20,12 @@ export interface ColumnProps {
   onSelectTask?: ((task: Task, extend: boolean) => void) | undefined;
 }
 
+function emptyMessage(hasActiveFilters: boolean): string {
+  return hasActiveFilters
+    ? 'Sin coincidencias con los filtros.'
+    : 'Sin tarjetas. Arrastra una aquí o crea una nueva.';
+}
+
 export function Column({
   column,
   labels,
@@ -34,50 +41,33 @@ export function Column({
   onSelectTask,
 }: ColumnProps): HTMLElement {
   const titleId = `column-title-${column.id}`;
-
-  const section = el('section', { className: 'column', attrs: { 'aria-labelledby': titleId } });
-  section.dataset.columnId = column.id;
-  section.dataset.wipStatus = wip.status;
-
-  const title = el('h2', { className: 'column-title', text: column.title, attrs: { id: titleId } });
   const view = getWipView(wip);
-
   // one accessible name for the whole counter; the visible parts are decorative duplicates
   const countLabel = `${tasks.length} ${tasks.length === 1 ? 'tarjeta' : 'tarjetas'}`;
-  const meta = el('span', {
-    className: 'column-meta',
-    attrs: { role: 'img', 'aria-label': view?.ariaLabel ?? countLabel },
-  });
-  if (view !== null && view.statusText !== null) {
-    meta.append(el('span', { className: 'wip-status', text: view.statusText, attrs: { 'aria-hidden': 'true' } }));
-  }
-  meta.append(
-    el('span', {
-      className: 'column-count',
-      text: view === null ? String(tasks.length) : view.text,
-      attrs: { 'aria-hidden': 'true' },
-    }),
-  );
 
-  const header = el('div', { className: 'column-header' }, title, meta);
+  const section = render(html`
+    <section class="column" aria-labelledby="${titleId}" data-column-id="${column.id}" data-wip-status="${wip.status}">
+      <div class="column-header">
+        <h2 class="column-title" id="${titleId}">${column.title}</h2>
+        <span class="column-meta" role="img" aria-label="${view?.ariaLabel ?? countLabel}">
+          ${view?.statusText == null ? null : html`<span class="wip-status" aria-hidden="true">${view.statusText}</span>`}
+          <span class="column-count" aria-hidden="true">${view === null ? String(tasks.length) : view.text}</span>
+        </span>
+      </div>
+      <div class="capacity" aria-hidden="true"><span class="capacity-fill"></span></div>
+      <div class="column-list" data-column-id="${column.id}"></div>
+    </section>
+  `);
 
-  const fill = el('span', { className: 'capacity-fill' });
   if (wip.limit !== null) {
+    const fill = requireElement<HTMLElement>(section, '.capacity-fill');
     fill.style.setProperty('--fill', String(Math.min(1, wip.count / wip.limit)));
   }
-  const capacity = el('div', { className: 'capacity', attrs: { 'aria-hidden': 'true' } }, fill);
-
-  const list = el('div', { className: 'column-list' });
-  list.dataset.columnId = column.id;
+  const list = requireElement<HTMLElement>(section, '.column-list');
 
   if (tasks.length === 0) {
     list.append(
-      el('p', {
-        className: 'column-empty',
-        text: hasActiveFilters
-          ? 'Sin coincidencias con los filtros.'
-          : 'Sin tarjetas. Arrastra una aquí o crea una nueva.',
-      }),
+      render(html`<p class="column-empty">${emptyMessage(hasActiveFilters)}</p>`),
     );
   } else {
     list.append(
@@ -98,6 +88,5 @@ export function Column({
     );
   }
 
-  section.append(header, capacity, list);
   return section;
 }

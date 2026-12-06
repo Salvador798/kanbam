@@ -1,17 +1,16 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { createBoardStore } from '../../../src/stores/index.ts';
+import { labelColorForName } from '../../../src/domain/index.ts';
 import type { BoardStore } from '../../../src/stores/index.ts';
 import {
-  BOARD_STORAGE_KEY,
   createLocalStorageThemeRepository,
-  createMemoryWorkspaceRepository,
   createSeedWorkspace,
   exportWorkspaceToJson,
   importWorkspaceFromJson,
-  labelColorForName,
 } from '../../../src/services/index.ts';
-import type { MemoryWorkspaceRepository, StorageAdapter } from '../../../src/services/index.ts';
+import type { StorageAdapter } from '../../../src/services/index.ts';
+import { createMemoryWorkspaceRepository } from '../../support/memory-repository.ts';
+import type { MemoryWorkspaceRepository } from '../../support/memory-repository.ts';
 import { NOW, counterIds } from '../../support/store.ts';
 
 function createMemoryStorage(initial: Record<string, string> = {}): StorageAdapter & {
@@ -28,11 +27,12 @@ function createMemoryStorage(initial: Record<string, string> = {}): StorageAdapt
 }
 
 async function setup(
-  storage: StorageAdapter = createMemoryStorage(),
-  themeStorage: StorageAdapter = storage,
+  themeStorage: StorageAdapter = createMemoryStorage(),
 ): Promise<{ store: BoardStore; repository: MemoryWorkspaceRepository }> {
   const newId = counterIds('app');
-  const repository = createMemoryWorkspaceRepository({ clock: () => NOW, newId, storage });
+  const repository = createMemoryWorkspaceRepository({
+    initial: createSeedWorkspace({ now: NOW, newId }, new Date(NOW)),
+  });
   const loaded = await repository.load();
   const store = createBoardStore({
     workspace: loaded.workspace,
@@ -62,22 +62,6 @@ describe('board store', () => {
     expect(store.getBoard().tasks.length).toBeGreaterThan(0);
     expect(repository.snapshot().workspace.boards[0]?.tasks.length).toBe(store.getBoard().tasks.length);
     expect(store.getStartupWarning()).toBeUndefined();
-  });
-
-  it('migrates a stored v2 board into the workspace on first load', async () => {
-    const raw = readFileSync(new URL('../../fixtures/v2/persisted-tagged.json', import.meta.url), 'utf8');
-    const { store } = await setup(createMemoryStorage({ [BOARD_STORAGE_KEY]: raw }));
-
-    expect(store.getBoard().columns.map((column) => column.id)).toContain('todo');
-    expect(store.getLabels().length).toBeGreaterThan(0);
-    expect(store.getBoard().tasks.some((task) => task.labelIds.length > 0)).toBe(true);
-  });
-
-  it('exposes a startup warning when stored data is corrupt', async () => {
-    const { store } = await setup(createMemoryStorage({ [BOARD_STORAGE_KEY]: '{not json' }));
-
-    expect(store.getStartupWarning()).toBeTypeOf('string');
-    expect(store.getBoard().tasks.length).toBeGreaterThan(0);
   });
 
   it('adds a task through the domain, persists it and notifies subscribers', async () => {

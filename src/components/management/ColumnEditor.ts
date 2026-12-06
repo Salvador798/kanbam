@@ -1,6 +1,7 @@
 import type { BoardStore, StoreResult } from '../../stores/index.ts';
 import type { Column } from '../../domain/index.ts';
-import { appendOptions, el } from '../../lib/utils/dom.ts';
+import { html, on, render, renderFragment, type Template } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import { createIcon } from '../../lib/utils/icons.ts';
 import { createManagerDialog, pluralize } from '../ui/manager-dialog.ts';
 import type { ToastType } from '../ui/Toast.ts';
@@ -14,7 +15,102 @@ export interface ColumnEditorHandle {
   element: HTMLDialogElement;
   open: () => void;
   close: () => void;
+  /** Stops listening to the store; call once when the owner is torn down. */
+  dispose: () => void;
 }
+
+type MoveDirection = 'up' | 'down';
+
+const MOVE_LABELS: Readonly<Record<MoveDirection, { aria: string; title: string }>> = {
+  up: { aria: 'a la izquierda', title: 'Mover antes' },
+  down: { aria: 'a la derecha', title: 'Mover después' },
+};
+
+function moveButtonTemplate(column: Column, direction: MoveDirection): Template {
+  const labels = MOVE_LABELS[direction];
+  return html`
+    <button
+      type="button"
+      class="btn btn-ghost btn-icon btn-sm"
+      data-action="move-${direction}"
+      data-focus-key="${column.id}:${direction}"
+      aria-label="Mover ${column.title} ${labels.aria}"
+      title="${labels.title}"
+    ></button>
+  `;
+}
+
+function movePanelTemplate(column: Column, targets: readonly Column[], cardCount: number): Template {
+  const selectId = `move-target-${column.id}`;
+  return html`
+    <div class="column-move-panel" role="group" aria-label="Mover tarjetas de ${column.title}">
+      <label for="${selectId}">«${column.title}» tiene ${pluralize(cardCount, 'tarjeta', 'tarjetas')}. Mover a:</label>
+      <select class="select" id="${selectId}" data-role="move-target" data-focus-key="${column.id}:target">
+        ${targets.map((target) => html`<option value="${target.id}">${target.title}</option>`)}
+      </select>
+      <button type="button" class="btn btn-sm btn-danger" data-action="confirm-remove">Mover y eliminar</button>
+      <button type="button" class="btn btn-sm" data-action="cancel-remove">Cancelar</button>
+    </div>
+  `;
+}
+
+function columnRowTemplate(column: Column, movePanel: Template | null): Template {
+  return html`
+    <li class="manager-row column-row" data-column-id="${column.id}">
+      <input
+        type="text"
+        class="input"
+        data-role="column-title"
+        data-action="rename-column"
+        data-focus-key="${column.id}:title"
+        aria-label="Nombre de la columna ${column.title}"
+        autocomplete="off"
+      />
+      <input
+        type="number"
+        class="input wip-input"
+        min="1"
+        step="1"
+        inputmode="numeric"
+        placeholder="Sin límite"
+        data-role="column-wip"
+        data-action="set-wip"
+        data-focus-key="${column.id}:wip"
+        aria-label="Límite WIP de ${column.title}, vacío para sin límite"
+      />
+      ${moveButtonTemplate(column, 'up')} ${moveButtonTemplate(column, 'down')}
+      <label class="column-done" title="Marcar ${column.title} como Hecho">
+        <input type="radio" name="done-column" value="${column.id}" data-action="set-done" data-focus-key="${column.id}:done" />
+        <span>Hecho</span>
+      </label>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm btn-danger-text"
+        data-action="remove"
+        data-focus-key="${column.id}:remove"
+        aria-label="Eliminar columna ${column.title}"
+      >Eliminar</button>
+      ${column.isDone &&
+      html`<span class="field-hint column-help" id="remove-help-${column.id}">La columna Hecho no se puede eliminar: marca otra como Hecho primero.</span>`}
+      ${movePanel}
+    </li>
+  `;
+}
+
+const ADD_FORM_TEMPLATE = html`
+  <form class="inline-form" data-role="new-column-form" data-action="add-column" novalidate>
+    <label class="visually-hidden" for="new-column-title">Título de la nueva columna</label>
+    <input
+      type="text"
+      class="input"
+      id="new-column-title"
+      data-role="new-column-title"
+      autocomplete="off"
+      placeholder="Nueva columna"
+    />
+    <button type="submit" class="btn btn-sm btn-primary">Añadir columna</button>
+  </form>
+`;
 
 export function ColumnEditor({ store, onNotify }: ColumnEditorProps): ColumnEditorHandle {
   const shell = createManagerDialog(
@@ -32,218 +128,151 @@ export function ColumnEditor({ store, onNotify }: ColumnEditorProps): ColumnEdit
       if (success !== undefined) onNotify(success, 'success');
     } else {
       shell.setError(result.error.message);
-      render();
+      renderBody();
     }
     return result.ok;
   };
 
-  const activeCount = (columnId: string) =>
+  const activeCount = (columnId: string): number =>
     store.getColumnTasks(columnId).filter((task) => task.archivedAt === null).length;
 
-  const row = (column: Column, index: number, columns: readonly Column[]) => {
-    const key = (name: string) => `${column.id}:${name}`;
-    const title = el('input', {
-      className: 'input',
-      attrs: {
-        type: 'text',
-        'data-role': 'column-title',
-        'data-focus-key': key('title'),
-        'aria-label': `Nombre de la columna ${column.title}`,
-        autocomplete: 'off',
-      },
-    });
-    title.value = column.title;
-    title.addEventListener('change', () => {
-      if (!run(store.renameColumn(column.id, title.value), 'Columna renombrada.')) title.value = column.title;
-    });
+  const renderRow = (column: Column, index: number, columns: readonly Column[]): HTMLElement => {
+    const movePanel =
+      removingId === column.id
+        ? movePanelTemplate(column, columns.filter((candidate) => candidate.id !== column.id), activeCount(column.id))
+        : null;
+    const row = render(columnRowTemplate(column, movePanel));
+    requireElement<HTMLInputElement>(row, '[data-role="column-title"]').value = column.title;
+    requireElement<HTMLInputElement>(row, '[data-role="column-wip"]').value =
+      column.wipLimit === null ? '' : String(column.wipLimit);
+    requireElement<HTMLInputElement>(row, '[data-action="set-done"]').checked = column.isDone;
 
-    const wip = el('input', {
-      className: 'input wip-input',
-      attrs: {
-        type: 'number',
-        min: '1',
-        step: '1',
-        inputmode: 'numeric',
-        placeholder: 'Sin límite',
-        'data-role': 'column-wip',
-        'data-focus-key': key('wip'),
-        'aria-label': `Límite WIP de ${column.title}, vacío para sin límite`,
-      },
-    });
-    wip.value = column.wipLimit === null ? '' : String(column.wipLimit);
-    wip.addEventListener('change', () => {
-      const raw = wip.value.trim();
-      const limit = raw === '' ? null : Number(raw);
-      run(store.setColumnWipLimit(column.id, limit));
-    });
+    const up = requireElement<HTMLButtonElement>(row, '[data-action="move-up"]');
+    const down = requireElement<HTMLButtonElement>(row, '[data-action="move-down"]');
+    up.append(createIcon('arrow-up'));
+    down.append(createIcon('arrow-down'));
+    up.disabled = index === 0;
+    down.disabled = index === columns.length - 1;
 
-    const move = (direction: 'up' | 'down') => {
-      const button = el('button', {
-        className: 'btn btn-ghost btn-icon btn-sm',
-        attrs: {
-          type: 'button',
-          'data-action': direction === 'up' ? 'move-up' : 'move-down',
-          'data-focus-key': key(direction),
-          'aria-label': `Mover ${column.title} ${direction === 'up' ? 'a la izquierda' : 'a la derecha'}`,
-          title: direction === 'up' ? 'Mover antes' : 'Mover después',
-        },
-      });
-      button.append(createIcon(direction === 'up' ? 'arrow-up' : 'arrow-down'));
-      button.disabled = direction === 'up' ? index === 0 : index === columns.length - 1;
-      button.addEventListener('click', () => {
-        if (run(store.moveColumn(column.id, direction === 'up' ? index - 1 : index + 1))) {
-          onNotify(`Columna ${column.title} movida.`, 'info');
-        }
-      });
-      return button;
-    };
-
-    const done = el('input', {
-      attrs: {
-        type: 'radio',
-        name: 'done-column',
-        value: column.id,
-        'data-focus-key': key('done'),
-      },
-    });
-    done.checked = column.isDone;
-    done.addEventListener('change', () => {
-      if (done.checked) run(store.setDoneColumn(column.id), `«${column.title}» es ahora la columna Hecho.`);
-    });
-    const doneLabel = el('label', { className: 'column-done' }, done, el('span', { text: 'Hecho' }));
-    doneLabel.setAttribute('title', `Marcar ${column.title} como Hecho`);
-
-    const removeHelpId = `remove-help-${column.id}`;
-    const remove = el('button', {
-      className: 'btn btn-ghost btn-sm btn-danger-text',
-      text: 'Eliminar',
-      attrs: {
-        type: 'button',
-        'data-action': 'remove',
-        'data-focus-key': key('remove'),
-        'aria-label': `Eliminar columna ${column.title}`,
-      },
-    });
-    const children: Node[] = [title, wip, move('up'), move('down'), doneLabel, remove];
     if (column.isDone) {
+      const remove = requireElement<HTMLButtonElement>(row, ':scope > [data-action="remove"]');
       remove.disabled = true;
-      remove.setAttribute('aria-describedby', removeHelpId);
-      children.push(
-        el('span', {
-          className: 'field-hint column-help',
-          text: 'La columna Hecho no se puede eliminar: marca otra como Hecho primero.',
-          attrs: { id: removeHelpId },
-        }),
-      );
+      remove.setAttribute('aria-describedby', `remove-help-${column.id}`);
     }
-    remove.addEventListener('click', () => {
-      const count = activeCount(column.id);
-      if (count === 0) {
-        if (run(store.removeColumn(column.id), `Columna «${column.title}» eliminada.`)) removingId = null;
-        return;
-      }
-      removingId = column.id;
-      render();
-      shell.element.querySelector<HTMLElement>('[data-role="move-target"]')?.focus();
-    });
-
-    const li = el('li', { className: 'manager-row column-row', attrs: { 'data-column-id': column.id } }, ...children);
-    if (removingId === column.id) li.append(movePanel(column, columns));
-    return li;
+    return row;
   };
 
-  const movePanel = (column: Column, columns: readonly Column[]) => {
-    const targets = columns.filter((candidate) => candidate.id !== column.id);
-    const select = el('select', {
-      className: 'select',
-      attrs: { 'data-role': 'move-target', id: `move-target-${column.id}`, 'data-focus-key': `${column.id}:target` },
-    });
-    appendOptions(select, targets.map((target) => ({ value: target.id, label: target.title })));
-    const confirm = el('button', {
-      className: 'btn btn-sm btn-danger',
-      text: 'Mover y eliminar',
-      attrs: { type: 'button', 'data-action': 'confirm-remove' },
-    });
-    const cancel = el('button', {
-      className: 'btn btn-sm',
-      text: 'Cancelar',
-      attrs: { type: 'button', 'data-action': 'cancel-remove' },
-    });
-    confirm.addEventListener('click', () => {
-      if (run(store.removeColumn(column.id, select.value), `Columna «${column.title}» eliminada.`)) {
-        removingId = null;
-        render();
-      }
-    });
-    cancel.addEventListener('click', () => {
-      removingId = null;
-      render();
-      shell.element
-        .querySelector<HTMLElement>(`[data-column-id="${column.id}"] [data-action="remove"]`)
-        ?.focus();
-    });
-    return el(
-      'div',
-      { className: 'column-move-panel', attrs: { role: 'group', 'aria-label': `Mover tarjetas de ${column.title}` } },
-      el('label', {
-        text: `«${column.title}» tiene ${pluralize(activeCount(column.id), 'tarjeta', 'tarjetas')}. Mover a:`,
-        attrs: { for: select.id },
-      }),
-      select,
-      confirm,
-      cancel,
-    );
-  };
-
-  const addForm = () => {
-    const input = el('input', {
-      className: 'input',
-      attrs: { type: 'text', id: 'new-column-title', 'data-role': 'new-column-title', autocomplete: 'off', placeholder: 'Nueva columna' },
-    });
-    const form = el(
-      'form',
-      { className: 'inline-form', attrs: { 'data-role': 'new-column-form', novalidate: '' } },
-      el('label', { className: 'visually-hidden', text: 'Título de la nueva columna', attrs: { for: 'new-column-title' } }),
-      input,
-      el('button', { className: 'btn btn-sm btn-primary', text: 'Añadir columna', attrs: { type: 'submit' } }),
-    );
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const title = input.value.trim();
-      if (run(store.addColumn(input.value), `Columna «${title}» añadida.`)) {
-        input.value = '';
-      } else {
-        shell.element.querySelector<HTMLInputElement>('[data-role="new-column-title"]')?.focus();
-      }
-    });
-    return form;
-  };
-
-  function render(): void {
+  function renderBody(): void {
     const restoreFocus = shell.captureFocus();
     const columns = store.getColumns();
     if (removingId !== null && !columns.some((column) => column.id === removingId)) removingId = null;
-    shell.body.replaceChildren(
-      el(
-        'ul',
-        { className: 'manager-list', attrs: { 'aria-label': 'Columnas del tablero' } },
-        ...columns.map((column, index) => row(column, index, columns)),
-      ),
-      addForm(),
-    );
+    const fragment = renderFragment(html`
+      <ul class="manager-list" aria-label="Columnas del tablero"></ul>
+      ${ADD_FORM_TEMPLATE}
+    `);
+    requireElement(fragment, 'ul').append(...columns.map((column, index) => renderRow(column, index, columns)));
+    shell.body.replaceChildren(fragment);
     restoreFocus();
   }
 
-  store.subscribe(() => {
-    if (shell.isOpen()) render();
+  const columnOf = (element: HTMLElement): Column | undefined => {
+    const id = element.closest<HTMLElement>('[data-column-id]')?.dataset.columnId;
+    return store.getColumns().find((column) => column.id === id);
+  };
+
+  const moveColumn = (button: HTMLElement, direction: MoveDirection): void => {
+    const column = columnOf(button);
+    if (column === undefined) return;
+    const index = store.getColumns().findIndex((candidate) => candidate.id === column.id);
+    if (run(store.moveColumn(column.id, direction === 'up' ? index - 1 : index + 1))) {
+      onNotify(`Columna ${column.title} movida.`, 'info');
+    }
+  };
+
+  const requestRemoval = (button: HTMLElement): void => {
+    const column = columnOf(button);
+    if (column === undefined) return;
+    if (activeCount(column.id) === 0) {
+      if (run(store.removeColumn(column.id), `Columna «${column.title}» eliminada.`)) removingId = null;
+      return;
+    }
+    removingId = column.id;
+    renderBody();
+    shell.element.querySelector<HTMLElement>('[data-role="move-target"]')?.focus();
+  };
+
+  const confirmRemoval = (button: HTMLElement): void => {
+    const column = columnOf(button);
+    const select = button.closest('.column-move-panel')?.querySelector('select');
+    if (column === undefined || select === null || select === undefined) return;
+    if (run(store.removeColumn(column.id, select.value), `Columna «${column.title}» eliminada.`)) {
+      removingId = null;
+      renderBody();
+    }
+  };
+
+  const cancelRemoval = (button: HTMLElement): void => {
+    const column = columnOf(button);
+    removingId = null;
+    renderBody();
+    if (column === undefined) return;
+    shell.element
+      .querySelector<HTMLElement>(`[data-column-id="${CSS.escape(column.id)}"] [data-action="remove"]`)
+      ?.focus();
+  };
+
+  const addColumn = (form: HTMLElement, event: Event): void => {
+    event.preventDefault();
+    const input = requireElement<HTMLInputElement>(form, '[data-role="new-column-title"]');
+    if (run(store.addColumn(input.value), `Columna «${input.value.trim()}» añadida.`)) {
+      input.value = '';
+    } else {
+      shell.element.querySelector<HTMLInputElement>('[data-role="new-column-title"]')?.focus();
+    }
+  };
+
+  on(shell.body, {
+    'move-up': (button) => moveColumn(button, 'up'),
+    'move-down': (button) => moveColumn(button, 'down'),
+    remove: requestRemoval,
+    'confirm-remove': confirmRemoval,
+    'cancel-remove': cancelRemoval,
+  });
+  on(
+    shell.body,
+    {
+      'rename-column': (control) => {
+        const column = columnOf(control);
+        if (column === undefined || !(control instanceof HTMLInputElement)) return;
+        if (!run(store.renameColumn(column.id, control.value), 'Columna renombrada.')) control.value = column.title;
+      },
+      'set-wip': (control) => {
+        const column = columnOf(control);
+        if (column === undefined || !(control instanceof HTMLInputElement)) return;
+        const raw = control.value.trim();
+        run(store.setColumnWipLimit(column.id, raw === '' ? null : Number(raw)));
+      },
+      'set-done': (control) => {
+        const column = columnOf(control);
+        if (column === undefined || !(control instanceof HTMLInputElement) || !control.checked) return;
+        run(store.setDoneColumn(column.id), `«${column.title}» es ahora la columna Hecho.`);
+      },
+    },
+    'change',
+  );
+  on(shell.body, { 'add-column': addColumn }, 'submit');
+
+  const unsubscribe = store.subscribe(() => {
+    if (shell.isOpen()) renderBody();
   });
 
   return {
     element: shell.element,
     open: () => {
       removingId = null;
-      shell.open(render);
+      shell.open(renderBody);
     },
     close: shell.close,
+    dispose: unsubscribe,
   };
 }

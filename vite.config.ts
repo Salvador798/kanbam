@@ -1,7 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  publicDir: 'src/public',
   test: {
     projects: [
       {

@@ -14,7 +14,7 @@ export type MdBlock =
   | { readonly type: 'quote'; readonly children: readonly MdBlock[] }
   | { readonly type: 'list'; readonly ordered: boolean; readonly items: readonly (readonly MdBlock[])[] };
 
-export const MAX_MARKDOWN_LENGTH = 20_000;
+const MAX_MARKDOWN_LENGTH = 20_000;
 const MAX_BLOCK_DEPTH = 3;
 const MAX_INLINE_DEPTH = 4;
 const MAX_TOKEN_SCAN = 2048;

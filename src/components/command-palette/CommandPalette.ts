@@ -1,4 +1,6 @@
-import { el } from '../../lib/utils/dom.ts';
+import { html, on, render, renderFragment } from '../../lib/html.ts';
+import type { Template } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import { groupRanked, rankCommands } from './search.ts';
 import type { RankedCommand } from './search.ts';
 import type { CommandSource, PaletteCommand } from './types.ts';
@@ -16,15 +18,15 @@ export interface CommandPalette {
 
 let instance = 0;
 
-function highlighted(text: string, positions: readonly number[]): Node[] {
-  if (positions.length === 0) return [document.createTextNode(text)];
+/** Splits `text` into plain and `<mark>` runs according to the matched character `positions`. */
+function highlighted(text: string, positions: readonly number[]): Template {
   const marked = new Set(positions);
-  const nodes: Node[] = [];
+  const runs: Template[] = [];
   let buffer = '';
   let inMark = false;
-  const flush = () => {
+  const flush = (): void => {
     if (buffer === '') return;
-    nodes.push(inMark ? el('mark', { text: buffer }) : document.createTextNode(buffer));
+    runs.push(inMark ? html`<mark>${buffer}</mark>` : html`${buffer}`);
     buffer = '';
   };
   for (let i = 0; i < text.length; i++) {
@@ -36,7 +38,15 @@ function highlighted(text: string, positions: readonly number[]): Node[] {
     buffer += text.charAt(i);
   }
   flush();
-  return nodes;
+  return html`${runs}`;
+}
+
+function optionTemplate(item: RankedCommand, id: string, index: number): Template {
+  const { title, hint } = item.command;
+  return html`
+    <div class="palette-option" role="option" id="${id}" aria-selected="false" data-index="${index}" data-action="run"
+      ><span class="palette-title">${highlighted(title, item.positions)}</span>${hint === undefined ? null : html`<span class="palette-hint">${hint}</span>`}</div>
+  `;
 }
 
 function countLabel(count: number): string {
@@ -46,31 +56,32 @@ function countLabel(count: number): string {
 export function createCommandPalette({ getCommands, onClose }: CommandPaletteOptions): CommandPalette {
   const uid = `palette-${++instance}`;
   const listId = `${uid}-list`;
-  const input = el('input', {
-    className: 'palette-input',
-    attrs: {
-      type: 'text',
-      role: 'combobox',
-      'aria-expanded': 'false',
-      'aria-controls': listId,
-      'aria-autocomplete': 'list',
-      'aria-label': 'Buscar comandos, tableros y tarjetas',
-      placeholder: 'Buscar comandos, tableros y tarjetas…',
-      autocomplete: 'off',
-      spellcheck: 'false',
-    },
-  });
-  const list = el('div', { className: 'palette-list', attrs: { id: listId, role: 'listbox', 'aria-label': 'Resultados' } });
-  const empty = el('p', { className: 'palette-empty', text: 'Sin resultados', attrs: { hidden: '' } });
-  const live = el('div', {
-    className: 'visually-hidden',
-    attrs: { 'aria-live': 'polite', 'aria-atomic': 'true', role: 'status' },
-  });
-  const dialog = el(
-    'dialog',
-    { className: 'palette', attrs: { 'aria-label': 'Paleta de comandos' } },
-    el('div', { className: 'palette-body' }, input, list, empty, live),
-  );
+  const dialog = render<HTMLDialogElement>(html`
+    <dialog class="palette" aria-label="Paleta de comandos">
+      <div class="palette-body">
+        <input
+          type="text"
+          class="palette-input"
+          role="combobox"
+          aria-expanded="false"
+          aria-controls="${listId}"
+          aria-autocomplete="list"
+          aria-label="Buscar comandos, tableros y tarjetas"
+          placeholder="Buscar comandos, tableros y tarjetas…"
+          autocomplete="off"
+          spellcheck="false"
+          data-action="search"
+        />
+        <div class="palette-list" id="${listId}" role="listbox" aria-label="Resultados"></div>
+        <p class="palette-empty" hidden>Sin resultados</p>
+        <div class="visually-hidden" aria-live="polite" aria-atomic="true" role="status"></div>
+      </div>
+    </dialog>
+  `);
+  const input = requireElement<HTMLInputElement>(dialog, '.palette-input');
+  const list = requireElement<HTMLElement>(dialog, '.palette-list');
+  const empty = requireElement<HTMLElement>(dialog, '.palette-empty');
+  const live = requireElement<HTMLElement>(dialog, '[role="status"]');
 
   let commands: readonly PaletteCommand[] = [];
   let results: readonly RankedCommand[] = [];
@@ -91,27 +102,20 @@ export function createCommandPalette({ getCommands, onClose }: CommandPaletteOpt
     }
   };
 
-  const render = () => {
+  const renderResults = (): void => {
     results = rankCommands(input.value, commands);
-    list.replaceChildren();
-    optionEls = [];
-    let n = 0;
-    for (const section of groupRanked(results)) {
-      const headingId = `${uid}-group-${section.group}`;
-      list.append(el('div', { className: 'palette-group', text: section.group, attrs: { role: 'presentation', id: headingId } }));
-      for (const item of section.items) {
-        const index = n++;
-        const title = el('span', { className: 'palette-title' }, ...highlighted(item.command.title, item.positions));
-        const option = el('div', { className: 'palette-option', attrs: { role: 'option', id: `${uid}-opt-${index}`, 'aria-selected': 'false' } }, title);
-        if (item.command.hint !== undefined) option.append(el('span', { className: 'palette-hint', text: item.command.hint }));
-        option.addEventListener('mousemove', () => {
-          if (active !== index) setActive(index, false);
-        });
-        option.addEventListener('click', () => runAt(index));
-        optionEls.push(option);
-        list.append(option);
-      }
-    }
+    let index = 0;
+    list.replaceChildren(
+      renderFragment(
+        html`${groupRanked(results).map(
+          (section) => html`
+            <div class="palette-group" role="presentation" id="${uid}-group-${section.group}">${section.group}</div>
+            ${section.items.map((item) => optionTemplate(item, `${uid}-opt-${index}`, index++))}
+          `,
+        )}`,
+      ),
+    );
+    optionEls = Array.from(list.querySelectorAll<HTMLElement>('.palette-option'));
     empty.hidden = results.length > 0;
     list.hidden = results.length === 0;
     live.textContent = results.length === 0 ? 'Sin resultados' : countLabel(results.length);
@@ -140,7 +144,19 @@ export function createCommandPalette({ getCommands, onClose }: CommandPaletteOpt
     item.command.run();
   }
 
-  input.addEventListener('input', render);
+  const indexOf = (option: HTMLElement): number => Number(option.dataset.index);
+  on(dialog, { search: renderResults }, 'input');
+  on(dialog, { run: (option) => runAt(indexOf(option)) });
+  on(
+    dialog,
+    {
+      run: (option) => {
+        const index = indexOf(option);
+        if (active !== index) setActive(index, false);
+      },
+    },
+    'mousemove',
+  );
   input.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
     const last = optionEls.length - 1;
@@ -188,7 +204,7 @@ export function createCommandPalette({ getCommands, onClose }: CommandPaletteOpt
       dialog.showModal();
       isOpen = true;
       input.setAttribute('aria-expanded', 'true');
-      render();
+      renderResults();
       input.focus();
     },
     close,

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 
 const WIDTHS = [720, 800, 900, 1024, 1150, 1280];
 

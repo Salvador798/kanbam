@@ -19,7 +19,7 @@ import { svgEl, svgText, truncate } from './svg.ts';
 import type { CfdData, Chart } from './types.ts';
 
 /** Ordered stages take a one-hue ordinal ramp; past this many bands neighbours blur, so columns are folded. */
-export const CFD_MAX_BANDS = 6;
+const CFD_MAX_BANDS = 6;
 const HEIGHT = 300;
 const DIRECT_LABEL_MAX = 4;
 

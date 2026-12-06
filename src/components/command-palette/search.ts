@@ -7,7 +7,7 @@ export interface RankedCommand {
   readonly positions: readonly number[];
 }
 
-export const GROUP_ORDER: readonly PaletteGroup[] = ['Acciones', 'Tableros', 'Tarjetas', 'Vistas'];
+const GROUP_ORDER: readonly PaletteGroup[] = ['Acciones', 'Tableros', 'Tarjetas', 'Vistas'];
 
 const KEYWORD_FACTOR = 0.6;
 

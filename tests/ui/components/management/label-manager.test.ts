@@ -72,7 +72,7 @@ describe('LabelManager', () => {
     const radio = q<HTMLInputElement>(root, 'form[data-role="new-label-form"] input[value="teal"]');
     radio.checked = true;
     radio.dispatchEvent(new Event('change', { bubbles: true }));
-    q<HTMLFormElement>(root, 'form[data-role="new-label-form"]').dispatchEvent(new Event('submit', { cancelable: true }));
+    q<HTMLFormElement>(root, 'form[data-role="new-label-form"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
     expect(store.getLabels().find((l) => l.name === 'Idea')?.color).toBe('teal');
   });

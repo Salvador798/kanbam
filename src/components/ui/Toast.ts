@@ -1,4 +1,4 @@
-import { el } from '../../lib/utils/dom.ts';
+import { html, on, render } from '../../lib/html.ts';
 
 export type ToastType = 'success' | 'error' | 'info';
 
@@ -21,10 +21,10 @@ const ACTION_DURATION_MS = 7000;
 
 /** The live region is always in the DOM so assistive tech announces each new message. */
 export function createToast(): ToastHandle {
-  const region = el('div', {
-    className: 'toast-region',
-    attrs: { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' },
-  });
+  const region = render(html`
+    <div class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+  `);
+  let currentAction: (() => void) | undefined;
 
   let timeoutId: number | undefined;
   let remaining = 0;
@@ -63,22 +63,26 @@ export function createToast(): ToastHandle {
   region.addEventListener('mouseleave', resume);
   region.addEventListener('focusout', resume);
 
-  const show = (message: string, type: ToastType = 'info', options: ToastOptions = {}) => {
-    const item = el('div', { className: `toast toast-${type}` }, el('span', { text: message }));
+  on(region, {
+    'toast-action': () => {
+      const action = currentAction;
+      dismiss();
+      action?.();
+    },
+  });
 
+  const show = (message: string, type: ToastType = 'info', options: ToastOptions = {}) => {
     const { actionLabel, onAction } = options;
-    if (actionLabel !== undefined && onAction !== undefined) {
-      const action = el('button', {
-        className: 'toast-action',
-        text: actionLabel,
-        attrs: { type: 'button' },
-      });
-      action.addEventListener('click', () => {
-        dismiss();
-        onAction();
-      });
-      item.append(action);
-    }
+    const hasAction = actionLabel !== undefined && onAction !== undefined;
+    currentAction = hasAction ? onAction : undefined;
+    const item = render(html`
+      <div class="toast toast-${type}">
+        <span>${message}</span>
+        ${hasAction
+          ? html`<button type="button" class="toast-action" data-action="toast-action">${actionLabel}</button>`
+          : null}
+      </div>
+    `);
 
     region.replaceChildren(item);
     startTimer(

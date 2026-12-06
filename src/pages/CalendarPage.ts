@@ -2,7 +2,8 @@ import { monthGrid, tasksByDueDate, undatedCount } from '../stores/index.ts';
 import type { BoardStore } from '../stores/index.ts';
 import { getDueDateEvaluation } from '../domain/index.ts';
 import type { Task } from '../domain/index.ts';
-import { el } from '../lib/utils/dom.ts';
+import { html, on, render, renderFragment } from '../lib/html.ts';
+import type { Template } from '../lib/html.ts';
 
 /** Navigation state; kept by the caller so it survives store-driven re-renders. */
 export interface CalendarCursor {
@@ -57,12 +58,86 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+// ---- sub-templates ----------------------------------------------------------------------
+
+function CalendarHeader(cursor: CalendarCursor): Template {
+  return html`
+    <div class="cal-header">
+      <h2 class="cal-title" aria-live="polite">${monthFormat.format(Date.UTC(cursor.year, cursor.month - 1, 1))}</h2>
+      <div class="cal-controls" role="group" aria-label="Navegar por meses">
+        <button class="btn btn-outline btn-sm" type="button" data-action="prev-month" aria-label="Mes anterior">‹</button>
+        <button class="btn btn-outline btn-sm" type="button" data-action="today" aria-label="Ir a hoy">Hoy</button>
+        <button class="btn btn-outline btn-sm" type="button" data-action="next-month" aria-label="Mes siguiente">›</button>
+      </div>
+    </div>
+  `;
+}
+
+function WeekdayHeader(): Template {
+  return html`
+    <div class="cal-row" role="row">
+      ${WEEKDAYS.map(
+        (weekday) => html`
+          <div class="cal-weekday" role="columnheader">
+            <span aria-hidden="true">${weekday.short}</span><span class="visually-hidden">${weekday.full}</span>
+          </div>
+        `,
+      )}
+    </div>
+  `;
+}
+
+function TaskButton(task: Task, referenceDate: Date): Template {
+  const overdue = getDueDateEvaluation(task.dueDate, referenceDate).status === 'overdue';
+  return html`
+    <button class="cal-task${overdue ? ' is-overdue' : ''}" type="button" title="${task.title}" data-action="open-detail" data-task-id="${task.id}">
+      ${overdue && html`<span class="visually-hidden">Vencida: </span>`}<span class="cal-task-title">${task.title}</span>
+    </button>
+  `;
+}
+
+interface DayCellProps {
+  readonly date: string;
+  readonly inMonth: boolean;
+  readonly today: string;
+  readonly focusDate: string;
+  readonly tasks: readonly Task[];
+  readonly expanded: boolean;
+  readonly referenceDate: Date;
+}
+
+/** `data-overdue` and `aria-current` are conditional attributes: `CalendarPage` patches them after render. */
+function DayCell({ date, inMonth, today, focusDate, tasks, expanded, referenceDate }: DayCellProps): Template {
+  const overdueCount = countOverdue(tasks, referenceDate);
+  const shown = expanded ? tasks : tasks.slice(0, MAX_VISIBLE);
+  return html`
+    <div class="cal-cell${inMonth ? '' : ' is-outside'}${date === today ? ' is-today' : ''}" role="gridcell" tabindex="${date === focusDate ? '0' : '-1'}" data-date="${date}">
+      <div class="cal-day">
+        <span class="cal-num" aria-hidden="true">${String(Number(date.slice(8, 10)))}</span>
+        <span class="visually-hidden">${dayFormat.format(Date.parse(`${date}T00:00:00Z`))}</span>
+        ${date === today && html`<span class="cal-today-mark">Hoy</span>`}
+        ${overdueCount > 0 && html`<span class="cal-overdue-mark">${overdueCount === 1 ? '1 vencida' : `${overdueCount} vencidas`}</span>`}
+      </div>
+      ${shown.length > 0 && html`<div class="cal-tasks">${shown.map((task) => TaskButton(task, referenceDate))}</div>`}
+      ${tasks.length > MAX_VISIBLE &&
+      html`<button class="cal-more" type="button" aria-expanded="${String(expanded)}" data-action="toggle-more">${expanded ? 'Mostrar menos' : `+${tasks.length - MAX_VISIBLE} más`}</button>`}
+    </div>
+  `;
+}
+
+function countOverdue(tasks: readonly Task[], referenceDate: Date): number {
+  return tasks.filter((task) => getDueDateEvaluation(task.dueDate, referenceDate).status === 'overdue').length;
+}
+
+// ---- page -------------------------------------------------------------------------------
+
 export function CalendarPage({ store, cursor: given }: CalendarPageProps): HTMLElement {
   const referenceDate = store.getReferenceDate();
   const today = isoDay(referenceDate);
   const cursor = given ?? createCalendarCursor(referenceDate);
-  const root = el('section', { className: 'calendar-view', attrs: { 'aria-label': 'Calendario de fechas límite' } });
-  root.setAttribute('data-shortcut-collection', '');
+  const root = render(html`
+    <section class="calendar-view" aria-label="Calendario de fechas límite" data-shortcut-collection></section>
+  `);
 
   const goTo = (date: string, focus: boolean): void => {
     cursor.focusDate = date;
@@ -70,6 +145,8 @@ export function CalendarPage({ store, cursor: given }: CalendarPageProps): HTMLE
     cursor.month = Number(date.slice(5, 7));
     draw(focus ? 'cell' : null);
   };
+
+  const monthStart = (): string => `${cursor.year}-${String(cursor.month).padStart(2, '0')}-01`;
 
   function draw(focus: 'cell' | string | null): void {
     const weeks = monthGrid(cursor.year, cursor.month, 1);
@@ -80,140 +157,89 @@ export function CalendarPage({ store, cursor: given }: CalendarPageProps): HTMLE
     const board = store.getBoard();
     const filters = store.getFilters();
     const byDate = tasksByDueDate(board, filters, { from: first, to: last }, referenceDate);
+    const undated = undatedCount(board, filters, referenceDate);
 
-    // ---- controls ------------------------------------------------------------------------
-    const control = (label: string, action: string, text: string, onClick: () => void): HTMLButtonElement => {
-      const button = el('button', { className: 'btn btn-outline btn-sm', text, attrs: { type: 'button', 'aria-label': label } });
-      button.dataset.action = action;
-      button.addEventListener('click', onClick);
-      return button;
-    };
-    const header = el(
-      'div',
-      { className: 'cal-header' },
-      el('h2', { className: 'cal-title', text: monthFormat.format(Date.UTC(cursor.year, cursor.month - 1, 1)), attrs: { 'aria-live': 'polite' } }),
-      el(
-        'div',
-        { className: 'cal-controls', attrs: { role: 'group', 'aria-label': 'Navegar por meses' } },
-        control('Mes anterior', 'prev-month', '‹', () => goTo(shiftMonth(`${cursor.year}-${String(cursor.month).padStart(2, '0')}-01`, -1), false)),
-        control('Ir a hoy', 'today', 'Hoy', () => goTo(today, false)),
-        control('Mes siguiente', 'next-month', '›', () => goTo(shiftMonth(`${cursor.year}-${String(cursor.month).padStart(2, '0')}-01`, 1), false)),
-      ),
+    root.replaceChildren(
+      renderFragment(html`
+        ${CalendarHeader(cursor)}
+        <div class="cal-scroll">
+          <div class="cal-grid" role="grid" aria-label="${monthFormat.format(Date.UTC(cursor.year, cursor.month - 1, 1))}">
+            ${WeekdayHeader()}
+            ${weeks.map(
+              (week) => html`
+                <div class="cal-row" role="row">
+                  ${week.map((day) =>
+                    DayCell({
+                      date: day.date,
+                      inMonth: day.inMonth,
+                      today,
+                      focusDate: cursor.focusDate,
+                      tasks: byDate.get(day.date) ?? [],
+                      expanded: cursor.expanded.has(day.date),
+                      referenceDate,
+                    }),
+                  )}
+                </div>
+              `,
+            )}
+          </div>
+        </div>
+        ${undated > 0 && html`<p class="cal-note">${plural(undated, 'tarjeta', 'tarjetas')} sin fecha límite</p>`}
+      `),
     );
 
-    // ---- grid ----------------------------------------------------------------------------
-    const headRow = el('div', { className: 'cal-row', attrs: { role: 'row' } });
-    for (const weekday of WEEKDAYS) {
-      headRow.append(
-        el(
-          'div',
-          { className: 'cal-weekday', attrs: { role: 'columnheader' } },
-          el('span', { text: weekday.short, attrs: { 'aria-hidden': 'true' } }),
-          el('span', { className: 'visually-hidden', text: weekday.full }),
-        ),
-      );
+    for (const cell of root.querySelectorAll<HTMLElement>('.cal-cell')) {
+      const date = cell.dataset.date ?? '';
+      if (countOverdue(byDate.get(date) ?? [], referenceDate) > 0) cell.setAttribute('data-overdue', 'true');
+      if (date === today) cell.setAttribute('aria-current', 'date');
     }
 
-    const renderTask = (task: Task): HTMLButtonElement => {
-      const overdue = getDueDateEvaluation(task.dueDate, referenceDate).status === 'overdue';
-      const button = el('button', { className: `cal-task${overdue ? ' is-overdue' : ''}`, attrs: { type: 'button', title: task.title } });
-      if (overdue) button.append(el('span', { className: 'visually-hidden', text: 'Vencida: ' }));
-      button.append(el('span', { className: 'cal-task-title', text: task.title }));
-      button.dataset.action = 'open-detail';
-      button.dataset.taskId = task.id;
-      return button;
-    };
-
-    const renderCell = (date: string, inMonth: boolean): HTMLElement => {
-      const tasks = byDate.get(date) ?? [];
-      const overdueCount = tasks.filter((task) => getDueDateEvaluation(task.dueDate, referenceDate).status === 'overdue').length;
-      const cellEl = el('div', {
-        className: `cal-cell${inMonth ? '' : ' is-outside'}${date === today ? ' is-today' : ''}`,
-        attrs: { role: 'gridcell', tabindex: date === cursor.focusDate ? '0' : '-1' },
-      });
-      cellEl.dataset.date = date;
-      if (overdueCount > 0) cellEl.setAttribute('data-overdue', 'true');
-      if (date === today) cellEl.setAttribute('aria-current', 'date');
-
-      const dayHead = el(
-        'div',
-        { className: 'cal-day' },
-        el('span', { className: 'cal-num', text: String(Number(date.slice(8, 10))), attrs: { 'aria-hidden': 'true' } }),
-        el('span', { className: 'visually-hidden', text: dayFormat.format(Date.parse(`${date}T00:00:00Z`)) }),
-      );
-      if (date === today) dayHead.append(el('span', { className: 'cal-today-mark', text: 'Hoy' }));
-      if (overdueCount > 0) dayHead.append(el('span', { className: 'cal-overdue-mark', text: overdueCount === 1 ? '1 vencida' : `${overdueCount} vencidas` }));
-      cellEl.append(dayHead);
-
-      const expanded = cursor.expanded.has(date);
-      const shown = expanded ? tasks : tasks.slice(0, MAX_VISIBLE);
-      if (shown.length > 0) cellEl.append(el('div', { className: 'cal-tasks' }, ...shown.map(renderTask)));
-      if (tasks.length > MAX_VISIBLE) {
-        const more = el('button', {
-          className: 'cal-more',
-          text: expanded ? 'Mostrar menos' : `+${tasks.length - MAX_VISIBLE} más`,
-          attrs: { type: 'button', 'aria-expanded': String(expanded) },
-        });
-        more.dataset.action = 'toggle-more';
-        more.addEventListener('click', () => {
-          if (expanded) cursor.expanded.delete(date);
-          else cursor.expanded.add(date);
-          draw(`[data-date="${date}"] [data-action="toggle-more"]`);
-        });
-        cellEl.append(more);
-      }
-      return cellEl;
-    };
-
-    const rows = weeks.map((week) =>
-      el('div', { className: 'cal-row', attrs: { role: 'row' } }, ...week.map((day) => renderCell(day.date, day.inMonth))),
-    );
-    const grid = el(
-      'div',
-      { className: 'cal-grid', attrs: { role: 'grid', 'aria-label': monthFormat.format(Date.UTC(cursor.year, cursor.month - 1, 1)) } },
-      headRow,
-      ...rows,
-    );
-
-    grid.addEventListener('keydown', (event) => {
-      const target = event.target;
-      if (!(target instanceof HTMLElement) || target.dataset.date === undefined) return;
-      const date = target.dataset.date;
-      const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
-      const moves: Readonly<Record<string, string>> = {
-        ArrowLeft: shiftDate(date, -1),
-        ArrowRight: shiftDate(date, 1),
-        ArrowUp: shiftDate(date, -7),
-        ArrowDown: shiftDate(date, 7),
-        Home: shiftDate(date, -weekday),
-        End: shiftDate(date, 6 - weekday),
-        PageUp: shiftMonth(date, -1),
-        PageDown: shiftMonth(date, 1),
-      };
-      const next = moves[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      const inGrid = grid.querySelector<HTMLElement>(`[data-date="${next}"]`);
-      if (inGrid !== null && event.key !== 'PageUp' && event.key !== 'PageDown') {
-        target.tabIndex = -1;
-        inGrid.tabIndex = 0;
-        cursor.focusDate = next;
-        inGrid.focus();
-      } else {
-        goTo(next, true);
-      }
-    });
-
-    const undated = undatedCount(board, filters, referenceDate);
-    root.replaceChildren(
-      header,
-      el('div', { className: 'cal-scroll' }, grid),
-      ...(undated > 0 ? [el('p', { className: 'cal-note', text: `${plural(undated, 'tarjeta', 'tarjetas')} sin fecha límite` })] : []),
-    );
-
-    if (focus === 'cell') root.querySelector<HTMLElement>(`[data-date="${cursor.focusDate}"]`)?.focus();
+    if (focus === 'cell') root.querySelector<HTMLElement>(`[data-date="${CSS.escape(cursor.focusDate)}"]`)?.focus();
     else if (focus !== null) root.querySelector<HTMLElement>(focus)?.focus();
   }
+
+  on(root, {
+    'prev-month': () => goTo(shiftMonth(monthStart(), -1), false),
+    today: () => goTo(today, false),
+    'next-month': () => goTo(shiftMonth(monthStart(), 1), false),
+    'toggle-more': (button) => {
+      const date = button.closest<HTMLElement>('[data-date]')?.dataset.date;
+      if (date === undefined) return;
+      if (cursor.expanded.has(date)) cursor.expanded.delete(date);
+      else cursor.expanded.add(date);
+      draw(`[data-date="${date}"] [data-action="toggle-more"]`);
+    },
+  });
+
+  // roving tabindex keyboard navigation (not a `data-action`: any key on a day cell)
+  root.addEventListener('keydown', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || target.dataset.date === undefined) return;
+    const date = target.dataset.date;
+    const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const moves: Readonly<Record<string, string>> = {
+      ArrowLeft: shiftDate(date, -1),
+      ArrowRight: shiftDate(date, 1),
+      ArrowUp: shiftDate(date, -7),
+      ArrowDown: shiftDate(date, 7),
+      Home: shiftDate(date, -weekday),
+      End: shiftDate(date, 6 - weekday),
+      PageUp: shiftMonth(date, -1),
+      PageDown: shiftMonth(date, 1),
+    };
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const inGrid = root.querySelector<HTMLElement>(`.cal-grid [data-date="${CSS.escape(next)}"]`);
+    if (inGrid !== null && event.key !== 'PageUp' && event.key !== 'PageDown') {
+      target.tabIndex = -1;
+      inGrid.tabIndex = 0;
+      cursor.focusDate = next;
+      inGrid.focus();
+    } else {
+      goTo(next, true);
+    }
+  });
 
   draw(null);
   return root;

@@ -59,7 +59,7 @@ export function activeInColumn(tasks: readonly Task[], columnId: string): Task[]
   return tasks.filter((task) => isActive(task) && task.columnId === columnId).sort(byOrder);
 }
 
-export function byOrder(a: Task, b: Task): number {
+function byOrder(a: Task, b: Task): number {
   return a.order - b.order;
 }
 

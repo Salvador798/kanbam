@@ -1,5 +1,5 @@
 import type { ViewMode } from '../../services/ports.ts';
-import { el } from '../../lib/utils/dom.ts';
+import { html, on, render } from '../../lib/html.ts';
 
 export interface ViewSwitcherProps {
   /** Shown view, or null when none is (e.g. the not-found page): nothing is checked then. */
@@ -22,21 +22,23 @@ const OPTIONS: readonly { readonly view: ViewMode; readonly label: string }[] = 
 
 /** Segmented control (radio group): arrow keys move and select, Tab leaves the group. */
 export function ViewSwitcher({ getView, onSelect }: ViewSwitcherProps): ViewSwitcherHandle {
-  const group = el('div', {
-    className: 'view-switcher',
-    attrs: { role: 'radiogroup', 'aria-label': 'Vista' },
+  const group = render(html`
+    <div class="view-switcher" role="radiogroup" aria-label="Vista">
+      ${OPTIONS.map(
+        ({ view, label }) => html`
+          <button type="button" class="view-option" role="radio" data-view="${view}" data-action="select-view">${label}</button>
+        `,
+      )}
+    </div>
+  `);
+  const buttons = Array.from(group.querySelectorAll<HTMLElement>('.view-option'));
+
+  on(group, {
+    'select-view': (button) => {
+      const view = OPTIONS.find((option) => option.view === button.dataset.view)?.view;
+      if (view !== undefined) onSelect(view);
+    },
   });
-  const buttons = OPTIONS.map(({ view, label }) => {
-    const button = el('button', {
-      className: 'view-option',
-      text: label,
-      attrs: { type: 'button', role: 'radio' },
-    });
-    button.dataset.view = view;
-    button.addEventListener('click', () => onSelect(view));
-    return button;
-  });
-  group.append(...buttons);
 
   group.addEventListener('keydown', (event) => {
     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;

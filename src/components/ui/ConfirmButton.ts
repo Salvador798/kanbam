@@ -1,4 +1,4 @@
-import { el } from '../../lib/utils/dom.ts';
+import { html, on, render, renderFragment } from '../../lib/html.ts';
 
 export interface ConfirmButtonOptions {
   readonly label: string;
@@ -15,42 +15,37 @@ export interface ConfirmButtonOptions {
  * "confirm / cancel" (confirm is `data-action="confirm"`), keeping focus inside the row.
  */
 export function createConfirmButton(options: ConfirmButtonOptions): HTMLElement {
-  const wrapper = el('span', { className: 'confirm-inline' });
+  const wrapper = render(html`<span class="confirm-inline"></span>`);
 
   const renderInitial = (refocus: boolean): void => {
-    const trigger = el('button', {
-      className: options.className ?? 'btn btn-ghost btn-sm',
-      text: options.label,
-      attrs: { type: 'button', 'aria-label': options.ariaLabel },
-    });
-    trigger.dataset.action = options.action;
-    trigger.addEventListener('click', renderConfirm);
-    wrapper.replaceChildren(trigger);
-    if (refocus) trigger.focus();
+    const fragment = renderFragment(html`
+      <button
+        type="button"
+        class="${options.className ?? 'btn btn-ghost btn-sm'}"
+        aria-label="${options.ariaLabel}"
+        data-action="${options.action}"
+      >${options.label}</button>
+    `);
+    wrapper.replaceChildren(fragment);
+    if (refocus) wrapper.querySelector('button')?.focus();
   };
 
-  function renderConfirm(): void {
-    const confirm = el('button', {
-      className: 'btn btn-danger btn-sm',
-      text: options.confirmLabel,
-      attrs: { type: 'button' },
-    });
-    confirm.dataset.action = 'confirm';
-    const cancel = el('button', {
-      className: 'btn btn-ghost btn-sm',
-      text: 'Cancelar',
-      attrs: { type: 'button' },
-    });
-    cancel.dataset.action = 'cancel-confirm';
-    confirm.addEventListener('click', options.onConfirm);
-    cancel.addEventListener('click', () => renderInitial(true));
+  const renderConfirm = (): void => {
     wrapper.replaceChildren(
-      el('span', { className: 'confirm-text', text: '¿Seguro?', attrs: { role: 'alert' } }),
-      confirm,
-      cancel,
+      renderFragment(html`
+        <span class="confirm-text" role="alert">¿Seguro?</span>
+        <button type="button" class="btn btn-danger btn-sm" data-action="confirm">${options.confirmLabel}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-confirm">Cancelar</button>
+      `),
     );
-    cancel.focus();
-  }
+    wrapper.querySelector<HTMLElement>('[data-action="cancel-confirm"]')?.focus();
+  };
+
+  on(wrapper, {
+    [options.action]: renderConfirm,
+    confirm: () => options.onConfirm(),
+    'cancel-confirm': () => renderInitial(true),
+  });
 
   renderInitial(false);
   return wrapper;

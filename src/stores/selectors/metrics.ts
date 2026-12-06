@@ -103,7 +103,7 @@ export interface FlowMetrics {
   readonly summary: MetricsSummary;
 }
 
-export const DEFAULT_PERCENTILES: readonly number[] = [50, 85, 95];
+const DEFAULT_PERCENTILES: readonly number[] = [50, 85, 95];
 
 const DAY_MS = 86_400_000;
 const ONE_WEEK_DAYS = 7;

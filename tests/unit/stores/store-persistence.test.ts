@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PortError } from '../../../src/stores/index.ts';
 import { addColumn } from '../../../src/domain/index.ts';
 import type { Board, Workspace } from '../../../src/domain/index.ts';
-import { labelColorForName } from '../../../src/services/index.ts';
+import { labelColorForName } from '../../../src/domain/index.ts';
 import { ctx, emptyBoard, unwrapOk } from '../../support/v3.ts';
 import { NOW, buildBoard, createManualPersistence, createTestStore } from '../../support/store.ts';
 
@@ -373,5 +373,32 @@ describe('dynamic columns', () => {
     expect(result.ok).toBe(true);
     expect(store.getColumnTasks(store.getColumns()[0]?.id ?? '')).toHaveLength(1);
     expect(Object.keys(store.getWipEvaluations())).toHaveLength(5);
+  });
+});
+
+describe('flush', () => {
+  it('resolves true when everything is saved', async () => {
+    const { store } = createTestStore([{ title: 'A' }]);
+    store.addTask({ title: 'B' });
+    expect(await store.flush()).toBe(true);
+  });
+
+  it('resolves false when a write failed and keeps failing, true once the retry succeeds', async () => {
+    const { store, repository } = createTestStore([{ title: 'A' }]);
+    repository.failNext({ code: 'UNAVAILABLE', message: 'offline' });
+    store.addTask({ title: 'B' });
+    expect(await store.flush()).toBe(false);
+    expect(store.getState().persistence).toBe('error');
+    // flush retries the retained write
+    expect(await store.flush()).toBe(true);
+    expect(repository.commits).toHaveLength(1);
+    expect(store.getState().persistence).toBe('idle');
+  });
+
+  it('resolves false after a stale write that can never succeed', async () => {
+    const { store, repository } = createTestStore([{ title: 'A' }]);
+    repository.failNext({ code: 'STALE', message: 'stale' });
+    store.addTask({ title: 'B' });
+    expect(await store.flush()).toBe(false);
   });
 });

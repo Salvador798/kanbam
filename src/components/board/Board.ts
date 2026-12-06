@@ -1,6 +1,6 @@
 import type { BoardStore } from '../../stores/index.ts';
 import type { Task, WipEvaluation } from '../../domain/index.ts';
-import { htmlToElement } from '../../lib/utils/dom.ts';
+import { html, render } from '../../lib/html.ts';
 import { MOVE_ACTIONS, resolveKeyboardMove } from '../../lib/interaction/index.ts';
 import type { MoveAction } from '../../lib/interaction/index.ts';
 import { Column } from './Column.ts';
@@ -24,7 +24,7 @@ export interface BoardProps {
 }
 
 export function Board({ store, onEditTask, onDeleteTask, onOpenTask }: BoardProps): HTMLElement {
-  const main = htmlToElement('<main class="board" aria-label="Tablero Kanban"></main>');
+  const main = render(html`<main class="board" aria-label="Tablero Kanban"></main>`);
   const hasActiveFilters = store.hasActiveFilters();
   const wip = store.getState().wip;
   const labels = store.getLabels();

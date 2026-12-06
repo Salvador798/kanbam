@@ -270,8 +270,11 @@ export interface BoardStore {
   /** Waits for the write queue, then serializes the workspace with its stored events. */
   exportJson(): Promise<Result<string, StoreError>>;
   importJson(raw: string): StoreResult;
-  /** Resolves once every queued write has been attempted. */
-  flush(): Promise<void>;
+  /**
+   * Resolves once every queued write has been attempted (retrying a write that failed earlier).
+   * `true` when everything is saved; `false` when a change could not be persisted.
+   */
+  flush(): Promise<boolean>;
 }
 
 const OK: StoreResult = { ok: true, value: undefined };
@@ -284,7 +287,7 @@ type Core = Pick<
   'workspace' | 'filters' | 'theme' | 'persistence' | 'activeView' | 'sort' | 'savedViews' | 'selection'
 >;
 
-export const DEFAULT_SORT: SortSpec = { key: 'column', direction: 'asc' };
+const DEFAULT_SORT: SortSpec = { key: 'column', direction: 'asc' };
 const DEFAULT_VIEW: ViewMode = 'board';
 const VIEW_NAME_MAX = 40;
 
@@ -1005,11 +1008,20 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
       adopt(parsed.value);
       return OK;
     },
-    flush: () =>
-      inFlight || queue.length > 0
+    flush: () => {
+      // a failed write is retained until the next change: retry it now so flush reports the truth
+      if (retained !== null && !inFlight) {
+        queue.unshift(retained);
+        retained = null;
+        persistence = 'saving';
+        pump();
+      }
+      const saved = (): boolean => !failedLast && retained === null && queue.length === 0 && !inFlight;
+      return inFlight || queue.length > 0
         ? new Promise<void>((resolve) => {
             drainWaiters.push(resolve);
-          })
-        : Promise.resolve(),
+          }).then(saved)
+        : Promise.resolve(saved());
+    },
   };
 }
