@@ -20,6 +20,10 @@ declare
   v_users    integer;
   v_position integer;
 begin
+  if to_regclass('public.kanbam_boards') is null or to_regclass('public.kanbam_board_events') is null then
+    raise exception 'The kanbam tables do not exist yet: run schema.sql first, then this script.';
+  end if;
+
   if v_email = '' then
     select count(*) into v_users from auth.users;
     if v_users = 0 then
