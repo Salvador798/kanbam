@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { PersistChange, WorkspacePersistence } from '../../../../src/services/ports.ts';
 import type { BoardEvent } from '../../../../src/domain/events.ts';
 import type { Board, Task, Workspace } from '../../../../src/domain/model.ts';
-import { createIdbWorkspaceRepository } from '../../../../src/services/persistence/idb-repository.ts';
+import { createSeedWorkspace } from '../../../../src/services/persistence/seed.ts';
 import { createMemoryWorkspaceRepository } from '../../../../src/services/persistence/memory-repository.ts';
 import { FIXED_NOW, emptyBoard } from '../../../support/v3.ts';
-import { newFactory } from './idb-support.ts';
 
 function counterIds(prefix = 'gen'): () => string {
   let n = 0;
@@ -41,32 +40,15 @@ function change(overrides: Partial<PersistChange> = {}): PersistChange {
   return { putBoards: [], deleteBoardIds: [], events: [], expectedRevs: {}, ...overrides };
 }
 
-type Factory = () => WorkspacePersistence;
+function createRepository(): WorkspacePersistence {
+  return createMemoryWorkspaceRepository({
+    initial: createSeedWorkspace({ now: FIXED_NOW, newId: counterIds() }, new Date(FIXED_NOW)),
+  });
+}
 
-const factories: readonly [string, () => Factory][] = [
-  [
-    'memory',
-    () => () =>
-      createMemoryWorkspaceRepository({ clock: () => FIXED_NOW, newId: counterIds(), storage: null }),
-  ],
-  [
-    'idb',
-    () => {
-      const factory = newFactory();
-      return () =>
-        createIdbWorkspaceRepository({
-          indexedDB: factory,
-          storage: null,
-          clock: () => FIXED_NOW,
-          newId: counterIds(),
-        });
-    },
-  ],
-];
-
-describe.each(factories)('WorkspacePersistence contract (%s)', (_name, setup) => {
+describe('WorkspacePersistence contract (memory)', () => {
   async function loaded(): Promise<{ repo: WorkspacePersistence; workspace: Workspace }> {
-    const repo = setup()();
+    const repo = createRepository();
     const { workspace } = await repo.load();
     return { repo, workspace };
   }
@@ -149,11 +131,9 @@ describe.each(factories)('WorkspacePersistence contract (%s)', (_name, setup) =>
     const created = emptyBoard({ id: 'b-new', tasks: [task('t1', 0)] });
     const result = await repo.commit(change({ putBoards: [created], activeBoardId: 'b-new' }));
     expect(result.ok).toBe(true);
-    const reloaded = await setupReload(repo);
-    if (reloaded !== null) {
-      expect(reloaded.activeBoardId).toBe('b-new');
-      expect(reloaded.boards.map((b) => b.id)).toContain('b-new');
-    }
+    const reloaded = (await repo.load()).workspace;
+    expect(reloaded.activeBoardId).toBe('b-new');
+    expect(reloaded.boards.map((b) => b.id)).toContain('b-new');
   });
 
   it('deletes a board together with its events', async () => {
@@ -203,9 +183,3 @@ describe.each(factories)('WorkspacePersistence contract (%s)', (_name, setup) =>
     expect(ids.indexOf('early')).toBeLessThan(ids.indexOf('late'));
   });
 });
-
-/** Reloads from the same backing store when the adapter is durable; memory repos return null. */
-async function setupReload(repo: WorkspacePersistence): Promise<Workspace | null> {
-  const loadedAgain = await repo.load();
-  return loadedAgain.workspace;
-}

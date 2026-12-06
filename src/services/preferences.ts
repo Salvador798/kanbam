@@ -7,8 +7,8 @@ import type {
   SortSpec,
   ViewMode,
 } from './ports.ts';
-import { resolveDefaultStorage } from './persistence/v2/storage.ts';
-import type { StorageAdapter } from './persistence/v2/storage.ts';
+import { resolveDefaultStorage } from './storage.ts';
+import type { StorageAdapter } from './storage.ts';
 
 export const PREFERENCES_KEY_PREFIX = 'kanbam:prefs:';
 

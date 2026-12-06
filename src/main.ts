@@ -1,12 +1,12 @@
 import { createBoardStore } from './stores/index.ts';
+import { labelColorForName } from './domain/index.ts';
 import {
-  createIdbWorkspaceRepository,
+  createMemoryWorkspaceRepository,
   createLocalStoragePreferences,
   createLocalStorageThemeRepository,
   createSeedWorkspace,
   exportWorkspaceToJson,
   importWorkspaceFromJson,
-  labelColorForName,
 } from './services/index.ts';
 import { App } from './app/App.ts';
 import './styles/index.css';
@@ -27,7 +27,10 @@ async function main(): Promise<void> {
       : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
           byte.toString(16).padStart(2, '0'),
         ).join('');
-  const persistence = createIdbWorkspaceRepository({ clock, newId });
+  // Temporary in-memory repository seeded with the demo workspace.
+  const persistence = createMemoryWorkspaceRepository({
+    initial: createSeedWorkspace({ now: clock(), newId }, new Date()),
+  });
   const loaded = await persistence.load();
 
   const store = createBoardStore({

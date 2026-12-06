@@ -15,7 +15,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "fake-indexeddb": "^6.2.8",
     "happy-dom": "^21.0.4",
     "typescript": "~7.0.2",
     "vite": "^8.3.6",

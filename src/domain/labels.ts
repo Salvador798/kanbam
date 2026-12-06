@@ -1,4 +1,5 @@
 import { commit, domainFail, freshId, idCollision } from './internal.ts';
+import { LABEL_COLORS } from './model.ts';
 import type { Board, Ctx, DomainError, Label, LabelColor, Result } from './model.ts';
 import { isValidLabelColor, validateLabelName } from './validation.ts';
 
@@ -82,4 +83,19 @@ export function removeLabel(board: Board, labelId: string, ctx: Ctx): BoardResul
     },
     ctx,
   );
+}
+
+/** 32-bit FNV-1a over UTF-16 code units. */
+function fnv1a(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+}
+
+/** Deterministic label colour for a name (case-insensitive). */
+export function labelColorForName(name: string): LabelColor {
+  return LABEL_COLORS[fnv1a(name.toLowerCase()) % LABEL_COLORS.length] ?? 'gray';
 }

@@ -8,14 +8,13 @@ import type {
   Theme,
   WorkspacePersistence,
 } from '../../src/stores/index.ts';
-import { addLabel, createTask } from '../../src/domain/index.ts';
+import { addLabel, createTask, labelColorForName } from '../../src/domain/index.ts';
 import type { Board, CreateTaskInput, Result, Workspace } from '../../src/domain/index.ts';
 import {
   createMemoryWorkspaceRepository,
   createSeedWorkspace,
   exportWorkspaceToJson,
   importWorkspaceFromJson,
-  labelColorForName,
 } from '../../src/services/index.ts';
 import type { MemoryWorkspaceRepository } from '../../src/services/index.ts';
 import { ctx, emptyBoard, unwrapOk } from './v3.ts';
@@ -75,12 +74,7 @@ export function createTestStore(
 ): TestStore {
   const workspace = options.workspace ?? buildWorkspace(inputs);
   const newId = counterIds();
-  const repository = createMemoryWorkspaceRepository({
-    clock: () => NOW,
-    newId,
-    storage: null,
-    initial: { workspace },
-  });
+  const repository = createMemoryWorkspaceRepository({ initial: { workspace } });
   const deps: BoardStoreDeps = {
     workspace,
     persistence: options.wrap ? options.wrap(repository) : repository,

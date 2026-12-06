@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PortError } from '../../../src/stores/index.ts';
 import { addColumn } from '../../../src/domain/index.ts';
 import type { Board, Workspace } from '../../../src/domain/index.ts';
-import { labelColorForName } from '../../../src/services/index.ts';
+import { labelColorForName } from '../../../src/domain/index.ts';
 import { ctx, emptyBoard, unwrapOk } from '../../support/v3.ts';
 import { NOW, buildBoard, createManualPersistence, createTestStore } from '../../support/store.ts';
 
