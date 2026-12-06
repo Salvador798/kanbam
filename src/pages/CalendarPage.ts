@@ -194,7 +194,7 @@ export function CalendarPage({ store, cursor: given }: CalendarPageProps): HTMLE
       if (date === today) cell.setAttribute('aria-current', 'date');
     }
 
-    if (focus === 'cell') root.querySelector<HTMLElement>(`[data-date="${cursor.focusDate}"]`)?.focus();
+    if (focus === 'cell') root.querySelector<HTMLElement>(`[data-date="${CSS.escape(cursor.focusDate)}"]`)?.focus();
     else if (focus !== null) root.querySelector<HTMLElement>(focus)?.focus();
   }
 
@@ -230,7 +230,7 @@ export function CalendarPage({ store, cursor: given }: CalendarPageProps): HTMLE
     const next = moves[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    const inGrid = root.querySelector<HTMLElement>(`.cal-grid [data-date="${next}"]`);
+    const inGrid = root.querySelector<HTMLElement>(`.cal-grid [data-date="${CSS.escape(next)}"]`);
     if (inGrid !== null && event.key !== 'PageUp' && event.key !== 'PageDown') {
       target.tabIndex = -1;
       inGrid.tabIndex = 0;

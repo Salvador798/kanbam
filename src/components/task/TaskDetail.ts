@@ -448,7 +448,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
       activity,
     );
     content.replaceChildren(renderHeader(task), body, renderFooter());
-    if (focusedId !== '') content.querySelector<HTMLElement>(`#${focusedId}`)?.focus();
+    if (focusedId !== '') content.querySelector<HTMLElement>(`#${CSS.escape(focusedId)}`)?.focus();
     refreshActivity(task.id);
   };
 

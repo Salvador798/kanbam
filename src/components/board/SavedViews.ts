@@ -80,7 +80,7 @@ export function SavedViews({ store, onNotify }: SavedViewsProps): SavedViewsHand
   const cancelRename = (viewId: string): void => {
     renamingId = null;
     sync();
-    section.querySelector<HTMLElement>(`[data-view-id="${viewId}"] [data-action="rename-view"]`)?.focus();
+    section.querySelector<HTMLElement>(`[data-view-id="${CSS.escape(viewId)}"] [data-action="rename-view"]`)?.focus();
   };
 
   const startRename = (viewId: string): void => {
