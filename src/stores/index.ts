@@ -1,4 +1,4 @@
-export { DEFAULT_SORT, STALE_MESSAGE, createBoardStore } from './board-store.ts';
+export { STALE_MESSAGE, createBoardStore } from './board-store.ts';
 export type {
   BoardStore,
   BoardStoreDeps,
@@ -11,7 +11,6 @@ export type {
 } from './board-store.ts';
 export { createDebounced } from './debounce.ts';
 export type { Debounced, TimerApi } from './debounce.ts';
-export { HISTORY_LIMIT } from './history.ts';
 export {
   ALL_LABELS,
   DEFAULT_FILTERS,
@@ -41,7 +40,6 @@ export type {
 export { listRows, monthGrid, sortRows, tasksByDueDate, undatedCount } from './selectors/views.ts';
 export type { CalendarDay, DateRange, TaskRow } from './selectors/views.ts';
 export {
-  DEFAULT_PERCENTILES,
   cfd,
   computeFlowMetrics,
   cycleTimes,

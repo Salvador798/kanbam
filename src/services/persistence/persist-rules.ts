@@ -27,16 +27,6 @@ export function findStaleBoardId(
   return null;
 }
 
-/** Board ids that a commit must read from storage to run the stale check. */
-export function boardIdsToCheck(change: PersistChange): readonly string[] {
-  return [
-    ...new Set([
-      ...Object.keys(change.expectedRevs),
-      ...change.putBoards.map((board) => board.id),
-    ]),
-  ];
-}
-
 /** Applies a commit to an ordered list of board ids: deletions first, new ids appended. */
 export function nextBoardOrder(current: readonly string[], change: PersistChange): readonly string[] {
   const deleted = new Set(change.deleteBoardIds);

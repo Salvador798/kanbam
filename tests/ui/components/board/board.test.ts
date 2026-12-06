@@ -133,7 +133,7 @@ describe('TaskModal', () => {
     column.value = qa;
     tag.value = 'Urgente';
 
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
     const created = store.getColumnTasks(qa)[0];
     expect(created?.title).toBe('Nueva');

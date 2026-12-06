@@ -404,6 +404,10 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     dispose() {
       unbindShortcuts();
       unsubscribeStore();
+      bulkBar.dispose();
+      labelManager.dispose();
+      columnEditor.dispose();
+      boardManager.dispose();
       router.dispose();
       disposeMetrics?.();
       disposeMetrics = null;

@@ -9,7 +9,7 @@ export const VIEW_ROUTES: Readonly<Record<ViewMode, { readonly path: string; rea
 };
 
 /** Hash of the sign-in screen (shown by the bootstrap while signed out). */
-export const LOGIN_PATH = '/login';
+const LOGIN_PATH = '/login';
 export const LOGIN_HASH = `#${LOGIN_PATH}`;
 
 export type Route =

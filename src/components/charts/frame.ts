@@ -1,9 +1,9 @@
 /* Shared chart chrome: figure, caption, legend, tooltip, keyboard/pointer explorer, table twin, empty state. */
 import { htmlEl, svgEl } from './svg.ts';
 
-export const EMPTY_TEXT = 'Aún no hay datos en este rango';
-export const DEFAULT_WIDTH = 720;
-export const MIN_WIDTH = 320;
+const EMPTY_TEXT = 'Aún no hay datos en este rango';
+const DEFAULT_WIDTH = 720;
+const MIN_WIDTH = 320;
 
 export type KeyShape = 'swatch' | 'line' | 'circle' | 'diamond';
 

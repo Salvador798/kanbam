@@ -11,7 +11,7 @@ import { err, ok } from '../persistence/result.ts';
 import { createSeedWorkspace } from '../persistence/seed.ts';
 import { resolveDefaultStorage } from '../storage.ts';
 
-export const ACTIVE_BOARD_KEY_PREFIX = 'kanbam:active-board:';
+const ACTIVE_BOARD_KEY_PREFIX = 'kanbam:active-board:';
 
 const BOARDS = 'kanbam_boards';
 const EVENTS = 'kanbam_board_events';
@@ -49,20 +49,20 @@ interface DbErrorLike {
 
 /** Maps a Postgrest/network error to the port's error type. */
 /** Postgres error raised by `kanbam_commit` when a board is missing or its rev is not the expected one. */
-export const STALE_ERROR_CODE = 'P0409';
+const STALE_ERROR_CODE = 'P0409';
 
 // Limits mirrored from schema.sql CHECK constraints; keep both in sync. Checked before any
 // network call so an oversized write fails cleanly instead of failing (atomically) on the server.
 /** kanbam_boards_data_size (pg_column_size <= 2 MB); approximated by the UTF-8 length of the JSON. */
-export const BOARD_DATA_MAX_BYTES = 2_097_152;
+const BOARD_DATA_MAX_BYTES = 2_097_152;
 /** kanbam_board_events_data_size. */
-export const EVENT_DATA_MAX_BYTES = 16_384;
+const EVENT_DATA_MAX_BYTES = 16_384;
 /** kanbam_boards.id / kanbam_board_events.id length check (1-100). */
-export const ID_MAX_LENGTH = 100;
+const ID_MAX_LENGTH = 100;
 /** kanbam_boards.name length check (1-80). */
 export const BOARD_NAME_MAX_LENGTH = 80;
 /** kanbam_board_events.type length check (1-40). */
-export const EVENT_TYPE_MAX_LENGTH = 40;
+const EVENT_TYPE_MAX_LENGTH = 40;
 /** kanbam_board_events.origin check. */
 export const EVENT_ORIGINS: readonly string[] = ['user', 'undo', 'redo', 'migration', 'import'];
 
@@ -74,7 +74,7 @@ const byteLength = (value: unknown): number => encoder.encode(JSON.stringify(val
 const idOk = (id: string): boolean => id.length >= 1 && id.length <= ID_MAX_LENGTH;
 
 /** Returns the first schema violation of these rows as a port error, or `null` when they would be accepted. */
-export function validateRows(boards: readonly Board[], events: readonly BoardEvent[]): PortError | null {
+function validateRows(boards: readonly Board[], events: readonly BoardEvent[]): PortError | null {
   for (const board of boards) {
     if (!idOk(board.id) || board.name.length < 1 || board.name.length > BOARD_NAME_MAX_LENGTH) return INVALID;
     if (byteLength(sanitizeBoard(board)) > BOARD_DATA_MAX_BYTES) return TOO_LARGE;

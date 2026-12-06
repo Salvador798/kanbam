@@ -1,4 +1,4 @@
-export const HISTORY_LIMIT = 50;
+const HISTORY_LIMIT = 50;
 
 /** Immutable bounded undo/redo stacks; `past` is oldest-first, `future` is next-first. */
 export interface History<T> {

@@ -6,7 +6,7 @@ import { err, ok } from './result.ts';
 import { EXPORT_APP_ID } from './schema-error.ts';
 import type { SchemaError } from './schema-error.ts';
 
-export const EXPORT_SCHEMA_VERSION = 3;
+const EXPORT_SCHEMA_VERSION = 3;
 
 export interface ExportedWorkspaceEnvelope {
   readonly app: string;

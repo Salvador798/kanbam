@@ -61,7 +61,7 @@ const priorityOptions: readonly SelectOption[] = PRIORITIES.map((value) => ({
 function taskDialogTemplate(): Template {
   return html`
     <dialog class="dialog task-dialog" aria-labelledby="task-dialog-title">
-      <form class="dialog-form" novalidate>
+      <form class="dialog-form" data-action="save-task" novalidate>
         <div class="dialog-header">
           <h2 id="task-dialog-title">Nueva tarjeta</h2>
           <button class="btn btn-ghost btn-sm" type="button" data-action="close" aria-label="Cerrar">×</button>
@@ -577,11 +577,16 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     'input',
   );
 
-  // `submit` does not bubble when dispatched on the form itself, so it is bound directly
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    submit();
-  });
+  on(
+    dialog,
+    {
+      'save-task': (_form, event) => {
+        event.preventDefault();
+        submit();
+      },
+    },
+    'submit',
+  );
 
   dialog.addEventListener('close', () => {
     editingTaskId = null;

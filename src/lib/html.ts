@@ -53,7 +53,7 @@ function isTemplate(value: unknown): value is Template {
 }
 
 /** Escapes `& < > " '`: safe in text nodes and inside quoted attribute values. */
-export function escapeHtml(value: string): string {
+function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 }
 

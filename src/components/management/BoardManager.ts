@@ -16,6 +16,8 @@ export interface BoardManagerHandle {
   element: HTMLDialogElement;
   open: () => void;
   close: () => void;
+  /** Stops listening to the store; call once when the owner is torn down. */
+  dispose: () => void;
 }
 
 function actionButton(board: Board, action: string, label: string, danger = false): Template {
@@ -179,7 +181,7 @@ export function BoardManager({ store, confirm, onNotify }: BoardManagerProps): B
   });
   on(shell.body, { 'save-rename': submitRename }, 'submit');
 
-  store.subscribe(() => {
+  const unsubscribe = store.subscribe(() => {
     if (shell.isOpen()) renderBody();
   });
 
@@ -187,5 +189,6 @@ export function BoardManager({ store, confirm, onNotify }: BoardManagerProps): B
     element: shell.element,
     open: () => shell.open(renderBody),
     close: shell.close,
+    dispose: unsubscribe,
   };
 }

@@ -9,7 +9,6 @@ export {
   isColumn,
   isComment,
   isLabel,
-  isSubtask,
   isTask,
   isWorkspace,
   sanitizeBoard,
@@ -18,7 +17,6 @@ export {
 } from './persistence/guards-v3.ts';
 
 export {
-  EXPORT_SCHEMA_VERSION,
   exportWorkspaceToJson,
   importWorkspaceFromJson,
 } from './persistence/serialization.ts';
@@ -27,7 +25,7 @@ export type { ExportedWorkspaceEnvelope, ImportedWorkspace } from './persistence
 export { createSeedWorkspace } from './persistence/seed.ts';
 export { STALE_MESSAGE } from './persistence/persist-rules.ts';
 
-export { THEME_STORAGE_KEY, createLocalStorageThemeRepository } from './theme.ts';
+export { createLocalStorageThemeRepository } from './theme.ts';
 export type { ThemeRepository } from './theme.ts';
 
 export { PREFERENCES_KEY_PREFIX, createLocalStoragePreferences } from './preferences.ts';
@@ -37,7 +35,6 @@ export { getSupabaseConfig, parseSupabaseConfig } from './supabase/config.ts';
 export type { SupabaseConfig } from './supabase/config.ts';
 export { AUTH_MESSAGES, createSupabaseAuthService, mapAuthError } from './supabase/auth.ts';
 export {
-  ACTIVE_BOARD_KEY_PREFIX,
   createSupabaseWorkspaceRepository,
   toPortError,
 } from './supabase/workspace-repository.ts';

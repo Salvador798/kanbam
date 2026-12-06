@@ -16,6 +16,8 @@ export interface LabelManagerHandle {
   element: HTMLDialogElement;
   open: () => void;
   close: () => void;
+  /** Stops listening to the store; call once when the owner is torn down. */
+  dispose: () => void;
 }
 
 const LABEL_COLOR_NAMES: Readonly<Record<LabelColor, string>> = {
@@ -214,9 +216,9 @@ export function LabelManager({ store, confirm, onNotify }: LabelManagerProps): L
   );
   on(shell.body, { 'add-label': addLabel }, 'submit');
 
-  store.subscribe(() => {
+  const unsubscribe = store.subscribe(() => {
     if (shell.isOpen()) renderBody();
   });
 
-  return { element: shell.element, open: () => shell.open(renderBody), close: shell.close };
+  return { element: shell.element, open: () => shell.open(renderBody), close: shell.close, dispose: unsubscribe };
 }

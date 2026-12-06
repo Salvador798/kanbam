@@ -47,7 +47,7 @@ function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
-export function isTimestamp(value: unknown): value is string {
+function isTimestamp(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
@@ -80,7 +80,7 @@ function isPriority(value: unknown): value is Priority {
   return typeof value === 'string' && (PRIORITIES as readonly string[]).includes(value);
 }
 
-export function isLabelColor(value: unknown): value is LabelColor {
+function isLabelColor(value: unknown): value is LabelColor {
   return typeof value === 'string' && (LABEL_COLORS as readonly string[]).includes(value);
 }
 
@@ -102,7 +102,7 @@ function isUniqueStringArray(value: unknown): value is readonly string[] {
 
 // --- Leaf entities --------------------------------------------------------
 
-export function isSubtask(value: unknown): value is Subtask {
+function isSubtask(value: unknown): value is Subtask {
   return (
     isRecord(value) &&
     isNonEmptyString(value.id) &&

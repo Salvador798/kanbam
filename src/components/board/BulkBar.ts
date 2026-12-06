@@ -16,10 +16,12 @@ export interface BulkBarProps {
 
 export interface BulkBar {
   element: HTMLElement;
+  /** Stops listening to the store; call once when the owner is torn down. */
+  dispose: () => void;
 }
 
 /** Class toggled on `document.body` while the bar is visible (reserves bottom space). */
-export const BULK_BAR_BODY_CLASS = 'has-bulk-bar';
+const BULK_BAR_BODY_CLASS = 'has-bulk-bar';
 
 const cards = (n: number): string => `${n} ${n === 1 ? 'tarjeta' : 'tarjetas'}`;
 const participle = (n: number, word: string): string => (n === 1 ? `${word}a` : `${word}as`);
@@ -173,7 +175,13 @@ export function createBulkBar({ store, toast, announce, confirm }: BulkBarProps)
     }
   };
 
-  store.subscribe(sync);
+  const unsubscribe = store.subscribe(sync);
   sync();
-  return { element: root };
+  return {
+    element: root,
+    dispose() {
+      unsubscribe();
+      document.body.classList.remove(BULK_BAR_BODY_CLASS);
+    },
+  };
 }

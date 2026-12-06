@@ -15,6 +15,8 @@ export interface ColumnEditorHandle {
   element: HTMLDialogElement;
   open: () => void;
   close: () => void;
+  /** Stops listening to the store; call once when the owner is torn down. */
+  dispose: () => void;
 }
 
 type MoveDirection = 'up' | 'down';
@@ -260,7 +262,7 @@ export function ColumnEditor({ store, onNotify }: ColumnEditorProps): ColumnEdit
   );
   on(shell.body, { 'add-column': addColumn }, 'submit');
 
-  store.subscribe(() => {
+  const unsubscribe = store.subscribe(() => {
     if (shell.isOpen()) renderBody();
   });
 
@@ -271,5 +273,6 @@ export function ColumnEditor({ store, onNotify }: ColumnEditorProps): ColumnEdit
       shell.open(renderBody);
     },
     close: shell.close,
+    dispose: unsubscribe,
   };
 }

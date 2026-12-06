@@ -1,7 +1,7 @@
 import { resolveDefaultStorage } from './storage.ts';
 import type { StorageAdapter } from './storage.ts';
 
-export const THEME_STORAGE_KEY = 'kanbam:theme';
+const THEME_STORAGE_KEY = 'kanbam:theme';
 
 type ThemeValue = 'light' | 'dark';
 
