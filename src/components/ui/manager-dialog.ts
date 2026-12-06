@@ -1,4 +1,5 @@
-import { el, requireElement } from '../../lib/utils/dom.ts';
+import { html, on, render } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
 
 export interface ManagerDialog {
@@ -24,32 +25,31 @@ export function createManagerDialog(
   errorRole: string,
   intro?: string,
 ): ManagerDialog {
-  const heading = el('h2', { text: title, attrs: { id: `${id}-title`, tabindex: '-1' } });
-  const closeButton = el('button', {
-    className: 'btn btn-ghost btn-sm',
-    text: '×',
-    attrs: { type: 'button', 'data-action': 'close', 'aria-label': 'Cerrar' },
-  });
-  const error = el('p', {
-    className: 'form-error',
-    attrs: { role: 'alert', 'data-role': errorRole, id: `${id}-error`, hidden: '' },
-  });
-  const body = el('div', { className: 'dialog-body manager-body' });
-  const children: Node[] = [el('div', { className: 'dialog-header' }, heading, closeButton)];
-  if (intro !== undefined) children.push(el('p', { className: 'field-hint', text: intro }));
-  children.push(error, body);
-  const dialog = el(
-    'dialog',
-    { className: 'dialog manager-dialog', attrs: { 'aria-labelledby': `${id}-title` } },
-    el('div', { className: 'dialog-form' }, ...children),
-  );
+  const dialog = render<HTMLDialogElement>(html`
+    <dialog class="dialog manager-dialog" aria-labelledby="${id}-title">
+      <div class="dialog-form">
+        <div class="dialog-header">
+          <h2 id="${id}-title" tabindex="-1">${title}</h2>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="close" aria-label="Cerrar">×</button>
+        </div>
+        ${intro === undefined ? null : html`<p class="field-hint">${intro}</p>`}
+        <p class="form-error" role="alert" data-role="${errorRole}" id="${id}-error" hidden></p>
+        <div class="dialog-body manager-body"></div>
+      </div>
+    </dialog>
+  `);
+  const heading = requireElement<HTMLElement>(dialog, `[id="${id}-title"]`);
+  const closeButton = requireElement<HTMLElement>(dialog, ':scope .dialog-header [data-action="close"]');
+  const error = requireElement<HTMLElement>(dialog, `[id="${id}-error"]`);
+  const body = requireElement<HTMLElement>(dialog, '.dialog-body');
 
   let restoreFocus: (() => void) | null = null;
   const close = () => {
     if (dialog.open) dialog.close();
   };
 
-  closeButton.addEventListener('click', close);
+  // Only the header button closes the dialog; `data-action="close"` inside `body` belongs to the owner.
+  on(dialog, { close: (actionElement) => (actionElement === closeButton ? close() : undefined) });
   dialog.addEventListener('close', () => {
     const restore = restoreFocus;
     restoreFocus = null;

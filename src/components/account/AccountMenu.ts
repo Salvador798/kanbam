@@ -1,4 +1,5 @@
-import { requireElement, htmlToElement } from '../../lib/utils/dom.ts';
+import { html, on, render } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 
 export interface AccountMenuOptions {
   readonly email: string;
@@ -13,21 +14,24 @@ export interface AccountMenuHandle {
 
 /** Signed-in account summary with the sign-out action (shown in the app header). */
 export function AccountMenu({ email, onSignOut }: AccountMenuOptions): AccountMenuHandle {
-  const menu = htmlToElement(`
+  const menu = render(html`
     <div class="account-menu" role="group" aria-label="Cuenta">
-      <span class="account-email" data-role="email"></span>
+      <span class="account-email" data-role="email">${email}</span>
       <button class="btn btn-ghost" type="button" data-action="sign-out">Cerrar sesión</button>
     </div>
   `);
   const emailElement = requireElement<HTMLElement>(menu, '[data-role="email"]');
-  emailElement.textContent = email;
-  const button = requireElement<HTMLButtonElement>(menu, '[data-action="sign-out"]');
-  button.addEventListener('click', () => {
-    button.disabled = true;
-    void Promise.resolve(onSignOut()).finally(() => {
-      button.disabled = false;
-    });
+
+  on(menu, {
+    'sign-out': (button) => {
+      if (!(button instanceof HTMLButtonElement)) return;
+      button.disabled = true;
+      void Promise.resolve(onSignOut()).finally(() => {
+        button.disabled = false;
+      });
+    },
   });
+
   return {
     element: menu,
     setEmail: (next) => {

@@ -1,4 +1,5 @@
 /**
+ * @deprecated Use `html` + `render` from `src/lib/html.ts` (escapes data automatically).
  * Builds an element from a STATIC template. Never interpolate user-provided or
  * persisted data into `html`; use `textContent` / DOM APIs for that instead.
  */
@@ -42,7 +43,9 @@ export interface ElementOptions {
   readonly attrs?: Readonly<Record<string, string>>;
 }
 
-/** Builds an element with `textContent` only: user data never goes through innerHTML. */
+/**
+ * @deprecated Use `html` + `render` from `src/lib/html.ts`.
+ * Builds an element with `textContent` only: user data never goes through innerHTML. */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   options: ElementOptions = {},
