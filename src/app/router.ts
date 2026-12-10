@@ -48,6 +48,8 @@ export function viewHash(view: ViewMode): string {
 
 export interface RouterOptions {
   readonly win?: Window;
+  /** Demo visitors have no dashboard: the root and the login url lead to the board. */
+  readonly demo?: boolean;
   readonly onRoute: (route: ResolvedRoute, change: RouteChange) => void;
 }
 
@@ -66,12 +68,16 @@ const sameRoute = (a: ResolvedRoute | null, b: ResolvedRoute): boolean => {
   return true;
 };
 
-export function createRouter({ win = window, onRoute }: RouterOptions): Router {
+export function createRouter({ win = window, demo = false, onRoute }: RouterOptions): Router {
   let current: ResolvedRoute | null = null;
   let started = false;
 
   const resolve = (): ResolvedRoute => {
     const route = parseRoute(win.location.hash);
+    if (demo && (route.kind === 'login' || route.kind === 'root')) {
+      win.history.replaceState(null, '', viewHash('board'));
+      return { kind: 'view', view: 'board' };
+    }
     if (route.kind === 'login') {
       // a signed-in user visiting the login url lands on the dashboard; replace, not push,
       // so the login url does not become a back-button trap

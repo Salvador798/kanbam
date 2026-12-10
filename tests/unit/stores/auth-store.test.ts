@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIRM_EMAIL_NOTICE, createAuthStore } from '../../../src/stores/auth-store.ts';
-import { ALICE, createFakeAuth } from '../../support/fake-auth.ts';
+import { CONFIRM_EMAIL_NOTICE, DEMO_UNAVAILABLE_NOTICE, createAuthStore } from '../../../src/stores/auth-store.ts';
+import { ALICE, GUEST, createFakeAuth } from '../../support/fake-auth.ts';
 
 describe('auth store', () => {
   it('starts loading and resolves to signed-out without a session', async () => {
@@ -69,5 +69,29 @@ describe('auth store', () => {
     store.dispose();
     auth.emit(ALICE);
     expect(store.getState().status).toBe('signed-out');
+  });
+
+  it('signInAnonymously signs in a demo user flagged as anonymous', async () => {
+    const auth = createFakeAuth();
+    auth.next.anonymous = { ok: true, value: GUEST };
+    const store = createAuthStore(auth);
+    await store.start();
+    await store.signInAnonymously();
+    expect(store.getState()).toMatchObject({ status: 'signed-in', user: GUEST, pending: false, notice: null });
+    expect(store.getState().user?.isAnonymous).toBe(true);
+  });
+
+  it('signInAnonymously failure stays signed-out with the demo-unavailable notice', async () => {
+    const auth = createFakeAuth();
+    const store = createAuthStore(auth);
+    await store.start();
+    await store.signInAnonymously();
+    expect(store.getState()).toMatchObject({
+      status: 'signed-out',
+      user: null,
+      error: null,
+      notice: DEMO_UNAVAILABLE_NOTICE,
+      pending: false,
+    });
   });
 });

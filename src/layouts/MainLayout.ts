@@ -21,6 +21,8 @@ export interface MainLayoutHandle {
 export interface MainLayoutOptions {
   /** Account menu (email + sign out), shown in a bar above the header. */
   readonly account?: HTMLElement;
+  /** Board-only frame (demo visitors): never a sidebar, toggle, breadcrumb or link back to the dashboard. */
+  readonly boardOnly?: boolean;
 }
 
 /** App frame: sidebar, account bar, breadcrumb, header (toolbar, view switchers), page outlet and footer. */
@@ -53,6 +55,13 @@ export function MainLayout(options: MainLayoutOptions = {}): MainLayoutHandle {
   let navigation: { sidebar: HTMLElement; toggle: HTMLElement; breadcrumb: HTMLElement } | null = null;
   const place = (visible: boolean): void => {
     if (navigation === null) return;
+    if (options.boardOnly === true) {
+      frame.classList.add('app-frame-no-sidebar');
+      sidebarSlot.replaceChildren();
+      topbar.replaceChildren();
+      topbar.hidden = true;
+      return;
+    }
     frame.classList.toggle('app-frame-no-sidebar', !visible);
     if (visible) {
       sidebarSlot.replaceChildren(navigation.sidebar);

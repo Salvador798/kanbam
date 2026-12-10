@@ -22,13 +22,13 @@ function clientWith(auth: Record<string, unknown>): SupabaseClient {
   return { auth } as unknown as SupabaseClient;
 }
 
-const USER = { id: 'u1', email: 'a@b.co', identities: [{}] };
+const USER = { id: 'u1', email: 'a@b.co', identities: [{}], is_anonymous: false };
 
 describe('createSupabaseAuthService', () => {
   it('signs in and returns the user', async () => {
     const signInWithPassword = vi.fn().mockResolvedValue({ data: { user: USER, session: {} }, error: null });
     const service = createSupabaseAuthService(clientWith({ signInWithPassword }));
-    expect(await service.signIn('a@b.co', 'secret1')).toEqual({ ok: true, value: { id: 'u1', email: 'a@b.co' } });
+    expect(await service.signIn('a@b.co', 'secret1')).toEqual({ ok: true, value: { id: 'u1', email: 'a@b.co', isAnonymous: false } });
     expect(signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret1' });
   });
 
@@ -56,7 +56,7 @@ describe('createSupabaseAuthService', () => {
     const service = createSupabaseAuthService(clientWith({ signUp }));
     expect(await service.signUp('a@b.co', 'secret1')).toEqual({
       ok: true,
-      value: { kind: 'signed-in', user: { id: 'u1', email: 'a@b.co' } },
+      value: { kind: 'signed-in', user: { id: 'u1', email: 'a@b.co', isAnonymous: false } },
     });
   });
 
@@ -78,14 +78,42 @@ describe('createSupabaseAuthService', () => {
       }),
     };
     const service = createSupabaseAuthService(clientWith(auth));
-    expect(await service.getSession()).toEqual({ ok: true, value: { id: 'u1', email: 'a@b.co' } });
+    expect(await service.getSession()).toEqual({ ok: true, value: { id: 'u1', email: 'a@b.co', isAnonymous: false } });
     expect(await service.signOut()).toEqual({ ok: true, value: undefined });
     const seen: unknown[] = [];
     const off = service.onAuthChange((user) => seen.push(user));
     listener('SIGNED_IN', { user: USER });
     listener('SIGNED_OUT', null);
-    expect(seen).toEqual([{ id: 'u1', email: 'a@b.co' }, null]);
+    expect(seen).toEqual([{ id: 'u1', email: 'a@b.co', isAnonymous: false }, null]);
     off();
     expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('signs in anonymously and flags the user as anonymous', async () => {
+    const signInAnonymously = vi
+      .fn()
+      .mockResolvedValue({ data: { user: { id: 'g1', is_anonymous: true }, session: {} }, error: null });
+    const service = createSupabaseAuthService(clientWith({ signInAnonymously }));
+    expect(await service.signInAnonymously()).toEqual({ ok: true, value: { id: 'g1', email: '', isAnonymous: true } });
+  });
+
+  it('maps anonymous sign-in errors and thrown failures', async () => {
+    const disabled = createSupabaseAuthService(
+      clientWith({
+        signInAnonymously: vi.fn().mockResolvedValue({ data: {}, error: { code: 'anonymous_provider_disabled', message: 'x' } }),
+      }),
+    );
+    expect(await disabled.signInAnonymously()).toEqual({ ok: false, error: { message: AUTH_MESSAGES.generic } });
+    const offline = createSupabaseAuthService(
+      clientWith({ signInAnonymously: vi.fn().mockRejectedValue(new Error('Failed to fetch')) }),
+    );
+    expect(await offline.signInAnonymously()).toEqual({ ok: false, error: { message: AUTH_MESSAGES.network } });
+  });
+
+  it('fails when anonymous sign-in returns no user', async () => {
+    const service = createSupabaseAuthService(
+      clientWith({ signInAnonymously: vi.fn().mockResolvedValue({ data: { user: null }, error: null }) }),
+    );
+    expect(await service.signInAnonymously()).toEqual({ ok: false, error: { message: AUTH_MESSAGES.generic } });
   });
 });

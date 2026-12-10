@@ -9,7 +9,7 @@ import type { BoardStore } from '../stores/index.ts';
 import type { AuthService, AuthUser, SidebarPersistence, ThemePersistence } from '../services/ports.ts';
 import { createApp } from './App.ts';
 import type { AppHandle } from './App.ts';
-import { HOME_HASH, LOGIN_HASH, parseRoute } from './router.ts';
+import { HOME_HASH, LOGIN_HASH, parseRoute, viewHash } from './router.ts';
 
 export interface BootstrapDeps {
   readonly root: HTMLElement;
@@ -47,6 +47,10 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
   let generation = 0;
   let returnTo: string | null = null;
   let disposed = false;
+  /** The automatic demo start happens once, and only for a visitor who arrives without any session. */
+  let autoDemoSpent = false;
+  /** True while the demo is being replaced by a fresh one: no login flash in between. */
+  let restartingDemo = false;
 
   const clearLogin = (): void => {
     loginPage?.dispose();
@@ -64,11 +68,19 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
     root.replaceChildren(wrapAuth(LoginSkeleton()));
   };
 
+  /** Anonymous sign-in or demo restart: the demo only has the board, so that is the placeholder. */
+  const showStartingDemo = (): void => {
+    teardownApp();
+    clearLogin();
+    generation += 1;
+    root.replaceChildren(FrameSkeleton(BoardSkeleton(), false));
+  };
+
   /** Workspace load: a placeholder shaped like the route that will be shown. */
-  const showLoadingWorkspace = (): void => {
+  const showLoadingWorkspace = (demo: boolean): void => {
     clearLogin();
     const route = parseRoute(win.location.hash);
-    const home = route.kind === 'root' || route.kind === 'login';
+    const home = !demo && (route.kind === 'root' || route.kind === 'login');
     // the sidebar only shows on the dashboard, and not when it is collapsed or the screen is narrow
     const withSidebar = home && !(sidebar?.loadCollapsed() ?? false) && win.innerWidth >= SIDEBAR_MIN_WIDTH;
     root.replaceChildren(FrameSkeleton(home ? DashboardSkeleton() : BoardSkeleton(), withSidebar));
@@ -102,7 +114,9 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
     generation += 1;
     const mine = generation;
     teardownApp();
-    showLoadingWorkspace();
+    // `isAnonymous` only shapes the UI (board-only demo); access is enforced by row-level security
+    const demo = user.isAnonymous;
+    showLoadingWorkspace(demo);
     let store: BoardStore;
     try {
       store = await openWorkspace(user);
@@ -123,13 +137,15 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
     if (mine !== generation || disposed) return;
     // a fresh sign-in lands on the dashboard; a reload on a deep link keeps it
     const current = parseRoute(win.location.hash);
-    const landing = returnTo ?? (current.kind === 'login' || current.kind === 'root' ? HOME_HASH : win.location.hash);
+    const entry = demo ? viewHash('board') : HOME_HASH;
+    const landing = returnTo ?? (current.kind === 'login' || current.kind === 'root' ? entry : win.location.hash);
     if (landing !== win.location.hash) win.history.replaceState(null, '', landing);
     returnTo = null;
     const app = createApp(store, {
       ...(sidebar === undefined ? {} : { sidebar }),
       account: {
         email: user.email,
+        ...(demo ? { demo: { signIn: leaveDemo, restart: restartDemo } } : {}),
         signOut: async () => {
           signingOut = true;
           await authStore.signOut();
@@ -142,13 +158,47 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
     root.replaceChildren(app.element);
   };
 
+  /** Ends the demo account on purpose and shows the normal login. */
+  async function leaveDemo(): Promise<void> {
+    signingOut = true;
+    await authStore.signOut();
+    signingOut = false;
+  }
+
+  /** Discards the demo account and starts a fresh one (new seeded data). */
+  async function restartDemo(): Promise<void> {
+    restartingDemo = true;
+    signingOut = true;
+    showStartingDemo();
+    await authStore.signOut();
+    signingOut = false;
+    if (authStore.getState().status === 'signed-out') await authStore.signInAnonymously();
+    restartingDemo = false;
+    if (!disposed && authStore.getState().status === 'signed-out') showLogin();
+  }
+
+  /** First visit without a session: the portfolio demo, falling back to the login if it cannot start. */
+  async function startDemo(): Promise<void> {
+    autoDemoSpent = true;
+    showStartingDemo();
+    await authStore.signInAnonymously();
+    if (!disposed && authStore.getState().status === 'signed-out') showLogin();
+  }
+
   const render = (): void => {
     const state = authStore.getState();
     if (state.status === 'loading') {
       showCheckingSession();
     } else if (state.status === 'signed-out') {
-      showLogin();
+      if (restartingDemo) {
+        showStartingDemo();
+      } else if (!autoDemoSpent && parseRoute(win.location.hash).kind !== 'login') {
+        void startDemo();
+      } else {
+        showLogin();
+      }
     } else if (state.user !== null && mounted?.userId !== state.user.id) {
+      autoDemoSpent = true;
       void openFor(state.user);
     }
   };
@@ -169,7 +219,7 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
     const userId = state.user?.id ?? null;
     if (state.user !== null && userId === lastUserId && state.status === lastStatus) {
       // same account, new address (USER_UPDATED)
-      mounted?.app.setAccountEmail(state.user.email);
+      if (!state.user.isAnonymous) mounted?.app.setAccountEmail(state.user.email);
       return;
     }
     if (state.status === lastStatus && userId === lastUserId) return;

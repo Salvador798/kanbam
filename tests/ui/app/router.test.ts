@@ -113,3 +113,22 @@ describe('createRouter', () => {
     expect(seen).toHaveLength(1);
   });
 });
+
+describe('createRouter for demo visitors', () => {
+  it.each(['', '#/', '#/login'])('sends %j to the board instead of the dashboard', (hash) => {
+    window.location.hash = hash;
+    const seen: Seen[] = [];
+    router = createRouter({ win: window, demo: true, onRoute: (route, change) => seen.push({ route, change }) });
+    router.start();
+    expect(window.location.hash).toBe('#/tablero');
+    expect(seen).toEqual([{ route: { kind: 'view', view: 'board' }, change: 'initial' }]);
+  });
+
+  it('keeps other views', () => {
+    window.location.hash = '#/lista';
+    const seen: Seen[] = [];
+    router = createRouter({ win: window, demo: true, onRoute: (route, change) => seen.push({ route, change }) });
+    router.start();
+    expect(seen[0]?.route).toEqual({ kind: 'view', view: 'list' });
+  });
+});

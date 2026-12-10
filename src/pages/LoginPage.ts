@@ -49,6 +49,9 @@ function LoginTemplate(): Template {
         <span data-role="hint"></span>
         <button class="btn btn-ghost" type="button" data-role="toggle" data-action="toggle-mode"></button>
       </p>
+      <p class="login-demo">
+        <button class="btn btn-ghost" type="button" data-role="demo" data-action="start-demo">Ver la demo</button>
+      </p>
     </section>
   `;
 }
@@ -63,6 +66,7 @@ export function LoginPage(auth: AuthStore): LoginPageHandle {
   const submit = requireElement<HTMLButtonElement>(page, '[data-role="submit"]');
   const toggle = requireElement<HTMLButtonElement>(page, '[data-role="toggle"]');
   const title = requireElement<HTMLElement>(page, '[data-role="title"]');
+  const demo = requireElement<HTMLButtonElement>(page, '[data-role="demo"]');
   const hint = requireElement<HTMLElement>(page, '[data-role="hint"]');
   let mode: Mode = 'sign-in';
 
@@ -79,6 +83,7 @@ export function LoginPage(auth: AuthStore): LoginPageHandle {
     const { pending, error, notice } = auth.getState();
     submit.disabled = pending;
     toggle.disabled = pending;
+    demo.disabled = pending;
     email.readOnly = pending;
     password.readOnly = pending;
     submit.setAttribute('aria-busy', String(pending));
@@ -132,6 +137,7 @@ export function LoginPage(auth: AuthStore): LoginPageHandle {
 
   on(page, { submit: handleSubmit }, 'submit');
   on(page, { 'toggle-mode': handleToggleMode });
+  on(page, { 'start-demo': () => void auth.signInAnonymously() });
 
   renderMode();
   renderState();

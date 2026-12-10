@@ -367,3 +367,33 @@ grant execute on function public.kanbam_insert_events(uuid, jsonb) to authentica
 grant execute on function public.kanbam_commit(jsonb) to authenticated;
 grant execute on function public.kanbam_replace_workspace(jsonb, jsonb) to authenticated;
 grant execute on function public.kanbam_seed_workspace(jsonb, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- OPTIONAL: cleanup of portfolio-demo accounts. Run by the project owner; the app does not need it.
+--
+-- The demo signs every visitor in anonymously (Authentication > Sign In / Providers > "Allow
+-- anonymous sign-ins"). Each visitor is an isolated `authenticated` user: the row-level security
+-- policies above filter by auth.uid(), so demo data is never shared. Abandoned anonymous accounts
+-- pile up, so this deletes the ones older than 7 days. Their kanbam rows go with them because the
+-- foreign keys above are `on delete cascade`.
+--
+-- create or replace function public.kanbam_cleanup_anonymous_users()
+-- returns integer
+-- language plpgsql
+-- security definer
+-- set search_path = ''
+-- as $$
+-- declare
+--   v_deleted integer;
+-- begin
+--   delete from auth.users
+--   where is_anonymous is true
+--     and created_at < now() - interval '7 days';
+--   get diagnostics v_deleted = row_count;
+--   return v_deleted;
+-- end;
+-- $$;
+-- revoke execute on function public.kanbam_cleanup_anonymous_users() from public, anon, authenticated;
+--
+-- -- needs the pg_cron extension (Database > Extensions); runs daily at 03:00 UTC
+-- select cron.schedule('kanbam-cleanup-anonymous', '0 3 * * *', 'select public.kanbam_cleanup_anonymous_users()');

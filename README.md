@@ -1,138 +1,125 @@
 # Kanbam
 
-Tablero Kanban interactivo construido con **Vanilla TypeScript**, **Vite** y **CSS moderno**, sin frameworks ni backend.
+A Kanban app built with **vanilla TypeScript**: no UI framework, a small layered architecture, accessible by design, and backed by Supabase with per-user row-level security.
 
 [![CI](https://github.com/Salvador798/kanbam/actions/workflows/ci.yml/badge.svg)](https://github.com/Salvador798/kanbam/actions/workflows/ci.yml)
 
-**Demo en vivo:** [https://kanbam-xi.vercel.app/](https://kanbam-xi.vercel.app/)
+**[Live demo](DEPLOY_URL)** — opens straight into a demo board, no sign-up.
 
-![Vista previa de Kanbam](./src/assets/wallpaper.png)
+![Board, dark theme](assets/readme/board-dark.png)
 
-## Motivación del proyecto
+| Board, light theme | Board on mobile |
+| --- | --- |
+| ![Board, light theme](assets/readme/board-light.png) | ![Board on mobile](assets/readme/board-mobile.png) |
 
-La mayoría de aplicaciones frontend hoy se construyen directamente sobre React, Vue o Angular, lo que muchas veces oculta cómo funcionan por debajo el DOM, la reactividad, el manejo de eventos y la seguridad en el navegador.
+> The interface is in Spanish. The code, comments and docs are in English.
 
-El objetivo de **Kanbam** fue construir una aplicación completa y lista para usar desde cero con **TypeScript estricto** y APIs nativas del navegador, demostrando dominio de los fundamentos del frontend: arquitectura modular, flujo de datos predecible, validación de datos externos, accesibilidad y diseño adaptable a cualquier pantalla.
+## Features
 
-## Funcionalidades
+**Board and cards**
+- Multiple boards with customizable columns, including informative WIP limits.
+- Create, edit and delete cards: title, Markdown description, priority, labels, due date and subtasks.
+- Move cards by drag and drop (mouse and touch), by keyboard, or with per-card move buttons.
+- Undo / redo, bulk selection and bulk actions, archive, card templates, and JSON export / import.
+- Search and filters (text, priority, label, due date) plus saved views.
 
-- **4 columnas fijas** (*Por hacer*, *En progreso*, *En revisión*, *Completado*) con contador, límites WIP informativos y tarjetas demo precargadas.
-- **CRUD completo:** crear, editar (título, descripción, prioridad, etiquetas, fecha límite, subtareas) y eliminar con confirmación y opción de deshacer.
-- **Mover tarjetas de tres formas:** arrastrar y soltar nativo (entre columnas y reordenando), teclado (`Alt` + flechas) y botones «Mover» en cada tarjeta para táctil.
-- **Deshacer / rehacer** con historial para tareas, subtareas, movimientos y reordenamientos.
-- **Búsqueda y filtros combinados:** texto, prioridad, etiqueta y fecha límite.
-- **Respaldo y personalización:** exportar/importar `.json`, restaurar demo y tema claro/oscuro.
+**Views**
+- Board, list (sortable), calendar and metrics views, each on its own hash route.
+- Metrics: cumulative flow, cycle time, throughput and WIP aging charts, drawn as accessible SVG.
 
-## Arquitectura
+**Dashboard**
+- Home page with a summary of your boards and their overdue / due-soon cards.
 
-```text
-domain  <──  stores  ──>  services/ports.ts  <──  services (adaptadores)
-   ▲            ▲
-   └── app · layouts · pages · components · lib        (UI)
-main.ts: único lugar donde los servicios concretos se conectan al store
+**Accessibility**
+- Cards are focusable; `Alt` + arrow keys move them and each move is announced in an `aria-live` region.
+- Focus is restored after re-renders and moved to the page on route changes.
+- `prefers-reduced-motion` is respected; light and dark themes follow the system by default.
+
+**Demo mode**
+- A visitor without a session is signed in anonymously and lands on a seeded board. The demo is isolated per visitor, can be restarted, and can be left for the normal login.
+
+## Why vanilla TypeScript
+
+The point is to show the fundamentals that frameworks hide: DOM updates, event delegation, focus management, state flow and escaping. The only runtime dependency is `@supabase/supabase-js`; everything else (router, store, history, charts, drag and drop) is written in the repo with strict TypeScript and native browser APIs (`<dialog>`, `<template>`, Drag and Drop, `Blob`).
+
+## Architecture
+
+```mermaid
+flowchart TD
+  UI["pages / components / layouts"] --> Stores
+  Stores --> Domain
+  Stores --> Ports["services/ports.ts"]
+  Ports -. implemented by .-> Supabase["Supabase adapters (Postgres + Auth)"]
+  Ports -. implemented by .-> Local["localStorage (theme, preferences, sidebar)"]
+  Main["main.ts (composition root)"] --> Supabase
+  Main --> Local
+  Main --> Stores
+  Main --> UI
 ```
 
-| Carpeta | Responsabilidad |
-| --- | --- |
-| `domain` | Núcleo puro: tipos, validación, fechas, operaciones inmutables que devuelven `Result`. Sin imports de otras capas ni del navegador. |
-| `stores` | Store inmutable con Pub/Sub, historial undo/redo y `selectors/` puros (filtros, vistas, métricas, actividad, view-model). Solo importa `domain` y los puertos de `services/ports.ts`. |
-| `services` | `ports.ts` (contratos) y adaptadores concretos: `persistence/` (IndexedDB, memoria, esquema, migraciones, guards, import/export, seed), `supabase/`, preferencias y tema. |
-| `app` | `App.ts` (cableado de store, toasts y diálogos globales) y `router.ts` (router por hash: `#/tablero`, `#/lista`, `#/calendario`, `#/metricas`; cualquier otra ruta muestra «Página no encontrada»). |
-| `layouts` | `MainLayout`: cabecera (barra de herramientas, selector de tablero y de vista), contenedor de la página y pie. |
-| `pages` | Una página por ruta: `BoardPage`, `ListPage`, `CalendarPage`, `MetricsPage`, `NotFoundPage`. |
-| `components` | Componentes DOM por área: `ui/`, `board/`, `task/`, `management/`, `charts/`. |
-| `lib` | Utilidades sin estado de negocio: `interaction/` (drag & drop, teclado, atajos, anuncios), `markdown/`, `utils/` (DOM, foco, iconos). |
+- **Domain is pure:** types, validation and immutable operations returning a `Result`. No browser APIs, no imports from other layers.
+- **Services are I/O only:** they implement the contracts in `services/ports.ts` and hold no business rules.
+- **Stores are factory functions with `subscribe`:** `createBoardStore(deps)` receives its ports, so tests use in-memory fakes.
+- **Only `main.ts` knows concrete services;** UI code depends on port types, never on Supabase.
+- **Rendering goes through an `html` tagged template** that escapes every interpolated value; events use one delegated listener per component.
+- **The URL is the source of truth** for the current view (hash router).
 
-**Regla de dependencias:** `domain` no importa nada; `stores` solo importa `domain` y `services/ports.ts`; `app`, `layouts`, `pages` y `components` nunca importan servicios concretos (solo tipos de los puertos); únicamente `main.ts` (composition root) conoce las implementaciones concretas de `services`. `domain` y `stores` no usan `document`, `window` ni `localStorage`.
+## Security
 
-**Rutas:** la URL es la fuente de verdad de la vista activa. Al cargar sin hash se redirige a la última vista del tablero; el botón «atrás» recorre las vistas y, al cambiar de ruta, el foco pasa a la página y se anuncia el cambio.
+- Row Level Security is enabled **and forced** on every table; policies filter by `user_id = auth.uid()`, so each user only sees their own rows.
+- Anonymous demo visitors are regular `authenticated` users under the same policies, so demo data is never shared.
+- Only the publishable key reaches the browser; the config parser rejects `sb_secret_` keys.
+- `.env*` files are git-ignored (only `.env.example` is tracked).
+- Writes go through transactional `kanbam_*` SQL functions; see [`schema.sql`](src/services/supabase/schema.sql).
 
-## Decisiones técnicas (sin framework)
+## Testing
 
-- **Store inmutable + Pub/Sub:** cada cambio produce un estado nuevo, persiste y notifica a los suscriptores. Solo `Board` se re-renderiza; `Toolbar` y los modales se montan una vez y se actualizan con `sync()`, así el input de búsqueda no pierde el foco. Tras cada render se restaura el foco (`rememberFocus`).
-- **`Result` en lugar de excepciones:** las operaciones de dominio y del store devuelven `{ ok, ... }`; la UI muestra los errores en un toast.
-- **Esquema versionado + migraciones + migración del formato legado:** los datos guardados llevan versión y pasan por migraciones encadenadas; los datos del MVP antiguo se convierten al primer arranque.
-- **Guards de runtime:** `localStorage` e importaciones JSON entran como `unknown` y se validan campo a campo (`isBoardState`, etc.). Si algo está corrupto, la app no se rompe y avisa.
-- **DOM seguro:** el texto del usuario se inserta con `createElement` / `textContent`; `innerHTML` solo se usa con plantillas estáticas.
-- **`<dialog>` nativo:** modales con foco y `Escape` gestionados por el navegador (no se intercepta `Escape`).
-- **Posición de drop precisa:** `computeDropIndex` + `resolveStoreIndex` calculan el índice final aunque haya filtros activos que oculten tarjetas.
-- **Listeners delegados:** drag & drop, movimiento por teclado y botones se registran una sola vez sobre el contenedor del tablero y sobreviven a los re-renders.
+- **Unit** (Vitest, node): domain, stores, selectors, services and contract tests.
+- **UI** (Vitest + happy-dom): components, pages and interaction helpers.
+- **End-to-end** (Playwright, desktop and mobile Chromium). It needs a real Supabase test account, so it is skipped unless `E2E_EMAIL` and `E2E_PASSWORD` are set.
 
-## Atajos de teclado
-
-| Atajo | Acción |
-| --- | --- |
-| `N` | Nueva tarjeta |
-| `/` | Enfocar la búsqueda |
-| `Ctrl` + `Z` | Deshacer |
-| `Ctrl` + `Y` / `Ctrl` + `Shift` + `Z` | Rehacer |
-| `Alt` + `←` / `→` | Mover la tarjeta enfocada a la columna anterior / siguiente |
-| `Alt` + `↑` / `↓` | Subir / bajar la tarjeta enfocada dentro de su columna |
-| `Esc` | Cerrar diálogos |
-
-Los atajos se ignoran al escribir en un campo y mientras hay un diálogo abierto. También están listados en el pie de la aplicación («Atajos de teclado»).
-
-## Accesibilidad
-
-- Tarjetas enfocables (`tabindex="0"`) con nombre accesible y descripción (`aria-describedby`) de cómo moverlas con `Alt` + flechas.
-- Cada movimiento se anuncia en una región `aria-live="polite"` («“Título” movida a En progreso, posición 2 de 3») y el foco se conserva en la tarjeta movida.
-- Botones «Mover» (← ↑ ↓ →) con `aria-label`, deshabilitados en los bordes del tablero: alternativa para táctil y para quien no puede arrastrar.
-- `:focus-visible`, toasts con `role="status"`, `prefers-reduced-motion` y diseño responsive desde `320px`.
-
-## Stack
-
-- **TypeScript** estricto (`noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`), cero dependencias en runtime.
-- **Vite** + **pnpm**, **Vitest** para pruebas.
-- **CSS moderno** (variables, Grid/Flexbox, CSS Nesting nativo).
-- **APIs nativas:** HTML5 Drag & Drop, `localStorage`, `crypto.randomUUID()`, `<dialog>`, `<template>`, `Blob` / `File.text()`.
-
-## Instalación y scripts
-
-Requiere Node.js y `pnpm`.
+`pnpm test` currently runs **1019 tests in 81 files**. CI runs typecheck, tests and build on every push to `main` and every pull request.
 
 ```bash
-pnpm install
-pnpm dev          # servidor de desarrollo
-pnpm build        # tsc + build de producción
-pnpm preview      # vista previa del build
-pnpm typecheck    # verificación de tipos
-pnpm test         # pruebas (una ejecución)
-pnpm test:watch   # pruebas en modo watch
-pnpm test:e2e     # pruebas end-to-end (Playwright)
+pnpm test        # unit + UI
+pnpm typecheck
+E2E_EMAIL=... E2E_PASSWORD=... pnpm test:e2e   # after: pnpm test:e2e:install
 ```
 
-## Integración continua
+## Getting started
 
-El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada push a `main` y en cada pull request: instala dependencias con `pnpm`, y verifica tipos, pruebas y build. Repositorio: [Salvador798/kanbam](https://github.com/Salvador798/kanbam).
+Requires Node.js and `pnpm`, plus a free [Supabase](https://supabase.com) project.
 
-## Estructura del proyecto
+1. `pnpm install`
+2. Copy `.env.example` to `.env.local` and fill in your project URL and publishable key.
+3. In the Supabase SQL editor, run [`src/services/supabase/schema.sql`](src/services/supabase/schema.sql) (idempotent).
+4. For the demo, enable **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
+5. `pnpm dev`
+
+Other scripts: `pnpm build`, `pnpm preview`, `pnpm test:watch`, `pnpm screenshots` (captures the README images from a running build; set `BASE_URL`).
+
+## Deploy (Vercel)
+
+1. Import the repository in Vercel.
+2. Framework preset **Vite**, build command `pnpm build`, output directory `dist` (also set in `vercel.json`).
+3. Add the environment variables listed in `.env.example` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`).
+4. In Supabase, go to **Authentication → URL configuration** and add the deployed URL to **Site URL** and **Redirect URLs**.
+
+The router is hash-based (`#/tablero`), so no SPA rewrite rules are needed.
+
+## Project structure
 
 ```text
 src/
-├── main.ts              # composition root: construye servicios y store, monta la app
-├── app/                 # App.ts (cableado), router.ts (hash router)
-├── layouts/             # MainLayout
-├── pages/               # BoardPage, ListPage, CalendarPage, MetricsPage, NotFoundPage
-├── components/
-│   ├── ui/              # Toast, ConfirmButton, manager-dialog
-│   ├── board/           # Board, Column, TaskCard, BulkBar, ViewSwitcher, Toolbar, SavedViews
-│   ├── task/            # TaskModal, TaskDetail
-│   ├── management/      # tableros, columnas, etiquetas, plantillas, archivo
-│   └── charts/          # gráficos SVG accesibles y su mapeo de datos
-├── stores/              # board-store, history, debounce
-│   └── selectors/       # filters, views, metrics, activity, view-model (puros)
-├── services/
-│   ├── ports.ts         # contratos (persistencia, tema, preferencias, serializador)
-│   ├── persistence/     # IndexedDB, memoria, migraciones, guards, serialización, seed, v2/
-│   ├── supabase/        # configuración y esquema SQL
-│   └── preferences.ts · theme.ts
-├── domain/              # tipos, validación, fechas, operaciones puras con Result
-├── lib/                 # interaction/, markdown/, utils/
-├── public/              # estáticos (favicon), servidos como raíz (publicDir)
-└── styles/              # tokens, base, layout y estilos por componente
-tests/                   # espeja la estructura de src/
-├── unit/                # pruebas puras (entorno node)
-├── ui/                  # pruebas de DOM (happy-dom)
-├── contract/ · migration/ · fixtures/ · support/
-└── e2e/                 # Playwright (pnpm test:e2e)
+├── main.ts        # composition root
+├── app/           # bootstrap, App wiring, hash router
+├── layouts/       # main layout
+├── pages/         # home, login, board, list, calendar, metrics, status pages
+├── components/    # account, board, charts, management, navigation, task, ui
+├── stores/        # board, auth, history, workspace loader, selectors/
+├── services/      # ports.ts, supabase/ (adapters + SQL), theme, preferences
+├── domain/        # pure types, validation and operations
+├── lib/           # html template, interaction/, markdown/, utils/
+└── styles/        # tokens, base and per-component CSS
+tests/             # unit/, ui/, contract/, e2e/
 ```

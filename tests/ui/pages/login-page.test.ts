@@ -78,3 +78,22 @@ describe('LoginPage', () => {
     expect(q<HTMLButtonElement>('[data-role="submit"]').disabled).toBe(false);
   });
 });
+
+describe('LoginPage demo action', () => {
+  it('"Ver la demo" starts the anonymous flow', async () => {
+    const { auth, q, tick } = await mount();
+    const button = q<HTMLButtonElement>('[data-action="start-demo"]');
+    expect(button.textContent).toBe('Ver la demo');
+    button.click();
+    await tick();
+    expect(auth.calls).toEqual(['signInAnonymously']);
+  });
+
+  it('shows the demo-unavailable notice when it fails', async () => {
+    const { q, tick } = await mount();
+    q<HTMLButtonElement>('[data-action="start-demo"]').click();
+    await tick();
+    expect(q<HTMLElement>('#login-notice').hidden).toBe(false);
+    expect(q<HTMLElement>('#login-notice').textContent).toContain('La demo no está disponible ahora');
+  });
+});
