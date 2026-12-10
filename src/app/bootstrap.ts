@@ -1,14 +1,15 @@
 import { AuthLayout } from '../layouts/AuthLayout.ts';
-import { ConfigErrorPage, LoadFailedPage, LoadingPage } from '../pages/StatusPages.ts';
+import { ConfigErrorPage, LoadFailedPage } from '../pages/StatusPages.ts';
 import { LoginPage } from '../pages/LoginPage.ts';
+import { BoardSkeleton, DashboardSkeleton, FrameSkeleton, LoginSkeleton } from '../components/ui/Skeleton.ts';
 import { createToast } from '../components/ui/Toast.ts';
 import { createAuthStore } from '../stores/auth-store.ts';
 import type { AuthStore } from '../stores/auth-store.ts';
 import type { BoardStore } from '../stores/index.ts';
-import type { AuthService, AuthUser } from '../services/ports.ts';
+import type { AuthService, AuthUser, SidebarPersistence, ThemePersistence } from '../services/ports.ts';
 import { createApp } from './App.ts';
 import type { AppHandle } from './App.ts';
-import { LOGIN_HASH, parseRoute } from './router.ts';
+import { HOME_HASH, LOGIN_HASH, parseRoute } from './router.ts';
 
 export interface BootstrapDeps {
   readonly root: HTMLElement;
@@ -16,15 +17,23 @@ export interface BootstrapDeps {
   readonly auth: AuthService | null;
   /** Loads the user's workspace and builds its board store; rejects with a user-facing message. */
   readonly openWorkspace: (user: AuthUser) => Promise<BoardStore>;
+  /** Saved light/dark preference, applied before anything renders so the login screen follows it. */
+  readonly themes?: ThemePersistence;
+  /** Remembers the sidebar's collapsed state across visits. */
+  readonly sidebar?: SidebarPersistence;
   readonly win?: Window;
 }
+
+/** Below this viewport width the sidebar is off-canvas, so the skeleton draws none. */
+const SIDEBAR_MIN_WIDTH = 720;
 
 export interface Bootstrap {
   dispose(): void;
 }
 
 /** Decides what the page shows: configuration error, loading, login or the board app. */
-export function bootstrap({ root, auth, openWorkspace, win = window }: BootstrapDeps): Bootstrap {
+export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = window }: BootstrapDeps): Bootstrap {
+  if (themes !== undefined) win.document.documentElement.dataset.theme = themes.load();
   if (auth === null) {
     root.replaceChildren(wrapAuth(ConfigErrorPage()));
     return { dispose: () => root.replaceChildren() };
@@ -49,9 +58,20 @@ export function bootstrap({ root, auth, openWorkspace, win = window }: Bootstrap
     mounted = null;
   };
 
-  const showLoading = (message?: string): void => {
+  /** Session check: a placeholder of the sign-in card. */
+  const showCheckingSession = (): void => {
     clearLogin();
-    root.replaceChildren(wrapAuth(LoadingPage(message)));
+    root.replaceChildren(wrapAuth(LoginSkeleton()));
+  };
+
+  /** Workspace load: a placeholder shaped like the route that will be shown. */
+  const showLoadingWorkspace = (): void => {
+    clearLogin();
+    const route = parseRoute(win.location.hash);
+    const home = route.kind === 'root' || route.kind === 'login';
+    // the sidebar only shows on the dashboard, and not when it is collapsed or the screen is narrow
+    const withSidebar = home && !(sidebar?.loadCollapsed() ?? false) && win.innerWidth >= SIDEBAR_MIN_WIDTH;
+    root.replaceChildren(FrameSkeleton(home ? DashboardSkeleton() : BoardSkeleton(), withSidebar));
   };
 
   const showLogin = (): void => {
@@ -82,7 +102,7 @@ export function bootstrap({ root, auth, openWorkspace, win = window }: Bootstrap
     generation += 1;
     const mine = generation;
     teardownApp();
-    showLoading('Cargando tus tableros…');
+    showLoadingWorkspace();
     let store: BoardStore;
     try {
       store = await openWorkspace(user);
@@ -101,9 +121,13 @@ export function bootstrap({ root, auth, openWorkspace, win = window }: Bootstrap
       return;
     }
     if (mine !== generation || disposed) return;
-    win.history.replaceState(null, '', returnTo ?? '#/');
+    // a fresh sign-in lands on the dashboard; a reload on a deep link keeps it
+    const current = parseRoute(win.location.hash);
+    const landing = returnTo ?? (current.kind === 'login' || current.kind === 'root' ? HOME_HASH : win.location.hash);
+    if (landing !== win.location.hash) win.history.replaceState(null, '', landing);
     returnTo = null;
     const app = createApp(store, {
+      ...(sidebar === undefined ? {} : { sidebar }),
       account: {
         email: user.email,
         signOut: async () => {
@@ -121,7 +145,7 @@ export function bootstrap({ root, auth, openWorkspace, win = window }: Bootstrap
   const render = (): void => {
     const state = authStore.getState();
     if (state.status === 'loading') {
-      showLoading();
+      showCheckingSession();
     } else if (state.status === 'signed-out') {
       showLogin();
     } else if (state.user !== null && mounted?.userId !== state.user.id) {

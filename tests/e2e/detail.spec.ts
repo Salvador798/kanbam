@@ -2,7 +2,7 @@ import { expect, test } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 async function openFirstCard(page: Page): Promise<string> {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   const card = page.locator('.task-card').first();
   const title = (await card.locator('.task-title').textContent()) ?? '';
   await card.locator('[data-action="open-detail"]').click();

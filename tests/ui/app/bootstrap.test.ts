@@ -10,6 +10,7 @@ let running: Bootstrap | null = null;
 let root: HTMLDivElement;
 
 beforeEach(() => {
+  delete document.documentElement.dataset.theme;
   root = document.createElement('div');
   document.body.replaceChildren(root);
   window.location.hash = '';
@@ -21,6 +22,12 @@ afterEach(() => {
   window.location.hash = '';
 });
 
+const visibleText = (el: HTMLElement): string =>
+  Array.from(el.querySelectorAll('.visually-hidden')).reduce(
+    (text, hidden) => text.replace(hidden.textContent ?? '', ''),
+    el.textContent ?? '',
+  ).trim();
+
 describe('bootstrap', () => {
   it('shows the configuration error screen when Supabase is not configured', () => {
     running = bootstrap({ root, auth: null, openWorkspace: () => Promise.reject(new Error('unused')) });
@@ -28,11 +35,42 @@ describe('bootstrap', () => {
     expect(root.querySelector('form')).toBeNull();
   });
 
+  it('applies the saved theme before the login screen renders', async () => {
+    const auth = createFakeAuth();
+    let themeAtFirstRender: string | undefined;
+    const originalReplace = root.replaceChildren.bind(root);
+    root.replaceChildren = (...nodes: (Node | string)[]) => {
+      themeAtFirstRender ??= document.documentElement.dataset.theme;
+      originalReplace(...nodes);
+    };
+    running = bootstrap({
+      root,
+      auth,
+      themes: { load: () => 'dark', save: () => undefined },
+      openWorkspace: () => Promise.resolve(createTestStore().store),
+    });
+    expect(themeAtFirstRender).toBe('dark');
+    await tick();
+    expect(root.querySelector('#login-email')).not.toBeNull();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('applies the saved theme on the configuration error screen too', () => {
+    running = bootstrap({
+      root,
+      auth: null,
+      themes: { load: () => 'dark', save: () => undefined },
+      openWorkspace: () => Promise.reject(new Error('unused')),
+    });
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
   it('shows the login screen and redirects every route there when signed out', async () => {
     const auth = createFakeAuth();
     window.location.hash = '#/metricas';
     running = bootstrap({ root, auth, openWorkspace: () => Promise.resolve(createTestStore().store) });
-    expect(root.textContent).toContain('Cargando');
+    expect(root.querySelector('.skeleton-login[aria-busy="true"]')).not.toBeNull();
+    expect(visibleText(root)).toBe('');
     await tick();
     expect(window.location.hash).toBe('#/login');
     expect(root.querySelector('#login-email')).not.toBeNull();
@@ -63,13 +101,35 @@ describe('bootstrap', () => {
     expect(root.querySelector('.account-email')?.textContent).toBe(ALICE.email);
   });
 
-  it('sends a signed-in user visiting #/login to the board', async () => {
+  it('lands on the dashboard after a plain sign-in', async () => {
+    const auth = createFakeAuth();
+    running = bootstrap({ root, auth, openWorkspace: () => Promise.resolve(createTestStore().store) });
+    await tick();
+    expect(window.location.hash).toBe('#/login');
+    auth.emit(ALICE);
+    await tick();
+    expect(window.location.hash).toBe('#/');
+    expect(root.querySelector('.home')).not.toBeNull();
+  });
+
+  it('keeps a deep link when reloading while already signed in', async () => {
+    const auth = createFakeAuth();
+    auth.next.session = { ok: true, value: ALICE };
+    window.location.hash = '#/lista';
+    running = bootstrap({ root, auth, openWorkspace: () => Promise.resolve(createTestStore().store) });
+    await tick();
+    expect(window.location.hash).toBe('#/lista');
+    expect(root.querySelector('[data-slot="board"]')?.getAttribute('data-view')).toBe('list');
+  });
+
+  it('sends a signed-in user visiting #/login to the dashboard', async () => {
     const auth = createFakeAuth();
     auth.next.session = { ok: true, value: ALICE };
     window.location.hash = '#/login';
     running = bootstrap({ root, auth, openWorkspace: () => Promise.resolve(createTestStore().store) });
     await tick();
-    expect(window.location.hash).toBe('#/tablero');
+    expect(window.location.hash).toBe('#/');
+    expect(root.querySelector('.home')).not.toBeNull();
   });
 
   it('flushes the store, tears the app down and shows login on sign-out', async () => {
@@ -191,6 +251,61 @@ describe('bootstrap', () => {
       auth.emit(ALICE);
       await settle();
       expect(window.location.hash).not.toBe('#/metricas');
+    });
+  });
+
+  it('shows a dashboard skeleton on the home route and a board skeleton on view routes, without visible text', async () => {
+    for (const [hash, shape] of [['#/', '.skeleton-dashboard'], ['#/lista', '.skeleton-board']] as const) {
+      const auth = createFakeAuth();
+      auth.next.session = { ok: true, value: ALICE };
+      window.location.hash = hash;
+      let release: (store: TestStore['store']) => void = () => undefined;
+      const pending = new Promise<TestStore['store']>((resolve) => (release = resolve));
+      running = bootstrap({ root, auth, openWorkspace: () => pending });
+      await tick();
+      const region = root.querySelector(shape);
+      expect(region?.getAttribute('aria-busy')).toBe('true');
+      expect(root.querySelector('.skeleton-dashboard, .skeleton-board')).toBe(region);
+      expect(visibleText(root)).toBe('');
+      expect(root.querySelectorAll('.skeleton[aria-hidden="true"]').length).toBeGreaterThan(0);
+      release(createTestStore().store);
+      await tick();
+      expect(root.querySelector('[aria-busy="true"]')).toBeNull();
+      expect(root.querySelector('[data-slot="board"]')).not.toBeNull();
+      running.dispose();
+      running = null;
+    }
+  });
+
+  describe('home skeleton sidebar', () => {
+    const sidebarSkeleton = async (collapsed: boolean, width: number, hash = '#/') => {
+      const auth = createFakeAuth();
+      auth.next.session = { ok: true, value: ALICE };
+      window.location.hash = hash;
+      const previous = window.innerWidth;
+      window.innerWidth = width;
+      const pending = new Promise<TestStore['store']>(() => undefined);
+      const sidebar = { loadCollapsed: () => collapsed, saveCollapsed: () => undefined };
+      running = bootstrap({ root, auth, openWorkspace: () => pending, sidebar });
+      await tick();
+      window.innerWidth = previous;
+      return root.querySelector('.skeleton-sidebar') !== null;
+    };
+
+    it('draws the placeholder when the sidebar is expanded on a wide viewport', async () => {
+      expect(await sidebarSkeleton(false, 1280)).toBe(true);
+    });
+
+    it('omits it when the persisted state is collapsed', async () => {
+      expect(await sidebarSkeleton(true, 1280)).toBe(false);
+    });
+
+    it('omits it on narrow viewports', async () => {
+      expect(await sidebarSkeleton(false, 600)).toBe(false);
+    });
+
+    it('omits it outside the dashboard', async () => {
+      expect(await sidebarSkeleton(false, 1280, '#/lista')).toBe(false);
     });
   });
 });

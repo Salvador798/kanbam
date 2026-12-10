@@ -7,7 +7,7 @@ async function chooseView(page: Page, name: 'Tablero' | 'Lista' | 'Calendario'):
 }
 
 test('list view sorts by priority', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await chooseView(page, 'Lista');
   const table = page.getByRole('table');
   await expect(table).toBeVisible();
@@ -22,7 +22,7 @@ test('list view sorts by priority', async ({ page }) => {
 });
 
 test('calendar shows a dated card on its due day', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await chooseView(page, 'Lista');
   const row = page.locator('tbody tr', { has: page.locator('td[data-status]') }).first();
   const title = ((await row.locator('[data-action="open-detail"]').textContent()) ?? '').trim();
@@ -39,22 +39,8 @@ test('calendar shows a dated card on its due day', async ({ page }) => {
   await expect(page.locator('dialog.task-detail[open]')).toBeVisible();
 });
 
-test('Ctrl+K opens the palette and Enter on a card title opens its detail', async ({ page }) => {
-  await page.goto('/');
-  const title = ((await page.locator('.task-card .task-title').first().textContent()) ?? '').trim();
-  await page.locator('body').click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press('Control+k');
-  const palette = page.getByRole('dialog', { name: /paleta|comandos/i }).or(page.locator('dialog[open]').first());
-  await expect(palette).toBeVisible();
-  await page.getByRole('combobox').fill(title);
-  await page.keyboard.press('Enter');
-  const detail = page.locator('dialog.task-detail[open]');
-  await expect(detail).toBeVisible();
-  await expect(detail.getByRole('heading', { level: 2 })).toHaveText(title);
-});
-
 test('the chosen view persists after a reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await chooseView(page, 'Lista');
   await page.waitForTimeout(300);
   await page.reload();

@@ -18,8 +18,13 @@ export type Route =
   | { readonly kind: 'view'; readonly view: ViewMode }
   | { readonly kind: 'not-found'; readonly path: string };
 
-/** A route that renders a page (the bare root and the login url just redirect to a view). */
-export type ResolvedRoute = Exclude<Route, { kind: 'root' | 'login' }>;
+/** Hash of the home dashboard (the bare root). */
+export const HOME_HASH = '#/';
+
+/** A route that renders a page: the bare root is the home dashboard; the login url redirects to it. */
+export type ResolvedRoute =
+  | { readonly kind: 'home' }
+  | Exclude<Route, { kind: 'root' | 'login' }>;
 
 export type RouteChange = 'initial' | 'navigate' | 'history';
 
@@ -43,38 +48,37 @@ export function viewHash(view: ViewMode): string {
 
 export interface RouterOptions {
   readonly win?: Window;
-  /** View to redirect to when the url carries no route (the board's last view). */
-  readonly defaultView: () => ViewMode;
   readonly onRoute: (route: ResolvedRoute, change: RouteChange) => void;
 }
 
 export interface Router {
   start(): void;
   navigate(view: ViewMode): void;
+  navigateHome(): void;
   current(): ResolvedRoute | null;
   dispose(): void;
 }
 
-const sameRoute = (a: ResolvedRoute | null, b: ResolvedRoute): boolean =>
-  a !== null &&
-  a.kind === b.kind &&
-  (a.kind === 'view' ? a.view === (b as typeof a).view : a.path === (b as typeof a).path);
+const sameRoute = (a: ResolvedRoute | null, b: ResolvedRoute): boolean => {
+  if (a === null || a.kind !== b.kind) return false;
+  if (a.kind === 'view') return a.view === (b as typeof a).view;
+  if (a.kind === 'not-found') return a.path === (b as typeof a).path;
+  return true;
+};
 
-export function createRouter({ win = window, defaultView, onRoute }: RouterOptions): Router {
+export function createRouter({ win = window, onRoute }: RouterOptions): Router {
   let current: ResolvedRoute | null = null;
   let started = false;
 
-  const redirectRoot = (): ResolvedRoute => {
-    const view = defaultView();
-    // replace, not push: the bare url must not become a back-button trap
-    win.history.replaceState(null, '', viewHash(view));
-    return { kind: 'view', view };
-  };
-
   const resolve = (): ResolvedRoute => {
     const route = parseRoute(win.location.hash);
-    // a signed-in user visiting the login url lands on the board
-    return route.kind === 'root' || route.kind === 'login' ? redirectRoot() : route;
+    if (route.kind === 'login') {
+      // a signed-in user visiting the login url lands on the dashboard; replace, not push,
+      // so the login url does not become a back-button trap
+      win.history.replaceState(null, '', HOME_HASH);
+      return { kind: 'home' };
+    }
+    return route.kind === 'root' ? { kind: 'home' } : route;
   };
 
   const apply = (route: ResolvedRoute, change: RouteChange): void => {
@@ -96,6 +100,12 @@ export function createRouter({ win = window, defaultView, onRoute }: RouterOptio
       const route: ResolvedRoute = { kind: 'view', view };
       if (sameRoute(current, route)) return;
       win.location.hash = viewHash(view);
+      apply(route, 'navigate');
+    },
+    navigateHome() {
+      const route: ResolvedRoute = { kind: 'home' };
+      if (sameRoute(current, route)) return;
+      win.location.hash = HOME_HASH;
       apply(route, 'navigate');
     },
     current: () => current,

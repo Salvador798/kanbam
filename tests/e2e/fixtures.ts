@@ -18,7 +18,8 @@ export const test = base.extend({
     await page.getByLabel('Correo electrónico').fill(EMAIL ?? '');
     await page.getByLabel('Contraseña').fill(PASSWORD ?? '');
     await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
-    await page.locator('.board, [data-slot="board"]').first().waitFor();
+    // a plain sign-in lands on the home dashboard
+    await page.locator('.home').first().waitFor();
     await use(page);
   },
 });

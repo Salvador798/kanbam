@@ -5,7 +5,7 @@ const WIDTHS = [720, 800, 900, 1024, 1150, 1280];
 for (const width of WIDTHS) {
   test(`header does not overlap or overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/');
+    await page.goto('/#/tablero');
     const switcher = page.locator('.board-switcher');
     const search = page.locator('.search-input');
     await expect(switcher).toBeVisible();

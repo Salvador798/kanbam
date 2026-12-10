@@ -16,6 +16,7 @@ import {
   toWipAgingData,
 } from '../components/charts/map.ts';
 import type { RangeOption } from '../components/charts/map.ts';
+import { MetricsSkeleton } from '../components/ui/Skeleton.ts';
 import { html, on, render } from '../lib/html.ts';
 import type { Template } from '../lib/html.ts';
 import { requireElement } from '../lib/utils/dom.ts';
@@ -146,7 +147,9 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
       );
       return;
     }
-    show(render(html`<p class="metrics-loading" data-state="loading">Cargando métricas…</p>`));
+    const loading = MetricsSkeleton();
+    loading.dataset.state = 'loading';
+    show(loading);
     const result = await store.loadMetrics(rangeFor(range, store.getReferenceDate(), board.createdAt));
     if (disposed || mine !== token) return;
     if (!result.ok) {

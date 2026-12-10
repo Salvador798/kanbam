@@ -40,7 +40,7 @@ main.ts: único lugar donde los servicios concretos se conectan al store
 | `app` | `App.ts` (cableado de store, toasts y diálogos globales) y `router.ts` (router por hash: `#/tablero`, `#/lista`, `#/calendario`, `#/metricas`; cualquier otra ruta muestra «Página no encontrada»). |
 | `layouts` | `MainLayout`: cabecera (barra de herramientas, selector de tablero y de vista), contenedor de la página y pie. |
 | `pages` | Una página por ruta: `BoardPage`, `ListPage`, `CalendarPage`, `MetricsPage`, `NotFoundPage`. |
-| `components` | Componentes DOM por área: `ui/`, `board/`, `task/`, `management/`, `charts/`, `command-palette/`. |
+| `components` | Componentes DOM por área: `ui/`, `board/`, `task/`, `management/`, `charts/`. |
 | `lib` | Utilidades sin estado de negocio: `interaction/` (drag & drop, teclado, atajos, anuncios), `markdown/`, `utils/` (DOM, foco, iconos). |
 
 **Regla de dependencias:** `domain` no importa nada; `stores` solo importa `domain` y `services/ports.ts`; `app`, `layouts`, `pages` y `components` nunca importan servicios concretos (solo tipos de los puertos); únicamente `main.ts` (composition root) conoce las implementaciones concretas de `services`. `domain` y `stores` no usan `document`, `window` ni `localStorage`.
@@ -118,8 +118,7 @@ src/
 │   ├── board/           # Board, Column, TaskCard, BulkBar, ViewSwitcher, Toolbar, SavedViews
 │   ├── task/            # TaskModal, TaskDetail
 │   ├── management/      # tableros, columnas, etiquetas, plantillas, archivo
-│   ├── charts/          # gráficos SVG accesibles y su mapeo de datos
-│   └── command-palette/ # paleta de comandos (Ctrl+K)
+│   └── charts/          # gráficos SVG accesibles y su mapeo de datos
 ├── stores/              # board-store, history, debounce
 │   └── selectors/       # filters, views, metrics, activity, view-model (puros)
 ├── services/

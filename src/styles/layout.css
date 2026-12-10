@@ -1,7 +1,7 @@
 .app-shell {
+  container: app / inline-size;
   width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
+  min-height: 100dvh;
   padding: max(1rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
     max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
   display: flex;
@@ -53,41 +53,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
-}
-
-.app-footer {
-  color: var(--graphite);
-  font-size: 0.8125rem;
-}
-
-.shortcuts-help {
-  summary {
-    cursor: pointer;
-    width: fit-content;
-    border-radius: 4px;
-  }
-
-  .shortcuts-list {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.35rem 1rem;
-    margin: 0.6rem 0 0;
-
-    dt,
-    dd {
-      margin: 0;
-    }
-  }
-
-  kbd {
-    padding: 0 0.4rem;
-    border: 1px solid var(--field-edge);
-    border-radius: 4px;
-    background-color: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-size: 0.8125rem;
-  }
 }
 
 /* page outlet: receives programmatic focus on route changes, without a focus ring */

@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts';
 
 test('creates a board and switches back to the first one', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   const trigger = page.locator('[data-role="board-trigger"]');
   const firstName = ((await trigger.textContent()) ?? '').trim();
 
@@ -16,7 +16,7 @@ test('creates a board and switches back to the first one', async ({ page }) => {
 });
 
 test('adds a column and renames it', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await page.getByRole('button', { name: 'Más opciones' }).click();
   await page.getByRole('menuitem', { name: 'Columnas', exact: true }).click();
 
@@ -32,7 +32,7 @@ test('adds a column and renames it', async ({ page }) => {
 });
 
 test('adds a label and finds it in the filter', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await page.getByRole('button', { name: 'Más opciones' }).click();
   await page.getByRole('menuitem', { name: 'Etiquetas', exact: true }).click();
 

@@ -376,15 +376,13 @@
   min-width: 0;
 }
 
-.metrics-loading,
 .metrics-empty,
 .metrics-note {
   margin: 0;
   color: var(--graphite);
 }
 
-.metrics-empty,
-.metrics-loading {
+.metrics-empty {
   padding: 2rem 0;
   text-align: center;
 }

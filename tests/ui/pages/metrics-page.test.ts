@@ -35,7 +35,10 @@ afterEach(() => {
 describe('MetricsPage', () => {
   it('shows a loading state, then the KPI tiles and the four charts', async () => {
     const { root, spy } = mount();
-    expect(root.querySelector('[data-state="loading"]')).not.toBeNull();
+    const loading = root.querySelector('[data-state="loading"]');
+    expect(loading?.getAttribute('aria-busy')).toBe('true');
+    expect(loading?.querySelector('.skeleton-chart')).not.toBeNull();
+    expect(root.textContent).not.toContain('Cargando métricas');
     expect(root.hasAttribute('data-shortcut-collection')).toBe(false);
     await settle(root);
 
