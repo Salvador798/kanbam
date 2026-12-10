@@ -163,6 +163,8 @@
   overflow: hidden;
   border-radius: 3px;
   background-color: var(--paper-deep);
+  /* an empty board keeps a visible track in both themes */
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 
 .lane-segment {
@@ -210,6 +212,10 @@
   button {
     flex: 1;
     min-height: 6rem;
+
+    @container app (max-width: 671px) {
+      min-height: 3rem;
+    }
     padding: 1rem;
     border: 1px dashed var(--field-edge);
     border-radius: var(--radius-card);
