@@ -21,5 +21,6 @@
 @import './components/charts.css';
 @import './components/not-found.css';
 @import './components/home.css';
+@import './components/sidebar.css';
 @import './components/auth.css';
 @import '../components/command-palette/palette.css';

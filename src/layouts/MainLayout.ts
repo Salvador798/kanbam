@@ -3,11 +3,16 @@ import { html, render } from '../lib/html.ts';
 import { requireElement } from '../lib/utils/dom.ts';
 
 export interface MainLayoutHandle {
+  /** The whole frame: sidebar next to the main column; dialogs and toasts can be appended here. */
   readonly element: HTMLElement;
+  /** The main column (account bar, breadcrumb, header, page, footer): owner of sticky bars. */
+  readonly main: HTMLElement;
   /** Where the current page is mounted; focusable so route changes can move focus here. */
   readonly outlet: HTMLElement;
   /** Places the header (toolbar with board and view switchers) above the page. */
   mountHeader(header: HTMLElement): void;
+  /** Places the sidebar beside the page and its toggle and the breadcrumb in the top bar. */
+  mountNavigation(navigation: { sidebar: HTMLElement; toggle: HTMLElement; breadcrumb: HTMLElement }): void;
 }
 
 export interface MainLayoutOptions {
@@ -15,33 +20,40 @@ export interface MainLayoutOptions {
   readonly account?: HTMLElement;
 }
 
-/** App frame: account bar, header (toolbar, board and view switchers), page outlet and footer. */
+/** App frame: sidebar, account bar, breadcrumb, header (toolbar, view switchers), page outlet and footer. */
 export function MainLayout(options: MainLayoutOptions = {}): MainLayoutHandle {
-  const shell = render(html`
-    <div class="app-shell">
-      <p id="${MOVE_HELP_ID}" class="visually-hidden">
-        Para mover la tarjeta enfocada usa Alt más las flechas: izquierda y derecha cambian de
-        columna, arriba y abajo cambian el orden.
-      </p>
-      <div class="app-page" data-slot="board" tabindex="-1"></div>
-      <footer class="app-footer">
-        <details class="shortcuts-help">
-          <summary>Atajos de teclado</summary>
-          <dl class="shortcuts-list">
-            <dt><kbd>N</kbd></dt><dd>Nueva tarjeta</dd>
-            <dt><kbd>/</kbd></dt><dd>Buscar</dd>
-            <dt><kbd>Ctrl</kbd> + <kbd>Z</kbd></dt><dd>Deshacer</dd>
-            <dt><kbd>Ctrl</kbd> + <kbd>Y</kbd> o <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></dt><dd>Rehacer</dd>
-            <dt><kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>Mover la tarjeta enfocada de columna</dd>
-            <dt><kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Reordenar la tarjeta enfocada</dd>
-            <dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Paleta de comandos (Ctrl+K)</dd>
-            <dt><kbd>Ctrl</kbd> + <kbd>A</kbd></dt><dd>Seleccionar todas las tarjetas visibles</dd>
-            <dt><kbd>Esc</kbd></dt><dd>Cerrar diálogos o limpiar la selección</dd>
-          </dl>
-        </details>
-      </footer>
+  const frame = render(html`
+    <div class="app-frame">
+      <div class="app-sidebar-slot" data-slot="sidebar"></div>
+      <div class="app-shell">
+        <div class="app-topbar" data-slot="topbar"></div>
+        <p id="${MOVE_HELP_ID}" class="visually-hidden">
+          Para mover la tarjeta enfocada usa Alt más las flechas: izquierda y derecha cambian de
+          columna, arriba y abajo cambian el orden.
+        </p>
+        <div class="app-page" data-slot="board" tabindex="-1"></div>
+        <footer class="app-footer">
+          <details class="shortcuts-help">
+            <summary>Atajos de teclado</summary>
+            <dl class="shortcuts-list">
+              <dt><kbd>N</kbd></dt><dd>Nueva tarjeta</dd>
+              <dt><kbd>/</kbd></dt><dd>Buscar</dd>
+              <dt><kbd>Ctrl</kbd> + <kbd>Z</kbd></dt><dd>Deshacer</dd>
+              <dt><kbd>Ctrl</kbd> + <kbd>Y</kbd> o <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></dt><dd>Rehacer</dd>
+              <dt><kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>Mover la tarjeta enfocada de columna</dd>
+              <dt><kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Reordenar la tarjeta enfocada</dd>
+              <dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Paleta de comandos (Ctrl+K)</dd>
+              <dt><kbd>Ctrl</kbd> + <kbd>A</kbd></dt><dd>Seleccionar todas las tarjetas visibles</dd>
+              <dt><kbd>Esc</kbd></dt><dd>Cerrar diálogos o limpiar la selección</dd>
+            </dl>
+          </details>
+        </footer>
+      </div>
     </div>
   `);
+  const shell = requireElement<HTMLElement>(frame, '.app-shell');
+  const sidebarSlot = requireElement<HTMLElement>(frame, '[data-slot="sidebar"]');
+  const topbar = requireElement<HTMLElement>(frame, '[data-slot="topbar"]');
   const outlet = requireElement<HTMLElement>(shell, '[data-slot="board"]');
   const accountBar = options.account === undefined ? null : render(html`<div class="app-account"></div>`);
   if (accountBar !== null && options.account !== undefined) {
@@ -49,8 +61,13 @@ export function MainLayout(options: MainLayoutOptions = {}): MainLayoutHandle {
     shell.prepend(accountBar);
   }
   return {
-    element: shell,
+    element: frame,
+    main: shell,
     outlet,
-    mountHeader: (header) => (accountBar === null ? shell.prepend(header) : accountBar.after(header)),
+    mountHeader: (header) => topbar.after(header),
+    mountNavigation: ({ sidebar, toggle, breadcrumb }) => {
+      sidebarSlot.replaceChildren(sidebar);
+      topbar.replaceChildren(toggle, breadcrumb);
+    },
   };
 }

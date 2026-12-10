@@ -10,6 +10,8 @@ import { HomePage } from '../pages/HomePage.ts';
 import { NotFoundPage } from '../pages/NotFoundPage.ts';
 import { AccountMenu } from '../components/account/AccountMenu.ts';
 import { MainLayout } from '../layouts/MainLayout.ts';
+import { Breadcrumb, breadcrumbTrail } from '../components/navigation/Breadcrumb.ts';
+import { createSidebar } from '../components/navigation/Sidebar.ts';
 import { VIEW_ROUTES, createRouter, viewHash } from './router.ts';
 import type { ResolvedRoute, RouteChange } from './router.ts';
 import { createBulkBar } from '../components/board/BulkBar.ts';
@@ -33,12 +35,14 @@ import type { ToastType } from '../components/ui/Toast.ts';
 import { Toolbar } from '../components/board/Toolbar.ts';
 import { listRows } from '../stores/index.ts';
 import type { BoardStore } from '../stores/index.ts';
-import type { ViewMode } from '../services/ports.ts';
+import type { SidebarPersistence, ViewMode } from '../services/ports.ts';
 import type { Task } from '../domain/index.ts';
 import { requireElement } from '../lib/utils/dom.ts';
 import { rememberFocus } from '../lib/utils/focus.ts';
 
 export interface AppOptions {
+  /** Where the sidebar's collapsed state is remembered; omit to keep it in memory only. */
+  readonly sidebar?: SidebarPersistence;
   /** Signed-in account shown in the header; omit for a header without account bar. */
   readonly account?: {
     readonly email: string;
@@ -82,6 +86,14 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   });
 
   const onNotify = (message: string, type?: ToastType) => toast.show(message, type);
+  const sidebar = createSidebar({
+    store,
+    onOpenBoard: (boardId) => openBoard(boardId),
+    onNewBoard: () => newBoardDialog.open(),
+    ...(options.sidebar === undefined ? {} : { preference: options.sidebar }),
+  });
+  const breadcrumb = Breadcrumb();
+  layout.mountNavigation({ sidebar: sidebar.element, toggle: sidebar.toggle, breadcrumb: breadcrumb.element });
   const boardManager = BoardManager({ store, confirm: confirmModal.open, onNotify });
   const newBoardDialog = createNewBoardDialog({
     store,
@@ -228,8 +240,8 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   });
 
   layout.mountHeader(toolbar.element);
+  layout.main.append(bulkBar.element);
   shell.append(
-    bulkBar.element,
     palette.element,
     taskModal.element,
     boardManager.element,
@@ -285,6 +297,10 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     renders += 1;
     document.documentElement.dataset.theme = store.getTheme();
     toolbar.sync();
+    sidebar.sync(route);
+    breadcrumb.sync(
+      route === null ? [] : breadcrumbTrail(route, store.getBoards().find((b) => b.id === store.getActiveBoardId())?.name ?? ''),
+    );
     // the toolbar (search, filters, view switcher) belongs to a board; the dashboard has none
     toolbar.element.hidden = route?.kind === 'home';
     const restoreFocus = boardContainer.contains(document.activeElement) ? rememberFocus() : null;

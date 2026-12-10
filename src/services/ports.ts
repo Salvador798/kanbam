@@ -27,6 +27,12 @@ export interface ThemePersistence {
   save(theme: Theme): void;
 }
 
+/** Sidebar preference port (per device, outside the domain). */
+export interface SidebarPersistence {
+  loadCollapsed(): boolean;
+  saveCollapsed(collapsed: boolean): void;
+}
+
 /** One atomic write-behind commit (coalesced by the store's serial queue). */
 export interface PersistChange {
   readonly putBoards: readonly Board[];
