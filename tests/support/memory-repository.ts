@@ -2,7 +2,8 @@
 import type { PersistChange, PortError, WorkspacePersistence } from '../../src/services/ports.ts';
 import type { BoardEvent } from '../../src/domain/events.ts';
 import type { Board, Workspace } from '../../src/domain/model.ts';
-import { findStaleBoardId, nextBoardOrder, STALE_MESSAGE } from '../../src/services/persistence/persist-rules.ts';
+import { STALE_MESSAGE } from '../../src/domain/index.ts';
+import { findStaleBoardId, nextBoardOrder } from './persist-rules.ts';
 import { err, ok } from '../../src/services/persistence/result.ts';
 
 export interface MemoryWorkspaceRepositoryOptions {

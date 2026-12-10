@@ -1,7 +1,5 @@
-// Pure rules shared by every WorkspacePersistence adapter.
-import type { PersistChange } from '../ports.ts';
-
-export const STALE_MESSAGE = 'Datos modificados en otra pestaña; recarga.';
+// Stale-write and ordering rules mirrored by the in-memory repository test double.
+import type { PersistChange } from '../../src/services/ports.ts';
 
 /**
  * Stale-write guard (design §0.1). `storedRev` returns the persisted rev of a board, or

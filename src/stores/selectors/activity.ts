@@ -97,7 +97,7 @@ export function describeEvent(event: BoardEvent, lookup: ActivityLookup): string
   }
 }
 
-export interface ActivityGroup {
+interface ActivityGroup {
   readonly label: string;
   readonly items: readonly BoardEvent[];
 }

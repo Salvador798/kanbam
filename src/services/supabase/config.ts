@@ -8,7 +8,7 @@ export interface SupabaseConfig {
   readonly publishableKey: string;
 }
 
-export interface SupabaseEnv {
+interface SupabaseEnv {
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string;
 }

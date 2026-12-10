@@ -6,7 +6,7 @@ import type { StorageAdapter } from '../storage.ts';
 import type { BoardEvent } from '../../domain/events.ts';
 import type { Board, Ctx, Result } from '../../domain/model.ts';
 import { isBoard, isBoardEvent, sanitizeBoard, sanitizeEvent } from '../persistence/guards-v3.ts';
-import { STALE_MESSAGE } from '../persistence/persist-rules.ts';
+import { STALE_MESSAGE } from '../../domain/persistence-rules.ts';
 import { err, ok } from '../persistence/result.ts';
 import { createSeedWorkspace } from '../persistence/seed.ts';
 import { resolveDefaultStorage } from '../storage.ts';

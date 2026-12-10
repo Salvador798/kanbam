@@ -131,3 +131,5 @@ export {
 
 export { diffBoard } from './events.ts';
 export type { BoardEvent, EventOrigin } from './events.ts';
+
+export { STALE_MESSAGE } from './persistence-rules.ts';

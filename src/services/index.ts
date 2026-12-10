@@ -23,7 +23,6 @@ export {
 export type { ExportedWorkspaceEnvelope, ImportedWorkspace } from './persistence/serialization.ts';
 
 export { createSeedWorkspace } from './persistence/seed.ts';
-export { STALE_MESSAGE } from './persistence/persist-rules.ts';
 
 export { createLocalStorageThemeRepository } from './theme.ts';
 export type { ThemeRepository } from './theme.ts';

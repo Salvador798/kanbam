@@ -1,5 +1,6 @@
 import {
   LABEL_COLORS,
+  STALE_MESSAGE,
   addBoard,
   addColumn,
   addComment,
@@ -89,8 +90,6 @@ export interface StoreError {
 }
 
 export type StoreResult = Result<void, StoreError>;
-
-export const STALE_MESSAGE = 'Datos modificados en otra pestaña; recarga.';
 
 export interface BoardStoreDeps {
   /** Workspace obtained from `persistence.load()` before the store is created. */

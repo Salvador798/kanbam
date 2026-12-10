@@ -1,4 +1,5 @@
-export { STALE_MESSAGE, createBoardStore } from './board-store.ts';
+export { STALE_MESSAGE } from '../domain/index.ts';
+export { createBoardStore } from './board-store.ts';
 export type {
   BoardStore,
   BoardStoreDeps,
