@@ -298,6 +298,10 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     document.documentElement.dataset.theme = store.getTheme();
     toolbar.sync();
     sidebar.sync(route);
+    // the sidebar lives only on the dashboard; leaving it also closes the off-canvas panel
+    const onHome = route === null || route.kind === 'home';
+    if (!onHome) sidebar.dismiss();
+    layout.setSidebarVisible(onHome);
     breadcrumb.sync(
       route === null ? [] : breadcrumbTrail(route, store.getBoards().find((b) => b.id === store.getActiveBoardId())?.name ?? ''),
     );

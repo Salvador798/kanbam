@@ -1,6 +1,6 @@
-import { HOME_HASH, VIEW_ROUTES, viewHash } from '../../app/router.ts';
+import { HOME_HASH, viewHash } from '../../app/router.ts';
 import type { ResolvedRoute } from '../../app/router.ts';
-import type { ViewMode, SidebarPersistence } from '../../services/ports.ts';
+import type { SidebarPersistence } from '../../services/ports.ts';
 import type { Board } from '../../domain/index.ts';
 import type { BoardStore } from '../../stores/index.ts';
 import { html, on, render, renderFragment, type Template } from '../../lib/html.ts';
@@ -23,11 +23,12 @@ export interface SidebarHandle {
   readonly toggle: HTMLButtonElement;
   /** Re-renders the links for the current route and store state. */
   sync(route: ResolvedRoute | null): void;
+  /** Closes the off-canvas panel (narrow screens) so it cannot reappear open later. */
+  dismiss(): void;
 }
 
 const SIDEBAR_ID = 'app-sidebar';
 const NARROW_QUERY = '(max-width: 719px)';
-const VIEWS = Object.keys(VIEW_ROUTES) as ViewMode[];
 
 const defaultIsNarrow = (): boolean => globalThis.matchMedia?.(NARROW_QUERY).matches ?? false;
 
@@ -59,7 +60,6 @@ export function createSidebar({
           <h2 class="sidebar-heading" id="sidebar-boards-title">Tableros</h2>
           <ul class="sidebar-list" data-role="boards" aria-labelledby="sidebar-boards-title"></ul>
           <button type="button" class="btn btn-ghost sidebar-new" data-action="new-board">Nuevo tablero</button>
-          <div data-role="views"></div>
         </nav>
       </aside>
     </div>
@@ -74,7 +74,6 @@ export function createSidebar({
   `);
   const homeList = requireElement<HTMLElement>(shell, '[data-role="home"]');
   const boardList = requireElement<HTMLElement>(shell, '[data-role="boards"]');
-  const viewsHost = requireElement<HTMLElement>(shell, '[data-role="views"]');
 
   let expanded = isNarrow() ? false : !(preference?.loadCollapsed() ?? false);
 
@@ -124,18 +123,7 @@ export function createSidebar({
       boardList.replaceChildren(
         renderFragment(html`${store.getBoards().map((board) => boardLink(board, board.id === activeId))}`),
       );
-      viewsHost.replaceChildren(
-        route?.kind === 'view'
-          ? renderFragment(html`
-              <h2 class="sidebar-heading" id="sidebar-views-title">Vistas</h2>
-              <ul class="sidebar-list" aria-labelledby="sidebar-views-title">
-                ${VIEWS.map((view) =>
-                  link(VIEW_ROUTES[view].title, viewHash(view), route.view === view),
-                )}
-              </ul>
-            `)
-          : renderFragment(html``),
-      );
     },
+    dismiss: closeOffCanvas,
   };
 }

@@ -67,11 +67,20 @@ describe('Sidebar navigation', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it('lists the four views for the active board and marks the current one', () => {
-    const { sidebar, links } = mount({ route: { kind: 'view', view: 'calendar' } });
-    expect(links()).toEqual(['Inicio', 'Test board', 'Tablero', 'Lista', 'Calendario', 'Métricas']);
-    expect(sidebar.element.querySelector('a[href="#/calendario"]')?.getAttribute('aria-current')).toBe('page');
-    expect(sidebar.element.querySelector('a[href="#/"]')?.hasAttribute('aria-current')).toBe(false);
+  it('lists Inicio and the boards, without a views section', () => {
+    const { sidebar, links } = mount({ route: { kind: 'home' } });
+    expect(links()).toEqual(['Inicio', 'Test board']);
+    expect(sidebar.element.textContent).not.toContain('Vistas');
+    expect(sidebar.element.querySelector('a[href="#/"]')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('dismiss closes the off-canvas panel on narrow screens', () => {
+    const { sidebar } = mount({ narrow: true });
+    sidebar.toggle.click();
+    expect(sidebar.element.hidden).toBe(false);
+    sidebar.dismiss();
+    expect(sidebar.element.hidden).toBe(true);
+    expect(sidebar.toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('escapes board names', () => {

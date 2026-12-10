@@ -39,12 +39,42 @@ describe('App navigation chrome', () => {
     expect(crumbs(app)).toEqual(['Inicio', 'Renombrado', 'Métricas']);
   });
 
-  it('renders the sidebar with the boards and the views of the shown board', () => {
-    const { app } = mount('#/calendario');
+  it('renders the sidebar with Inicio and the boards on the dashboard only', () => {
+    const { app } = mount('#/');
     const nav = app.querySelector('nav[aria-label="Navegación principal"]');
     expect(nav?.querySelector('a[href="#/"]')?.textContent).toBe('Inicio');
     expect(nav?.querySelector('a[data-board-id][aria-current="true"]')?.textContent).toBe('Test board');
-    expect(nav?.querySelector('a[href="#/calendario"]')?.getAttribute('aria-current')).toBe('page');
+    expect(nav?.querySelector('a[href="#/calendario"]')).toBeNull();
+    expect(app.querySelector('.app-back')).toBeNull();
+  });
+
+  it.each(['#/tablero', '#/lista', '#/calendario', '#/metricas'])(
+    'has no sidebar or toggle on %s, only a "Volver al inicio" link to the dashboard',
+    (hash) => {
+      const { app } = mount(hash);
+      expect(app.querySelector('nav[aria-label="Navegación principal"]')).toBeNull();
+      expect(app.querySelector('.sidebar-shell')).toBeNull();
+      expect(app.querySelector('.sidebar-toggle')).toBeNull();
+      const back = app.querySelector<HTMLAnchorElement>('.app-topbar a[aria-label="Volver al inicio"]');
+      expect(back?.getAttribute('href')).toBe('#/');
+      expect(app.querySelector('.app-topbar')?.firstElementChild).toBe(back);
+    },
+  );
+
+  it('removes the sidebar when leaving home and restores it when coming back', () => {
+    const { app } = mount('#/');
+    const go = (hash: string) => {
+      window.location.hash = hash;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    };
+    expect(app.querySelector('.sidebar-toggle')).not.toBeNull();
+    go('#/lista');
+    expect(app.querySelector('.sidebar-shell')).toBeNull();
+    expect(app.querySelector('.sidebar-toggle')).toBeNull();
+    go('#/');
+    expect(app.querySelector('.sidebar-shell')).not.toBeNull();
+    expect(app.querySelector('.sidebar-toggle')).not.toBeNull();
+    expect(app.querySelector('.app-back')).toBeNull();
   });
 
   it('switches board from the sidebar and lands on the board view', () => {
@@ -57,7 +87,7 @@ describe('App navigation chrome', () => {
   });
 
   it('opens the new board modal from the sidebar', () => {
-    const { app } = mount('#/lista');
+    const { app } = mount('#/');
     const button = Array.from(app.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(
       (candidate) => candidate.textContent === 'Nuevo tablero',
     );

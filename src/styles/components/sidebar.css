@@ -158,3 +158,23 @@
     background-color: var(--overlay);
   }
 }
+
+.app-back {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  color: var(--cobalt);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+}
+
+/* without a sidebar the shell takes the whole width */
+.app-frame-no-sidebar > .app-shell {
+  flex: 1 1 100%;
+  width: 100%;
+}

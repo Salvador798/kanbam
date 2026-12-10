@@ -1,4 +1,5 @@
 import { MOVE_HELP_ID } from '../components/board/TaskCard.ts';
+import { HOME_HASH } from '../app/router.ts';
 import { html, render } from '../lib/html.ts';
 import { requireElement } from '../lib/utils/dom.ts';
 
@@ -13,6 +14,8 @@ export interface MainLayoutHandle {
   mountHeader(header: HTMLElement): void;
   /** Places the sidebar beside the page and its toggle and the breadcrumb in the top bar. */
   mountNavigation(navigation: { sidebar: HTMLElement; toggle: HTMLElement; breadcrumb: HTMLElement }): void;
+  /** Home shows the sidebar and its toggle; every other route removes both and offers "Volver al inicio". */
+  setSidebarVisible(visible: boolean): void;
 }
 
 export interface MainLayoutOptions {
@@ -60,14 +63,30 @@ export function MainLayout(options: MainLayoutOptions = {}): MainLayoutHandle {
     accountBar.append(options.account);
     shell.prepend(accountBar);
   }
+  const backLink = render<HTMLAnchorElement>(
+    html`<a class="app-back" href="${HOME_HASH}" aria-label="Volver al inicio"><span aria-hidden="true">←</span> Inicio</a>`,
+  );
+  let navigation: { sidebar: HTMLElement; toggle: HTMLElement; breadcrumb: HTMLElement } | null = null;
+  const place = (visible: boolean): void => {
+    if (navigation === null) return;
+    frame.classList.toggle('app-frame-no-sidebar', !visible);
+    if (visible) {
+      sidebarSlot.replaceChildren(navigation.sidebar);
+      topbar.replaceChildren(navigation.toggle, navigation.breadcrumb);
+    } else {
+      sidebarSlot.replaceChildren();
+      topbar.replaceChildren(backLink, navigation.breadcrumb);
+    }
+  };
   return {
     element: frame,
     main: shell,
     outlet,
     mountHeader: (header) => topbar.after(header),
-    mountNavigation: ({ sidebar, toggle, breadcrumb }) => {
-      sidebarSlot.replaceChildren(sidebar);
-      topbar.replaceChildren(toggle, breadcrumb);
+    mountNavigation: (next) => {
+      navigation = next;
+      place(true);
     },
+    setSidebarVisible: place,
   };
 }
