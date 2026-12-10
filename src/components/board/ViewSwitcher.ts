@@ -2,7 +2,7 @@ import type { ViewMode } from '../../services/ports.ts';
 import { html, on, render } from '../../lib/html.ts';
 
 export interface ViewSwitcherProps {
-  /** Shown view, or null when none is (e.g. the not-found page): nothing is checked then. */
+  /** Shown view, or null when none is (before the router has resolved one): nothing is checked then. */
   readonly getView: () => ViewMode | null;
   /** Asks the router to show a view; the url is the source of truth. */
   readonly onSelect: (view: ViewMode) => void;

@@ -5,9 +5,7 @@ export interface AuthState {
   readonly user: AuthUser | null;
   /** Last failure of an action, as a user-facing message. */
   readonly error: string | null;
-  /** Informational message (e.g. "check your email to confirm"). */
-  readonly notice: string | null;
-  /** True while a sign-in / sign-up / sign-out request is running. */
+  /** True while a sign-in / sign-out request is running. */
   readonly pending: boolean;
 }
 
@@ -18,20 +16,13 @@ export interface AuthStore {
   subscribe(listener: AuthListener): () => void;
   /** Resolves the initial session and follows later session changes. Idempotent. */
   start(): Promise<void>;
-  signIn(email: string, password: string): Promise<void>;
-  signUp(email: string, password: string): Promise<void>;
-  signOut(): Promise<void>;
-  /** Starts the portfolio demo with an isolated anonymous account; a failure leaves a notice. */
+  /** Gives the visitor an isolated anonymous account; a failure leaves `error` and stays signed out. */
   signInAnonymously(): Promise<void>;
-  clearMessages(): void;
+  signOut(): Promise<void>;
   dispose(): void;
 }
 
-export const CONFIRM_EMAIL_NOTICE = 'Cuenta creada. Revisa tu correo para confirmar tu cuenta e inicia sesión.';
-
-export const DEMO_UNAVAILABLE_NOTICE = 'La demo no está disponible ahora. Inicia sesión o crea una cuenta.';
-
-const INITIAL: AuthState = { status: 'loading', user: null, error: null, notice: null, pending: false };
+const INITIAL: AuthState = { status: 'loading', user: null, error: null, pending: false };
 
 export function createAuthStore(service: AuthService): AuthStore {
   let state: AuthState = INITIAL;
@@ -49,15 +40,9 @@ export function createAuthStore(service: AuthService): AuthStore {
       if (state.status !== 'signed-out') set({ status: 'signed-out', user: null });
       return;
     }
-    if (state.status === 'signed-in' && state.user?.id === user.id && state.user.email === user.email && state.user.isAnonymous === user.isAnonymous) return;
-    set({ status: 'signed-in', user, error: null, notice: null });
+    if (state.status === 'signed-in' && state.user?.id === user.id) return;
+    set({ status: 'signed-in', user, error: null });
   };
-
-  async function run(action: () => Promise<{ ok: boolean; error?: { message: string } }>): Promise<void> {
-    set({ pending: true, error: null, notice: null });
-    const result = await action();
-    set({ pending: false, ...(result.ok ? {} : { error: result.error?.message ?? null }) });
-  }
 
   return {
     getState: () => state,
@@ -77,39 +62,21 @@ export function createAuthStore(service: AuthService): AuthStore {
       })();
       return started;
     },
-    signIn: (email, password) =>
-      run(async () => {
-        const result = await service.signIn(email, password);
-        if (result.ok) applyUser(result.value);
-        return result;
-      }),
-    signUp: (email, password) =>
-      run(async () => {
-        const result = await service.signUp(email, password);
-        if (!result.ok) return result;
-        if (result.value.kind === 'signed-in') applyUser(result.value.user);
-        else set({ notice: CONFIRM_EMAIL_NOTICE });
-        return { ok: true };
-      }),
-    signOut: () =>
-      run(async () => {
-        const result = await service.signOut();
-        if (result.ok) applyUser(null);
-        return result;
-      }),
     async signInAnonymously() {
-      set({ pending: true, error: null, notice: null });
+      set({ pending: true, error: null });
       const result = await service.signInAnonymously();
       if (result.ok) {
         applyUser(result.value);
         set({ pending: false });
       } else {
-        // not an error of the visitor's: a non-blocking notice next to the normal login
-        set({ pending: false, notice: DEMO_UNAVAILABLE_NOTICE });
+        set({ pending: false, error: result.error.message });
       }
     },
-    clearMessages() {
-      if (state.error !== null || state.notice !== null) set({ error: null, notice: null });
+    async signOut() {
+      set({ pending: true, error: null });
+      const result = await service.signOut();
+      if (result.ok) applyUser(null);
+      set({ pending: false, ...(result.ok ? {} : { error: result.error.message }) });
     },
     dispose() {
       unsubscribeAuth?.();

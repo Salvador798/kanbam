@@ -6,14 +6,8 @@ import {
   setupMoveControls,
 } from '../lib/interaction/index.ts';
 import { BoardPage } from '../pages/BoardPage.ts';
-import { HomePage } from '../pages/HomePage.ts';
-import { NotFoundPage } from '../pages/NotFoundPage.ts';
-import { AccountMenu } from '../components/account/AccountMenu.ts';
 import { MainLayout } from '../layouts/MainLayout.ts';
-import { DemoBanner } from '../components/account/DemoBanner.ts';
-import { Breadcrumb, breadcrumbTrail } from '../components/navigation/Breadcrumb.ts';
-import { createSidebar } from '../components/navigation/Sidebar.ts';
-import { VIEW_ROUTES, createRouter, viewHash } from './router.ts';
+import { VIEW_ROUTES, createRouter } from './router.ts';
 import type { ResolvedRoute, RouteChange } from './router.ts';
 import { createBulkBar } from '../components/board/BulkBar.ts';
 import { CalendarPage, createCalendarCursor } from '../pages/CalendarPage.ts';
@@ -22,7 +16,6 @@ import { ListPage } from '../pages/ListPage.ts';
 import { MetricsPage } from '../pages/MetricsPage.ts';
 import type { RangeOption } from '../components/charts/map.ts';
 import { BoardManager } from '../components/management/BoardManager.ts';
-import { createNewBoardDialog } from '../components/management/NewBoardDialog.ts';
 import { ColumnEditor } from '../components/management/ColumnEditor.ts';
 import { LabelManager } from '../components/management/LabelManager.ts';
 import { createArchiveDialog } from '../components/management/ArchiveDialog.ts';
@@ -33,34 +26,21 @@ import { createToast } from '../components/ui/Toast.ts';
 import type { ToastType } from '../components/ui/Toast.ts';
 import { Toolbar } from '../components/board/Toolbar.ts';
 import type { BoardStore } from '../stores/index.ts';
-import type { SidebarPersistence, ViewMode } from '../services/ports.ts';
+import type { ViewMode } from '../services/ports.ts';
 import type { Task } from '../domain/index.ts';
 import { requireElement } from '../lib/utils/dom.ts';
 import { rememberFocus } from '../lib/utils/focus.ts';
 
-const DEMO_LABEL = 'Modo demo';
-
 export interface AppOptions {
-  /** Where the sidebar's collapsed state is remembered; omit to keep it in memory only. */
-  readonly sidebar?: SidebarPersistence;
-  /** Signed-in account shown in the header; omit for a header without account bar. */
-  readonly account?: {
-    readonly email: string;
-    /** Present for anonymous demo visitors: board-only frame, demo banner and "Modo demo" label. */
-    readonly demo?: {
-      /** Leaves the demo for the normal login. */
-      readonly signIn: () => Promise<void>;
-      /** Starts over with a fresh anonymous account (the caller shows the progress). */
-      readonly restart: () => Promise<void>;
-    };
-    /** Ends the session; resolves with a user-facing message when it failed. */
-    readonly signOut: () => Promise<{ readonly error: string | null }>;
-  };
+  /**
+   * Replaces the visitor's data with a fresh seeded workspace (new anonymous session); the caller shows the
+   * progress. Omit it and the toolbar offers no such action.
+   */
+  readonly onResetData?: () => Promise<void>;
 }
 
 export interface AppHandle {
   readonly element: HTMLElement;
-  setAccountEmail(email: string): void;
   /** Removes every listener the app registered (router, shortcuts, store subscription). */
   dispose(): void;
 }
@@ -70,18 +50,7 @@ export function App(store: BoardStore, options: AppOptions = {}): HTMLElement {
 }
 
 export function createApp(store: BoardStore, options: AppOptions = {}): AppHandle {
-  const demo = options.account?.demo;
-  const accountMenu =
-    options.account === undefined
-      ? null
-      : AccountMenu({
-          email: demo === undefined ? options.account.email : DEMO_LABEL,
-          onSignOut: () => requestSignOut(),
-        });
-  const layout = MainLayout({
-    ...(accountMenu === null ? {} : { account: accountMenu.element }),
-    ...(demo === undefined ? {} : { boardOnly: true }),
-  });
+  const layout = MainLayout();
   const shell = layout.element;
   const boardContainer = layout.outlet;
   boardContainer.setAttribute('data-shortcut-collection', '');
@@ -100,22 +69,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   });
 
   const onNotify = (message: string, type?: ToastType) => toast.show(message, type);
-  const sidebar = createSidebar({
-    store,
-    onOpenBoard: (boardId) => openBoard(boardId),
-    onNewBoard: () => newBoardDialog.open(),
-    ...(options.sidebar === undefined ? {} : { preference: options.sidebar }),
-  });
-  const breadcrumb = Breadcrumb();
-  layout.mountNavigation({ sidebar: sidebar.element, toggle: sidebar.toggle, breadcrumb: breadcrumb.element });
   const boardManager = BoardManager({ store, confirm: confirmModal.open, onNotify });
-  const newBoardDialog = createNewBoardDialog({
-    store,
-    onCreated: (boardId) => {
-      openBoard(boardId);
-      toast.show('Tablero creado.', 'success');
-    },
-  });
   const columnEditor = ColumnEditor({ store, onNotify });
   const labelManager = LabelManager({ store, confirm: confirmModal.open, onNotify });
   const taskDetail = createTaskDetail({
@@ -127,40 +81,15 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   const archiveDialog = createArchiveDialog({ store, toast });
   const templateManager = createTemplateManager({ store, toast });
 
-  const handleRequestResetDemo = () => {
+  const handleRequestResetData = () => {
+    const { onResetData } = options;
+    if (onResetData === undefined) return;
     confirmModal.open({
-      title: 'Restaurar tablero demo',
-      message: 'Se reemplazarán las tarjetas actuales por las de ejemplo.',
-      confirmText: 'Restaurar',
+      title: 'Restablecer datos de ejemplo',
+      message: 'Se descartarán tus tableros y tarjetas y empezarás de nuevo con los datos de ejemplo.',
+      confirmText: 'Restablecer',
       tone: 'primary',
-      onConfirm: () => {
-        const result = store.resetDemo();
-        if (result.ok) {
-          toast.show('Demo restaurada.', 'info');
-        } else {
-          toast.show(result.error.message, 'error');
-        }
-      },
-    });
-  };
-
-  /** Saves pending changes first; with unsaved ones left, asks before ending the session. */
-  const requestSignOut = async (): Promise<void> => {
-    const account = options.account;
-    if (account === undefined) return;
-    const endSession = async (): Promise<void> => {
-      const { error } = await account.signOut();
-      if (error !== null) toast.show(error, 'error');
-    };
-    if (await store.flush()) {
-      await endSession();
-      return;
-    }
-    confirmModal.open({
-      title: 'Cerrar sesión',
-      message: 'Hay cambios sin guardar que se perderán. ¿Cerrar sesión de todos modos?',
-      confirmText: 'Cerrar sesión',
-      onConfirm: () => void endSession(),
+      onConfirm: () => void onResetData(),
     });
   };
 
@@ -170,9 +99,9 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   const toolbar = Toolbar({
     store,
     onNewTask: () => taskModal.openCreate(),
-    getView: () => (route?.kind === 'view' ? route.view : null),
+    getView: () => route?.view ?? null,
     onSelectView: (view) => router.navigate(view),
-    onRequestResetDemo: handleRequestResetDemo,
+    ...(options.onResetData === undefined ? {} : { onRequestResetData: handleRequestResetData }),
     onNotify,
     onManageBoards: () => boardManager.open(),
     onOpenColumns: () => columnEditor.open(),
@@ -193,27 +122,11 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   let metricsRange: RangeOption | undefined;
   let disposeMetrics: (() => void) | null = null;
 
-  if (demo !== undefined) {
-    const banner = DemoBanner({
-      onSignIn: () => demo.signIn(),
-      onRestart: () =>
-        confirmModal.open({
-          title: 'Reiniciar demo',
-          message: 'Se descartarán tus cambios y la demo volverá a empezar con los datos de ejemplo.',
-          confirmText: 'Reiniciar',
-          tone: 'primary',
-          onConfirm: () => void demo.restart(),
-        }),
-    });
-    layout.main.prepend(banner.element);
-  }
-
   layout.mountHeader(toolbar.element);
   layout.main.append(bulkBar.element);
   shell.append(
     taskModal.element,
     boardManager.element,
-    newBoardDialog.element,
     columnEditor.element,
     labelManager.element,
     taskDetail.element,
@@ -259,46 +172,21 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     });
   };
 
-  const showsView = (view: ViewMode): boolean => route?.kind === 'view' && route.view === view;
+  const showsView = (view: ViewMode): boolean => route?.view === view;
 
   const render = () => {
     renders += 1;
     document.documentElement.dataset.theme = store.getTheme();
     toolbar.sync();
-    sidebar.sync(route);
-    // the sidebar lives only on the dashboard; leaving it also closes the off-canvas panel
-    const onHome = demo === undefined && (route === null || route.kind === 'home');
-    if (!onHome) sidebar.dismiss();
-    layout.setSidebarVisible(onHome);
-    breadcrumb.sync(
-      route === null ? [] : breadcrumbTrail(route, store.getBoards().find((b) => b.id === store.getActiveBoardId())?.name ?? ''),
-    );
-    // the toolbar (search, filters, view switcher) belongs to a board; the dashboard has none
-    toolbar.element.hidden = route?.kind === 'home';
     const restoreFocus = boardContainer.contains(document.activeElement) ? rememberFocus() : null;
     const current = route;
-    boardContainer.dataset.view =
-      current?.kind === 'view' ? current.view : current?.kind === 'home' ? 'home' : 'not-found';
-    // metrics and not-found hold no cards: keyboard card shortcuts must not treat them as a collection
-    boardContainer.toggleAttribute(
-      'data-shortcut-collection',
-      current?.kind === 'view' && current.view !== 'metrics',
-    );
+    boardContainer.dataset.view = current?.view ?? '';
+    // metrics holds no cards: keyboard card shortcuts must not treat it as a collection
+    boardContainer.toggleAttribute('data-shortcut-collection', current !== null && current.view !== 'metrics');
     disposeMetrics?.();
     disposeMetrics = null;
     if (current === null) {
       boardContainer.replaceChildren();
-    } else if (current.kind === 'home') {
-      boardContainer.replaceChildren(
-        HomePage({
-          store,
-          onOpenBoard: openBoard,
-          onOpenCard: openCard,
-          onNewBoard: () => newBoardDialog.open(),
-        }),
-      );
-    } else if (current.kind === 'not-found') {
-      boardContainer.replaceChildren(NotFoundPage({ homeHash: viewHash('board') }));
     } else if (current.view === 'metrics') {
       const metrics = MetricsPage({
         store,
@@ -332,40 +220,17 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
 
   /** Moves focus to the page and announces it; the view switcher keeps focus for arrow-key navigation. */
   const announceArrival = (arrived: ResolvedRoute): void => {
-    const title =
-      arrived.kind === 'view'
-        ? `Vista: ${VIEW_ROUTES[arrived.view].title}`
-        : arrived.kind === 'home'
-          ? 'Inicio'
-          : 'Página no encontrada';
-    announcer.announce(title);
+    announcer.announce(`Vista: ${VIEW_ROUTES[arrived.view].title}`);
     if (toolbar.element.querySelector('.view-switcher')?.contains(document.activeElement)) return;
     boardContainer.focus({ preventScroll: true });
   };
 
-  /** Makes `boardId` the active board and shows it on the board view. */
-  function openBoard(boardId: string): void {
-    const result = store.switchBoard(boardId);
-    if (!result.ok) {
-      toast.show(result.error.message, 'error');
-      return;
-    }
-    router.navigate('board');
-  }
-
-  /** Shows the card's board and opens the card's detail on top of it. */
-  function openCard(boardId: string, taskId: string): void {
-    openBoard(boardId);
-    if (store.getActiveBoardId() === boardId) taskDetail.open(taskId);
-  }
-
   // the url is the source of truth: the store's active view (and its per-board "last view") follows it
   const router = createRouter({
-    demo: demo !== undefined,
     onRoute: (next: ResolvedRoute, change: RouteChange) => {
       route = next;
       const before = renders;
-      if (next.kind === 'view') store.setActiveView(next.view);
+      store.setActiveView(next.view);
       if (renders === before) render();
       if (change !== 'initial') announceArrival(next);
     },
@@ -417,7 +282,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       return;
     }
     // store-driven view changes (saved view, board switch) travel through the router
-    if (next.activeView !== previous.activeView && !showsView(next.activeView) && route?.kind !== 'home') {
+    if (next.activeView !== previous.activeView && !showsView(next.activeView)) {
       router.navigate(next.activeView);
       return;
     }
@@ -432,9 +297,6 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
 
   return {
     element: shell,
-    setAccountEmail: (email) => {
-      if (demo === undefined) accountMenu?.setEmail(email);
-    },
     dispose() {
       unbindShortcuts();
       unsubscribeStore();

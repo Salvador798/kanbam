@@ -23,36 +23,6 @@ function region(className: string, content: Block): HTMLElement {
   `);
 }
 
-/** Home dashboard shape: header with status line, board cards with a lane bar, and the due-date panels. */
-export function DashboardSkeleton(): HTMLElement {
-  return region(
-    'skeleton-dashboard',
-    html`
-      <div class="skeleton-header">${skeletonBlock('skeleton-title')}${skeletonBlock('skeleton-button')}</div>
-      ${skeletonBlock('skeleton-status')}
-      <div class="skeleton-home-columns">
-        <div class="skeleton-home-main">
-          ${skeletonBlock('skeleton-heading')}
-          <div class="skeleton-card-grid">
-            ${repeat(
-              4,
-              () => html`
-                <div class="skeleton-board-card" aria-hidden="true">
-                  ${skeletonBlock('skeleton-line')}${skeletonBlock('skeleton-lane')}${skeletonBlock('skeleton-line skeleton-line-short')}
-                </div>
-              `,
-            )}
-          </div>
-        </div>
-        <div class="skeleton-home-aside">
-          ${skeletonBlock('skeleton-heading')}
-          <div class="skeleton-rows">${repeat(4, () => skeletonBlock('skeleton-row'))}</div>
-        </div>
-      </div>
-    `,
-  );
-}
-
 /** Board view shape: toolbar bar and four columns with card placeholders. */
 export function BoardSkeleton(): HTMLElement {
   return region(
@@ -85,24 +55,10 @@ export function MetricsSkeleton(): HTMLElement {
   );
 }
 
-/** Sign-in card shape, for the session check. */
-export function LoginSkeleton(): HTMLElement {
-  return region(
-    'skeleton-login',
-    html`
-      ${skeletonBlock('skeleton-title')}
-      ${skeletonBlock('skeleton-field')}
-      ${skeletonBlock('skeleton-field')}
-      ${skeletonBlock('skeleton-button skeleton-button-wide')}
-    `,
-  );
-}
-
-/** App frame (sidebar column + main column) around a route-shaped skeleton. */
-export function FrameSkeleton(content: HTMLElement, withSidebar: boolean): HTMLElement {
+/** App frame around the board skeleton, shaped like the real one so nothing jumps when the board arrives. */
+export function FrameSkeleton(content: HTMLElement): HTMLElement {
   const frame = render(html`
-    <div class="app-frame ${withSidebar ? '' : 'app-frame-no-sidebar'}">
-      ${withSidebar ? html`<div class="app-sidebar-slot skeleton-sidebar" aria-hidden="true">${skeletonBlock('skeleton-sidebar-block')}</div>` : ''}
+    <div class="app-frame">
       <div class="app-shell"></div>
     </div>
   `);

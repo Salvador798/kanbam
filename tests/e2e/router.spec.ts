@@ -22,15 +22,13 @@ test('the back button returns to the previous view', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'Lista' })).toBeChecked();
 });
 
-test('an unknown route shows the not-found page with a link back', async ({ page }) => {
-  await page.goto('/#/nada');
-  await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
-  await page.getByRole('link', { name: 'Volver al tablero' }).click();
-  await expect(page).toHaveURL(/#\/tablero$/);
-  await expect(page.locator('.board')).toBeVisible();
-});
-
-test('no view is selected on the not-found page', async ({ page }) => {
-  await page.goto('/#/nada');
-  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+test.describe('routes that are not a view', () => {
+  for (const path of ['/#/nada', '/#/login', '/#/']) {
+    test(`${path} lands on the board`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page).toHaveURL(/#\/tablero$/);
+      await expect(page.getByRole('radio', { name: 'Tablero' })).toBeChecked();
+      await expect(page.locator('.board')).toBeVisible();
+    });
+  }
 });

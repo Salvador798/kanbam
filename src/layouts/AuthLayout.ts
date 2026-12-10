@@ -7,7 +7,7 @@ export interface AuthLayoutHandle {
   readonly outlet: HTMLElement;
 }
 
-/** Centered shell for screens shown before the board: sign-in, loading and configuration errors. */
+/** Centered shell for the screens shown instead of the board: configuration and session errors. */
 export function AuthLayout(): AuthLayoutHandle {
   const shell = render(html`
     <div class="auth-shell">

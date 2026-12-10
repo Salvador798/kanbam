@@ -1,4 +1,4 @@
-import type { AuthFailure, AuthService, AuthUser, SignUpOutcome } from '../../src/services/ports.ts';
+import type { AuthFailure, AuthService, AuthUser } from '../../src/services/ports.ts';
 import type { Result } from '../../src/domain/model.ts';
 
 export interface FakeAuth extends AuthService {
@@ -6,15 +6,15 @@ export interface FakeAuth extends AuthService {
   readonly calls: string[];
   next: {
     session: Result<AuthUser | null, AuthFailure>;
-    signIn: Result<AuthUser, AuthFailure>;
-    signUp: Result<SignUpOutcome, AuthFailure>;
     signOut: Result<void, AuthFailure>;
     anonymous: Result<AuthUser, AuthFailure>;
   };
 }
 
-export const ALICE: AuthUser = { id: 'u1', email: 'alice@example.com', isAnonymous: false };
-export const GUEST: AuthUser = { id: 'anon1', email: '', isAnonymous: true };
+/** A visitor that already has a session when the app opens. */
+export const RETURNING: AuthUser = { id: 'u1' };
+/** The visitor the next anonymous sign-in creates. */
+export const NEWCOMER: AuthUser = { id: 'anon1' };
 
 export function createFakeAuth(): FakeAuth {
   const listeners = new Set<(user: AuthUser | null) => void>();
@@ -23,21 +23,10 @@ export function createFakeAuth(): FakeAuth {
     calls,
     next: {
       session: { ok: true, value: null },
-      signIn: { ok: true, value: ALICE },
-      signUp: { ok: true, value: { kind: 'confirm-email' } },
       signOut: { ok: true, value: undefined },
-      // anonymous sign-ins are off by default so signed-out tests keep seeing the login screen
-      anonymous: { ok: false, error: { message: 'anonymous disabled' } },
+      anonymous: { ok: true, value: NEWCOMER },
     },
     getSession: () => Promise.resolve(fake.next.session),
-    signIn: (email) => {
-      calls.push(`signIn:${email}`);
-      return Promise.resolve(fake.next.signIn);
-    },
-    signUp: (email) => {
-      calls.push(`signUp:${email}`);
-      return Promise.resolve(fake.next.signUp);
-    },
     signOut: () => {
       calls.push('signOut');
       return Promise.resolve(fake.next.signOut);

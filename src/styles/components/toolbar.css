@@ -39,8 +39,8 @@
     }
   }
 
-  /* layout follows the space the toolbar really has (the sidebar takes width), not the viewport;
-     app-shell has 1.5rem side padding, so 672px/1131px match the old 720px/1179px viewport breakpoints */
+  /* layout follows the space the toolbar really has, not the viewport;
+     app-shell has 1.5rem side padding, so 672px/1131px match 720px/1179px viewport breakpoints */
   /* grid areas place items; DOM order is the mobile visual order (row 1 then row 2) */
   display: grid;
   grid-template-columns: auto minmax(0, 28rem) auto auto auto minmax(0, 1fr) auto auto;

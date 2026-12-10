@@ -1,10 +1,10 @@
 # Kanbam
 
-A Kanban app built with **vanilla TypeScript**: no UI framework, a small layered architecture, accessible by design, and backed by Supabase with per-user row-level security.
+A Kanban app built with **vanilla TypeScript**: no UI framework, a small layered architecture, accessible by design, and backed by Supabase with per-visitor row-level security.
 
 [![CI](https://github.com/Salvador798/kanbam/actions/workflows/ci.yml/badge.svg)](https://github.com/Salvador798/kanbam/actions/workflows/ci.yml)
 
-**[Live demo](DEPLOY_URL)** — opens straight into a demo board, no sign-up.
+**[Live demo](DEPLOY_URL)** — opens straight into your own board; there is no login or sign-up.
 
 ![Board, dark theme](assets/readme/board-dark.png)
 
@@ -27,16 +27,15 @@ A Kanban app built with **vanilla TypeScript**: no UI framework, a small layered
 - Board, list (sortable), calendar and metrics views, each on its own hash route.
 - Metrics: cumulative flow, cycle time, throughput and WIP aging charts, drawn as accessible SVG.
 
-**Dashboard**
-- Home page with a summary of your boards and their overdue / due-soon cards.
-
 **Accessibility**
 - Cards are focusable; `Alt` + arrow keys move them and each move is announced in an `aria-live` region.
 - Focus is restored after re-renders and moved to the page on route changes.
 - `prefers-reduced-motion` is respected; light and dark themes follow the system by default.
 
-**Demo mode**
-- A visitor without a session is signed in anonymously and lands on a seeded board. The demo is isolated per visitor, can be restarted, and can be left for the normal login.
+**Just the board**
+- The app opens straight into your own board: no login, no sign-up, no dashboard. Each visitor silently gets an isolated anonymous Supabase session and a seeded workspace of their own.
+- "Restablecer datos de ejemplo" in the "⋯" menu throws the workspace away and starts again with fresh sample data.
+- If the session cannot be opened (server unreachable or anonymous sign-ins disabled) the app says so and offers "Reintentar"; it never retries by itself.
 
 ## Why vanilla TypeScript
 
@@ -50,7 +49,7 @@ flowchart TD
   Stores --> Domain
   Stores --> Ports["services/ports.ts"]
   Ports -. implemented by .-> Supabase["Supabase adapters (Postgres + Auth)"]
-  Ports -. implemented by .-> Local["localStorage (theme, preferences, sidebar)"]
+  Ports -. implemented by .-> Local["localStorage (theme, preferences)"]
   Main["main.ts (composition root)"] --> Supabase
   Main --> Local
   Main --> Stores
@@ -66,8 +65,9 @@ flowchart TD
 
 ## Security
 
-- Row Level Security is enabled **and forced** on every table; policies filter by `user_id = auth.uid()`, so each user only sees their own rows.
-- Anonymous demo visitors are regular `authenticated` users under the same policies, so demo data is never shared.
+- Row Level Security is enabled **and forced** on every table; policies filter by `user_id = auth.uid()`, so each visitor only sees their own rows.
+- Every visitor is a regular `authenticated` user created with Supabase anonymous sign-ins, under the same policies, so data is never shared between visitors. There are no passwords or e-mail accounts to protect.
+- Anonymous users accumulate; `schema.sql` includes an optional cleanup section to prune stale ones.
 - Only the publishable key reaches the browser; the config parser rejects `sb_secret_` keys.
 - `.env*` files are git-ignored (only `.env.example` is tracked).
 - Writes go through transactional `kanbam_*` SQL functions; see [`schema.sql`](src/services/supabase/schema.sql).
@@ -76,14 +76,14 @@ flowchart TD
 
 - **Unit** (Vitest, node): domain, stores, selectors, services and contract tests.
 - **UI** (Vitest + happy-dom): components, pages and interaction helpers.
-- **End-to-end** (Playwright, desktop and mobile Chromium). It needs a real Supabase test account, so it is skipped unless `E2E_EMAIL` and `E2E_PASSWORD` are set.
+- **End-to-end** (Playwright, desktop and mobile Chromium). No test account is needed: every test opens the app and gets its own anonymous session. It does need a build with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` set and anonymous sign-ins enabled on that project.
 
-`pnpm test` currently runs **1019 tests in 81 files**. CI runs typecheck, tests and build on every push to `main` and every pull request.
+`pnpm test` currently runs **902 tests in 72 files**. CI runs typecheck, tests and build on every push to `main` and every pull request.
 
 ```bash
 pnpm test        # unit + UI
 pnpm typecheck
-E2E_EMAIL=... E2E_PASSWORD=... pnpm test:e2e   # after: pnpm test:e2e:install
+pnpm test:e2e    # after: pnpm test:e2e:install (needs the VITE_SUPABASE_* variables)
 ```
 
 ## Getting started
@@ -93,7 +93,7 @@ Requires Node.js and `pnpm`, plus a free [Supabase](https://supabase.com) projec
 1. `pnpm install`
 2. Copy `.env.example` to `.env.local` and fill in your project URL and publishable key.
 3. In the Supabase SQL editor, run [`src/services/supabase/schema.sql`](src/services/supabase/schema.sql) (idempotent).
-4. For the demo, enable **Authentication → Sign In / Providers → Allow anonymous sign-ins**.
+4. Enable **Authentication → Sign In / Providers → Allow anonymous sign-ins**. This is **required**: the app has no login screen and signs every visitor in anonymously, so without it the app only shows "No se pudo abrir el tablero".
 5. `pnpm dev`
 
 Other scripts: `pnpm build`, `pnpm preview`, `pnpm test:watch`, `pnpm screenshots` (captures the README images from a running build; set `BASE_URL`).
@@ -103,7 +103,7 @@ Other scripts: `pnpm build`, `pnpm preview`, `pnpm test:watch`, `pnpm screenshot
 1. Import the repository in Vercel.
 2. Framework preset **Vite**, build command `pnpm build`, output directory `dist` (also set in `vercel.json`).
 3. Add the environment variables listed in `.env.example` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`).
-4. In Supabase, go to **Authentication → URL configuration** and add the deployed URL to **Site URL** and **Redirect URLs**.
+4. Make sure anonymous sign-ins are enabled in the Supabase project (see Getting started).
 
 The router is hash-based (`#/tablero`), so no SPA rewrite rules are needed.
 
@@ -114,8 +114,8 @@ src/
 ├── main.ts        # composition root
 ├── app/           # bootstrap, App wiring, hash router
 ├── layouts/       # main layout
-├── pages/         # home, login, board, list, calendar, metrics, status pages
-├── components/    # account, board, charts, management, navigation, task, ui
+├── pages/         # board, list, calendar, metrics, status pages
+├── components/    # board, charts, management, task, ui
 ├── stores/        # board, auth, history, workspace loader, selectors/
 ├── services/      # ports.ts, supabase/ (adapters + SQL), theme, preferences
 ├── domain/        # pure types, validation and operations
