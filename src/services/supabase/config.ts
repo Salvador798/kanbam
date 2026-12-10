@@ -31,10 +31,35 @@ function parseHttpsUrl(raw: string | undefined): string | null {
   }
 }
 
+const JWT_SHAPE = /^[^.]+\.([^.]+)\.[^.]*$/;
+
+/** Reads the `role` claim of a legacy JWT key, or null when the payload cannot be decoded. */
+function readJwtRole(payloadSegment: string): string | null {
+  try {
+    const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')), (c) =>
+      c.charCodeAt(0),
+    );
+    const payload: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (typeof payload !== 'object' || payload === null) return null;
+    const role = (payload as { role?: unknown }).role;
+    return typeof role === 'string' ? role : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Misconfiguration guard, not a security check: the JWT signature cannot be verified client-side.
+ * A legacy JWT key is only accepted when it claims the `anon` role (service_role bypasses RLS).
+ */
 function parsePublishableKey(raw: string | undefined): string | null {
   const value = raw?.trim() ?? '';
   if (value === '') return null;
-  return SECRET_KEY_PREFIXES.some((prefix) => value.startsWith(prefix)) ? null : value;
+  if (SECRET_KEY_PREFIXES.some((prefix) => value.startsWith(prefix))) return null;
+  const jwt = JWT_SHAPE.exec(value);
+  if (jwt !== null && readJwtRole(jwt[1] ?? '') !== 'anon') return null;
+  return value;
 }
 
 export function parseSupabaseConfig(env: SupabaseEnv): SupabaseConfig | null {

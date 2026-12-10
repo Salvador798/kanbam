@@ -54,4 +54,33 @@ describe('parseSupabaseConfig', () => {
       parseSupabaseConfig({ VITE_SUPABASE_URL: URL_OK, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_abc' }),
     ).toBeNull();
   });
+
+  describe('legacy JWT keys', () => {
+    const b64url = (value: object | string): string =>
+      Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');
+    const jwt = (payload: object | string): string =>
+      `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url(payload)}.c2lnbmF0dXJl`;
+    const parse = (key: string) =>
+      parseSupabaseConfig({ VITE_SUPABASE_URL: URL_OK, VITE_SUPABASE_PUBLISHABLE_KEY: key });
+
+    it('accepts a JWT whose role is anon', () => {
+      const key = jwt({ iss: 'supabase', role: 'anon' });
+      expect(parse(key)).toEqual({ url: URL_OK, publishableKey: key });
+    });
+
+    it('rejects a service_role JWT', () => {
+      expect(parse(jwt({ iss: 'supabase', role: 'service_role' }))).toBeNull();
+    });
+
+    it('rejects a JWT with an unknown or missing role', () => {
+      expect(parse(jwt({ role: 'authenticated' }))).toBeNull();
+      expect(parse(jwt({ iss: 'supabase' }))).toBeNull();
+    });
+
+    it('rejects a malformed JWT', () => {
+      expect(parse(jwt('not json'))).toBeNull();
+      expect(parse(`${b64url({ alg: 'HS256' })}.%%%.sig`)).toBeNull();
+      expect(parse(jwt('null'))).toBeNull();
+    });
+  });
 });

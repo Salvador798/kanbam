@@ -4,13 +4,14 @@ A Kanban app built with **vanilla TypeScript**: no UI framework, a small layered
 
 [![CI](https://github.com/Salvador798/kanbam/actions/workflows/ci.yml/badge.svg)](https://github.com/Salvador798/kanbam/actions/workflows/ci.yml)
 
-**[Live demo](DEPLOY_URL)** — opens straight into your own board; there is no login or sign-up.
+**Live demo: [kanbam-xi.vercel.app](https://kanbam-xi.vercel.app)** — opens straight into your own board; there is no login or sign-up.
 
 ![Board, dark theme](assets/readme/board-dark.png)
 
-| Board, light theme | Board on mobile |
-| --- | --- |
-| ![Board, light theme](assets/readme/board-light.png) | ![Board on mobile](assets/readme/board-mobile.png) |
+<p>
+  <img src="assets/readme/board-light.png" alt="Board, light theme" width="70%">
+  <img src="assets/readme/board-mobile.png" alt="Board on mobile, dark theme" width="24%">
+</p>
 
 > The interface is in Spanish. The code, comments and docs are in English.
 
