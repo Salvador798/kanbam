@@ -1,8 +1,7 @@
 .app-shell {
   container: app / inline-size;
   width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
+  min-height: 100dvh;
   padding: max(1rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
     max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
   display: flex;

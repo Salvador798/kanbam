@@ -56,16 +56,18 @@ export function HomePage({ store, onOpenBoard, onNewBoard }: HomePageProps): HTM
         <h2 id="home-title">Inicio</h2>
         <button type="button" class="btn btn-primary" data-action="new-board">Nuevo tablero</button>
       </div>
-      <section class="home-section" aria-labelledby="home-boards-title">
-        <h3 id="home-boards-title">Tus tableros</h3>
-        <ul class="board-grid">${summaries.map(boardCard)}</ul>
-      </section>
-      <section class="home-section" aria-labelledby="home-due-title">
-        <h3 id="home-due-title">Vencen pronto</h3>
-        ${due.length === 0
-          ? html`<p class="home-empty">Nada vence en los próximos ${DUE_SOON_DAYS} días.</p>`
-          : html`<ul class="due-list">${due.map(dueItem)}</ul>`}
-      </section>
+      <div class="home-columns">
+        <section class="home-section" aria-labelledby="home-boards-title">
+          <h3 id="home-boards-title">Tus tableros</h3>
+          <ul class="board-grid">${summaries.map(boardCard)}</ul>
+        </section>
+        <section class="home-section" aria-labelledby="home-due-title">
+          <h3 id="home-due-title">Vencen pronto</h3>
+          ${due.length === 0
+            ? html`<p class="home-empty">Nada vence en los próximos ${DUE_SOON_DAYS} días.</p>`
+            : html`<ul class="due-list">${due.map(dueItem)}</ul>`}
+        </section>
+      </div>
     </section>
   `);
   on(page, {
