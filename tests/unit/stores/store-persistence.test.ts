@@ -4,6 +4,7 @@ import { addColumn } from '../../../src/domain/index.ts';
 import type { Board, Workspace } from '../../../src/domain/index.ts';
 import { labelColorForName } from '../../../src/domain/index.ts';
 import { ctx, emptyBoard, unwrapOk } from '../../support/v3.ts';
+import { createLocalStoragePreferences } from '../../../src/services/index.ts';
 import { NOW, buildBoard, createManualPersistence, createTestStore } from '../../support/store.ts';
 
 function twoBoards(): Workspace {
@@ -213,8 +214,9 @@ describe('persistence errors', () => {
 });
 
 describe('workspace boards and history', () => {
-  it('mutates the active board only and carries activeBoardId on a switch', async () => {
-    const { store, repository } = createTestStore([], { workspace: twoBoards() });
+  it('mutates the active board only and remembers the active board on a switch', async () => {
+    const preferences = createLocalStoragePreferences(null);
+    const { store, repository } = createTestStore([], { workspace: twoBoards(), preferences });
     expect(store.getBoard().name).toBe('Test board');
 
     expect(store.switchBoard('board-two').ok).toBe(true);
@@ -222,7 +224,7 @@ describe('workspace boards and history', () => {
     await store.flush();
 
     const snapshot = repository.snapshot().workspace;
-    expect(snapshot.activeBoardId).toBe('board-two');
+    expect(preferences.loadActiveBoardId()).toBe('board-two');
     expect(snapshot.boards.find((board) => board.id === 'board-two')?.tasks.map((task) => task.title)).toEqual([
       'B1',
       'En el segundo',

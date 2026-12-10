@@ -1,5 +1,7 @@
 import {
   LABEL_COLORS,
+  STALE_MESSAGE,
+  findRowViolation,
   addBoard,
   addColumn,
   addComment,
@@ -54,6 +56,7 @@ import type {
   LabelColor,
   LabelPatch,
   Result,
+  RowViolation,
   Task,
   TemplateInput,
   TemplatePatch,
@@ -90,10 +93,8 @@ export interface StoreError {
 
 export type StoreResult = Result<void, StoreError>;
 
-export const STALE_MESSAGE = 'Datos modificados en otra pestaña; recarga.';
-
 export interface BoardStoreDeps {
-  /** Workspace obtained from `persistence.load()` before the store is created. */
+  /** Workspace obtained from `loadWorkspace()` before the store is created. */
   readonly workspace: Workspace;
   readonly persistence: WorkspacePersistence;
   readonly themes: ThemePersistence;
@@ -280,6 +281,8 @@ export interface BoardStore {
 const OK: StoreResult = { ok: true, value: undefined };
 const TASK_NOT_FOUND = 'No se encontró la tarea solicitada.';
 const WRITE_FAILED_MESSAGE = 'No se pudieron guardar los cambios.';
+const TOO_LARGE: PortError = { code: 'QUOTA', message: 'El tablero es demasiado grande para guardarlo.' };
+const INVALID: PortError = { code: 'WRITE_FAILED', message: 'Los datos no son válidos y no se guardaron.' };
 
 type Message = DomainError | { readonly message: string };
 type Core = Pick<
@@ -448,30 +451,40 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
   };
 
   const toChange = (op: PendingChange): PersistChange => {
-    const putBoards = [...op.boards.values()];
     const expectedRevs: Record<string, number> = {};
-    for (const board of putBoards) {
-      const known = persistedRevs[board.id];
-      if (known !== undefined) expectedRevs[board.id] = known;
-    }
-    for (const id of op.deleteBoardIds) {
+    for (const id of [...op.boards.keys(), ...op.deleteBoardIds]) {
       const known = persistedRevs[id];
       if (known !== undefined) expectedRevs[id] = known;
     }
+    // a board deleted by this change is neither written nor given history
+    const deleted = new Set(op.deleteBoardIds);
     return {
-      putBoards,
+      putBoards: [...op.boards.values()].filter((board) => !deleted.has(board.id)),
       deleteBoardIds: op.deleteBoardIds,
-      events: op.events,
+      events: op.events.filter((event) => !deleted.has(event.boardId)),
       expectedRevs,
-      ...(op.activeBoardId === undefined ? {} : { activeBoardId: op.activeBoardId }),
     };
   };
 
+  /** Rejects a write the storage schema would refuse, before any network call. */
+  const rejection = (violation: RowViolation | null): Result<void, PortError> | null =>
+    violation === null ? null : { ok: false, error: violation === 'TOO_LARGE' ? TOO_LARGE : INVALID };
+
   const send = async (op: PendingOp): Promise<Result<void, PortError>> => {
     try {
-      return op.kind === 'change'
-        ? await deps.persistence.commit(toChange(op))
-        : await deps.persistence.replaceAll(op.workspace, op.events);
+      if (op.kind === 'change') {
+        const change = toChange(op);
+        return (
+          rejection(findRowViolation(change.putBoards, change.events)) ??
+          (await deps.persistence.commit(change))
+        );
+      }
+      const known = new Set(op.workspace.boards.map((board) => board.id));
+      const own = op.events.filter((event) => known.has(event.boardId));
+      return (
+        rejection(findRowViolation(op.workspace.boards, own)) ??
+        (await deps.persistence.replaceAll(op.workspace, own))
+      );
     } catch {
       return { ok: false, error: { code: 'WRITE_FAILED', message: WRITE_FAILED_MESSAGE } };
     }
@@ -480,8 +493,10 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
   const confirm = (op: PendingOp): void => {
     if (op.kind === 'replace') {
       persistedRevs = revsOf(op.workspace);
+      deps.preferences?.saveActiveBoardId(op.workspace.activeBoardId);
       return;
     }
+    if (op.activeBoardId !== undefined) deps.preferences?.saveActiveBoardId(op.activeBoardId);
     const next: Record<string, number> = {
       ...persistedRevs,
       ...Object.fromEntries([...op.boards.values()].map((board) => [board.id, board.rev])),

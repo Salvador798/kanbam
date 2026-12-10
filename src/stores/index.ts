@@ -1,4 +1,5 @@
-export { STALE_MESSAGE, createBoardStore } from './board-store.ts';
+export { STALE_MESSAGE } from '../domain/index.ts';
+export { createBoardStore } from './board-store.ts';
 export type {
   BoardStore,
   BoardStoreDeps,
@@ -9,6 +10,8 @@ export type {
   StoreResult,
   StoreState,
 } from './board-store.ts';
+export { loadWorkspace } from './workspace-loader.ts';
+export type { LoadWorkspaceDeps, LoadedWorkspace } from './workspace-loader.ts';
 export { createDebounced } from './debounce.ts';
 export type { Debounced, TimerApi } from './debounce.ts';
 export {

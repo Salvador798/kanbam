@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardEvent } from '../../../../src/domain/events.ts';
-import { createSeedWorkspace } from '../../../../src/services/persistence/seed.ts';
+import type { BoardEvent } from '../../../src/domain/events.ts';
+import { createSeedWorkspace } from '../../../src/domain/seed.ts';
 import {
   exportWorkspaceToJson,
   importWorkspaceFromJson,
-} from '../../../../src/services/persistence/serialization.ts';
-import { ctx } from '../../../support/v3.ts';
+} from '../../../src/domain/serialization.ts';
+import { ctx } from '../../support/v3.ts';
 
 const NOW = '2026-03-10T12:00:00.000Z';
 const seed = createSeedWorkspace(ctx(NOW), new Date(NOW));

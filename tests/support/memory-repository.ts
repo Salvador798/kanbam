@@ -1,9 +1,10 @@
 // In-memory WorkspacePersistence: starts from the workspace it is given; nothing survives a reload.
-import type { PersistChange, PortError, WorkspacePersistence } from '../../src/services/ports.ts';
+import type { PersistChange, PortError, StoredBoards, WorkspaceBundle, WorkspacePersistence } from '../../src/services/ports.ts';
 import type { BoardEvent } from '../../src/domain/events.ts';
 import type { Board, Workspace } from '../../src/domain/model.ts';
-import { findStaleBoardId, nextBoardOrder, STALE_MESSAGE } from '../../src/services/persistence/persist-rules.ts';
-import { err, ok } from '../../src/services/persistence/result.ts';
+import { STALE_MESSAGE } from '../../src/domain/index.ts';
+import { findStaleBoardId, nextBoardOrder } from './persist-rules.ts';
+import { err, ok } from '../../src/domain/result.ts';
 
 export interface MemoryWorkspaceRepositoryOptions {
   /** Data the repository starts from. */
@@ -13,6 +14,8 @@ export interface MemoryWorkspaceRepositoryOptions {
 export interface MemoryWorkspaceRepository extends WorkspacePersistence {
   /** Makes the next `commit` / `replaceAll` fail with this error (then resets). */
   failNext(error: PortError): void;
+  /** Test convenience, not part of the port: the stored workspace (active id comes from the data it was given). */
+  load(): Promise<{ workspace: Workspace }>;
   /** Every change accepted by `commit`, in order. */
   readonly commits: readonly PersistChange[];
   snapshot(): { readonly workspace: Workspace; readonly events: readonly BoardEvent[] };
@@ -61,6 +64,13 @@ export function createMemoryWorkspaceRepository(
     load() {
       return Promise.resolve({ workspace: currentWorkspace() });
     },
+    loadBoards(): Promise<StoredBoards> {
+      return Promise.resolve({ boards: currentWorkspace().boards, skipped: 0 });
+    },
+    seedWorkspace(bundle: WorkspaceBundle) {
+      if (boards.size === 0) adopt(bundle.workspace, bundle.events);
+      return Promise.resolve();
+    },
     commit(change) {
       const failure = takeFailure();
       if (failure !== null) return Promise.resolve(err(failure));
@@ -73,7 +83,6 @@ export function createMemoryWorkspaceRepository(
       change.putBoards.forEach((board) => boards.set(board.id, board));
       const deleted = new Set(change.deleteBoardIds);
       events = [...events.filter((event) => !deleted.has(event.boardId)), ...change.events];
-      if (change.activeBoardId !== undefined) activeBoardId = change.activeBoardId;
       commits.push(change);
       return Promise.resolve(ok(undefined));
     },

@@ -3,21 +3,18 @@ import type { PersistChange } from '../../../../src/services/ports.ts';
 import { createSupabaseWorkspaceRepository, toPortError } from '../../../../src/services/supabase/workspace-repository.ts';
 import { createFakeSupabase } from '../../../support/fake-supabase.ts';
 import type { FakeSupabase } from '../../../support/fake-supabase.ts';
+import { createSeedWorkspace } from '../../../../src/domain/index.ts';
 import { counterIds } from '../../../support/store.ts';
 import { FIXED_NOW, emptyBoard } from '../../../support/v3.ts';
 
 const USER = 'user-1';
 
-function setup(fake: FakeSupabase = createFakeSupabase(), saved: Record<string, string> = {}) {
-  const repo = createSupabaseWorkspaceRepository({
-    client: fake.client,
-    userId: USER,
-    clock: () => FIXED_NOW,
-    newId: counterIds('id'),
-    storage: { getItem: (k) => saved[k] ?? null, setItem: (k, v) => void (saved[k] = v) },
-  });
-  return { repo, fake, saved };
+function setup(fake: FakeSupabase = createFakeSupabase()) {
+  const repo = createSupabaseWorkspaceRepository({ client: fake.client, userId: USER });
+  return { repo, fake };
 }
+
+const demo = () => createSeedWorkspace({ now: FIXED_NOW, newId: counterIds('id') }, new Date(FIXED_NOW));
 
 function boardRow(id: string, position: number, rev = 0, overrides: Record<string, unknown> = {}) {
   const board = emptyBoard({ id, name: `Board ${id}`, rev });
@@ -43,15 +40,16 @@ const change = (o: Partial<PersistChange>): PersistChange => ({
 });
 
 describe('createSupabaseWorkspaceRepository', () => {
-  it('seeds the demo workspace when the user has no boards', async () => {
+  it('seeds the bundle for the signed-in user', async () => {
     const { repo, fake } = setup();
-    const { workspace } = await repo.load();
-    expect(fake.tables.kanbam_boards).toHaveLength(workspace.boards.length);
+    const bundle = demo();
+    await repo.seedWorkspace(bundle);
+    expect(fake.tables.kanbam_boards).toHaveLength(bundle.workspace.boards.length);
     expect(fake.tables.kanbam_boards?.[0]?.user_id).toBe(USER);
     expect((fake.tables.kanbam_board_events ?? []).length).toBeGreaterThan(0);
   });
 
-  it('loads boards ordered by position, skipping deleted and invalid rows', async () => {
+  it('lists boards ordered by position, skipping deleted rows and counting invalid ones', async () => {
     const fake = createFakeSupabase({
       kanbam_boards: [
         boardRow('b', 1),
@@ -61,19 +59,18 @@ describe('createSupabaseWorkspaceRepository', () => {
         { ...boardRow('other', 0), user_id: 'someone-else' },
       ],
     });
-    const { repo } = setup(fake, { [`kanbam:active-board:${USER}`]: 'b' });
-    const { workspace, warning } = await repo.load();
-    expect(workspace.boards.map((b) => b.id)).toEqual(['a', 'b']);
-    expect(workspace.boards[0]?.rev).toBe(4); // rev comes from the column
-    expect(workspace.activeBoardId).toBe('b');
-    expect(warning).toMatch(/1 tablero/);
+    const { boards, skipped } = await setup(fake).repo.loadBoards();
+    expect(boards.map((b) => b.id)).toEqual(['a', 'b']);
+    expect(boards[0]?.rev).toBe(4); // rev comes from the column
+    expect(skipped).toBe(1);
     expect(fake.tables.kanbam_boards).toHaveLength(5); // nothing seeded
+    expect(fake.calls[0]?.filters).toContain('deleted_at is null'); // deleted rows are filtered by the query
   });
 
-  it('falls back to the first board when the stored active id is unknown', async () => {
-    const fake = createFakeSupabase({ kanbam_boards: [boardRow('a', 0), boardRow('b', 1)] });
-    const { repo } = setup(fake, { [`kanbam:active-board:${USER}`]: 'missing' });
-    expect((await repo.load()).workspace.activeBoardId).toBe('a');
+  it('rejects loadBoards when the server fails', async () => {
+    const fake = createFakeSupabase();
+    fake.failNext('kanbam_boards', { message: 'boom' });
+    await expect(setup(fake).repo.loadBoards()).rejects.toThrow();
   });
 
   it('updates with the new rev and fails STALE when the stored rev differs', async () => {
@@ -119,18 +116,16 @@ describe('createSupabaseWorkspaceRepository', () => {
     expect(fake.tables.kanbam_board_events).toHaveLength(0);
   });
 
-  it('inserts events after the boards they reference and persists the active board', async () => {
+  it('inserts events after the boards they reference', async () => {
     const fake = createFakeSupabase();
-    const { repo, saved } = setup(fake);
+    const { repo } = setup(fake);
     await repo.commit(
       change({
         putBoards: [emptyBoard({ id: 'n' })],
         events: [{ id: 'e', boardId: 'n', at: FIXED_NOW, origin: 'user', type: 'board.created' }],
-        activeBoardId: 'n',
       }),
     );
     expect(fake.calls.map((c) => c.table)).toEqual(['rpc:kanbam_commit']); // one transaction
-    expect(saved[`kanbam:active-board:${USER}`]).toBe('n');
     const loaded = await repo.loadEvents('n');
     expect(loaded.ok && loaded.value).toEqual([
       { id: 'e', boardId: 'n', at: FIXED_NOW, origin: 'user', type: 'board.created' },
@@ -180,7 +175,7 @@ describe('createSupabaseWorkspaceRepository', () => {
   it('always filters by user_id (defence in depth on top of RLS)', async () => {
     const fake = createFakeSupabase({ kanbam_boards: [boardRow('a', 0, 1)] });
     const { repo } = setup(fake);
-    await repo.load();
+    await repo.loadBoards();
     await repo.commit(
       change({ putBoards: [emptyBoard({ id: 'a', rev: 2 })], expectedRevs: { a: 1 }, deleteBoardIds: [] }),
     );
@@ -218,8 +213,8 @@ describe('createSupabaseWorkspaceRepository', () => {
       fake.failInsertInRpc('kanbam_boards', { message: 'boom', code: '23514' }, (row) => row.id === 'new');
       const result = await repo.replaceAll({ boards: [emptyBoard({ id: 'new' })], activeBoardId: 'new' }, []);
       expect(!result.ok && result.error.code).toBe('QUOTA');
-      const { workspace } = await repo.load();
-      expect(workspace.boards.map((b) => b.id)).toEqual(['old']);
+      const { boards } = await repo.loadBoards();
+      expect(boards.map((b) => b.id)).toEqual(['old']);
     });
 
     it('commit applies nothing when a later board fails, and the same change succeeds on retry', async () => {
@@ -258,47 +253,15 @@ describe('createSupabaseWorkspaceRepository', () => {
       ]);
     });
 
-    it('two concurrent loads on an empty account create exactly one demo set', async () => {
+    it('two concurrent seeds on an empty account create exactly one demo set', async () => {
       const fake = createFakeSupabase();
       const first = setup(fake).repo;
       const second = setup(fake).repo;
-      const [one, two] = await Promise.all([first.load(), second.load()]);
-      expect(one.workspace.boards.map((b) => b.id)).toEqual(two.workspace.boards.map((b) => b.id));
-      expect(fake.tables.kanbam_boards).toHaveLength(one.workspace.boards.length);
-      const seededEvents = fake.tables.kanbam_board_events?.length ?? 0;
-      expect(seededEvents).toBeGreaterThan(0);
+      const bundle = demo();
+      await Promise.all([first.seedWorkspace(bundle), second.seedWorkspace(demo())]);
+      expect(fake.tables.kanbam_boards).toHaveLength(bundle.workspace.boards.length);
+      expect(fake.tables.kanbam_board_events?.length ?? 0).toBeGreaterThan(0);
       expect(fake.calls.filter((c) => c.table === 'rpc:kanbam_seed_workspace')).toHaveLength(2);
-    });
-  });
-
-  describe('validation before writing', () => {
-    it('rejects an oversized board without any network call', async () => {
-      const fake = createFakeSupabase();
-      const { repo } = setup(fake);
-      const huge = emptyBoard({ id: 'big', name: 'x'.repeat(10) });
-      const bloated = { ...huge, labels: [{ id: 'l', name: 'y'.repeat(2_200_000), color: 'red' as const }] };
-      const result = await repo.commit(change({ putBoards: [bloated] }));
-      expect(!result.ok && result.error.code).toBe('QUOTA');
-      expect(fake.calls).toHaveLength(0);
-    });
-
-    it('rejects oversized events and invalid ids/types/origins without any network call', async () => {
-      const fake = createFakeSupabase();
-      const { repo } = setup(fake);
-      const base = { id: 'e', boardId: 'a', at: FIXED_NOW, origin: 'user' as const };
-      const big = await repo.commit(
-        change({ events: [{ ...base, type: 'task.blocked', taskId: 't', reason: 'r'.repeat(17_000) }] }),
-      );
-      expect(!big.ok && big.error.code).toBe('QUOTA');
-      const longId = await repo.commit(
-        change({ events: [{ ...base, id: 'i'.repeat(101), type: 'board.created' }] }),
-      );
-      expect(!longId.ok && longId.error.code).toBe('WRITE_FAILED');
-      const badOrigin = await repo.commit(
-        change({ events: [{ ...base, origin: 'robot' as never, type: 'board.created' }] }),
-      );
-      expect(!badOrigin.ok && badOrigin.error.code).toBe('WRITE_FAILED');
-      expect(fake.calls).toHaveLength(0);
     });
   });
 });

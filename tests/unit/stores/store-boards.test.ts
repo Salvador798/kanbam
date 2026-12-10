@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { buildBoard, createTestStore } from '../../support/store.ts';
 import { emptyBoard } from '../../support/v3.ts';
 import type { Workspace } from '../../../src/domain/index.ts';
+import { createLocalStoragePreferences } from '../../../src/services/index.ts';
 
 describe('board management', () => {
   it('createBoard adds a board with default columns and activates it', async () => {
-    const { store, repository } = createTestStore([{ title: 'A' }]);
+    const preferences = createLocalStoragePreferences(null);
+    const { store, repository } = createTestStore([{ title: 'A' }], { preferences });
     const first = store.getActiveBoardId();
 
     expect(store.createBoard('  Nuevo  ').ok).toBe(true);
@@ -17,7 +19,7 @@ describe('board management', () => {
     expect(store.getBoards().map((board) => board.name)).toEqual(['Test board', 'Nuevo']);
     const commit = repository.commits.at(-1);
     expect(commit?.putBoards.map((board) => board.name)).toEqual(['Nuevo']);
-    expect(commit?.activeBoardId).toBe(store.getActiveBoardId());
+    expect(preferences.loadActiveBoardId()).toBe(store.getActiveBoardId());
     expect(commit?.events.map((event) => event.type)).toEqual(['board.created']);
   });
 
@@ -83,7 +85,8 @@ describe('board management', () => {
   });
 
   it('archiveBoard hides the board, switches the active one and resets history', async () => {
-    const { store, repository } = createTestStore([{ title: 'A' }]);
+    const preferences = createLocalStoragePreferences(null);
+    const { store, repository } = createTestStore([{ title: 'A' }], { preferences });
     const first = store.getActiveBoardId();
     store.createBoard('Segundo');
     const second = store.getActiveBoardId();
@@ -98,7 +101,7 @@ describe('board management', () => {
     expect(store.getArchivedBoards().map((board) => board.id)).toEqual([second]);
     expect(store.canUndo()).toBe(false);
     expect(repository.commits.at(-1)?.events.map((event) => event.type)).toEqual(['board.archived']);
-    expect(repository.commits.at(-1)?.activeBoardId).toBe(first);
+    expect(preferences.loadActiveBoardId()).toBe(first);
   });
 
   it('archiveBoard refuses the last live board', () => {

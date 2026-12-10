@@ -1,6 +1,6 @@
 // v3 demo workspace, built as literals (no dependency on domain functions).
-import type { BoardEvent } from '../../domain/events.ts';
-import type { Board, Column, Ctx, Label, LabelColor, Priority, Task, Workspace } from '../../domain/model.ts';
+import type { BoardEvent } from './events.ts';
+import type { Board, Column, Ctx, Label, LabelColor, Priority, Task, Workspace } from './model.ts';
 
 const MS_PER_DAY = 86_400_000;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createSeedWorkspace } from '../../../../src/services/persistence/seed.ts';
-import { isBoardEvent, isWorkspace } from '../../../../src/services/persistence/guards-v3.ts';
-import { ctx } from '../../../support/v3.ts';
+import { createSeedWorkspace } from '../../../src/domain/seed.ts';
+import { isBoardEvent, isWorkspace } from '../../../src/domain/guards.ts';
+import { ctx } from '../../support/v3.ts';
 
 const NOW = '2026-03-10T12:00:00.000Z';
 
