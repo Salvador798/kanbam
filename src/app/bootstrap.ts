@@ -24,6 +24,9 @@ export interface BootstrapDeps {
   readonly win?: Window;
 }
 
+/** Below this viewport width the sidebar is off-canvas, so the skeleton draws none. */
+const SIDEBAR_MIN_WIDTH = 720;
+
 export interface Bootstrap {
   dispose(): void;
 }
@@ -66,7 +69,9 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
     clearLogin();
     const route = parseRoute(win.location.hash);
     const home = route.kind === 'root' || route.kind === 'login';
-    root.replaceChildren(FrameSkeleton(home ? DashboardSkeleton() : BoardSkeleton(), home));
+    // the sidebar only shows on the dashboard, and not when it is collapsed or the screen is narrow
+    const withSidebar = home && !(sidebar?.loadCollapsed() ?? false) && win.innerWidth >= SIDEBAR_MIN_WIDTH;
+    root.replaceChildren(FrameSkeleton(home ? DashboardSkeleton() : BoardSkeleton(), withSidebar));
   };
 
   const showLogin = (): void => {

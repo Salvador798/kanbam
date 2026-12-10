@@ -31,6 +31,13 @@ describe('Skeleton', () => {
     expect(region.querySelector(shape)).not.toBeNull();
   });
 
+  it('mirrors the dashboard layout: status line, board cards with a lane bar, and the aside', () => {
+    const region = DashboardSkeleton();
+    expect(region.querySelector('.skeleton-status')).not.toBeNull();
+    expect(region.querySelectorAll('.skeleton-board-card .skeleton-lane')).toHaveLength(4);
+    expect(region.querySelector('.skeleton-home-columns > .skeleton-home-aside')).not.toBeNull();
+  });
+
   it('wraps content in a frame, with or without sidebar placeholder', () => {
     expect(FrameSkeleton(BoardSkeleton(), true).querySelector('.skeleton-sidebar')).not.toBeNull();
     const bare = FrameSkeleton(BoardSkeleton(), false);

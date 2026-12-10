@@ -276,4 +276,36 @@ describe('bootstrap', () => {
       running = null;
     }
   });
+
+  describe('home skeleton sidebar', () => {
+    const sidebarSkeleton = async (collapsed: boolean, width: number, hash = '#/') => {
+      const auth = createFakeAuth();
+      auth.next.session = { ok: true, value: ALICE };
+      window.location.hash = hash;
+      const previous = window.innerWidth;
+      window.innerWidth = width;
+      const pending = new Promise<TestStore['store']>(() => undefined);
+      const sidebar = { loadCollapsed: () => collapsed, saveCollapsed: () => undefined };
+      running = bootstrap({ root, auth, openWorkspace: () => pending, sidebar });
+      await tick();
+      window.innerWidth = previous;
+      return root.querySelector('.skeleton-sidebar') !== null;
+    };
+
+    it('draws the placeholder when the sidebar is expanded on a wide viewport', async () => {
+      expect(await sidebarSkeleton(false, 1280)).toBe(true);
+    });
+
+    it('omits it when the persisted state is collapsed', async () => {
+      expect(await sidebarSkeleton(true, 1280)).toBe(false);
+    });
+
+    it('omits it on narrow viewports', async () => {
+      expect(await sidebarSkeleton(false, 600)).toBe(false);
+    });
+
+    it('omits it outside the dashboard', async () => {
+      expect(await sidebarSkeleton(false, 1280, '#/lista')).toBe(false);
+    });
+  });
 });
