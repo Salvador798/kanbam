@@ -6,6 +6,7 @@ import {
   setupMoveControls,
 } from '../lib/interaction/index.ts';
 import { BoardPage } from '../pages/BoardPage.ts';
+import { HomePage } from '../pages/HomePage.ts';
 import { NotFoundPage } from '../pages/NotFoundPage.ts';
 import { AccountMenu } from '../components/account/AccountMenu.ts';
 import { MainLayout } from '../layouts/MainLayout.ts';
@@ -20,6 +21,7 @@ import type { RangeOption } from '../components/charts/map.ts';
 import { createCommandPalette } from '../components/command-palette/index.ts';
 import type { PaletteCommand } from '../components/command-palette/index.ts';
 import { BoardManager } from '../components/management/BoardManager.ts';
+import { createNewBoardDialog } from '../components/management/NewBoardDialog.ts';
 import { ColumnEditor } from '../components/management/ColumnEditor.ts';
 import { LabelManager } from '../components/management/LabelManager.ts';
 import { createArchiveDialog } from '../components/management/ArchiveDialog.ts';
@@ -81,6 +83,13 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
 
   const onNotify = (message: string, type?: ToastType) => toast.show(message, type);
   const boardManager = BoardManager({ store, confirm: confirmModal.open, onNotify });
+  const newBoardDialog = createNewBoardDialog({
+    store,
+    onCreated: (boardId) => {
+      openBoard(boardId);
+      toast.show('Tablero creado.', 'success');
+    },
+  });
   const columnEditor = ColumnEditor({ store, onNotify });
   const labelManager = LabelManager({ store, confirm: confirmModal.open, onNotify });
   const taskDetail = createTaskDetail({
@@ -180,6 +189,8 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
         action('labels', 'Etiquetas', () => labelManager.open()),
         action('templates', 'Plantillas', () => templateManager.open()),
         action('archive', 'Tarjetas archivadas', () => archiveDialog.open()),
+        action('home', 'Ir a Inicio', () => router.navigateHome()),
+        action('new-board', 'Nuevo tablero', () => newBoardDialog.open()),
         action('view-board', 'Ver tablero', () => router.navigate('board')),
         action('view-list', 'Ver lista', () => router.navigate('list')),
         action('view-calendar', 'Ver calendario', () => router.navigate('calendar')),
@@ -222,6 +233,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     palette.element,
     taskModal.element,
     boardManager.element,
+    newBoardDialog.element,
     columnEditor.element,
     labelManager.element,
     taskDetail.element,
@@ -273,9 +285,12 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     renders += 1;
     document.documentElement.dataset.theme = store.getTheme();
     toolbar.sync();
+    // the toolbar (search, filters, view switcher) belongs to a board; the dashboard has none
+    toolbar.element.hidden = route?.kind === 'home';
     const restoreFocus = boardContainer.contains(document.activeElement) ? rememberFocus() : null;
     const current = route;
-    boardContainer.dataset.view = current?.kind === 'view' ? current.view : 'not-found';
+    boardContainer.dataset.view =
+      current?.kind === 'view' ? current.view : current?.kind === 'home' ? 'home' : 'not-found';
     // metrics and not-found hold no cards: keyboard card shortcuts must not treat them as a collection
     boardContainer.toggleAttribute(
       'data-shortcut-collection',
@@ -285,6 +300,10 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     disposeMetrics = null;
     if (current === null) {
       boardContainer.replaceChildren();
+    } else if (current.kind === 'home') {
+      boardContainer.replaceChildren(
+        HomePage({ store, onOpenBoard: openBoard, onNewBoard: () => newBoardDialog.open() }),
+      );
     } else if (current.kind === 'not-found') {
       boardContainer.replaceChildren(NotFoundPage({ homeHash: viewHash('board') }));
     } else if (current.view === 'metrics') {
@@ -320,15 +339,29 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
 
   /** Moves focus to the page and announces it; the view switcher keeps focus for arrow-key navigation. */
   const announceArrival = (arrived: ResolvedRoute): void => {
-    const title = arrived.kind === 'view' ? `Vista: ${VIEW_ROUTES[arrived.view].title}` : 'Página no encontrada';
+    const title =
+      arrived.kind === 'view'
+        ? `Vista: ${VIEW_ROUTES[arrived.view].title}`
+        : arrived.kind === 'home'
+          ? 'Inicio'
+          : 'Página no encontrada';
     announcer.announce(title);
     if (toolbar.element.querySelector('.view-switcher')?.contains(document.activeElement)) return;
     boardContainer.focus({ preventScroll: true });
   };
 
+  /** Makes `boardId` the active board and shows it on the board view. */
+  function openBoard(boardId: string): void {
+    const result = store.switchBoard(boardId);
+    if (!result.ok) {
+      toast.show(result.error.message, 'error');
+      return;
+    }
+    router.navigate('board');
+  }
+
   // the url is the source of truth: the store's active view (and its per-board "last view") follows it
   const router = createRouter({
-    defaultView: () => store.getActiveView(),
     onRoute: (next: ResolvedRoute, change: RouteChange) => {
       route = next;
       const before = renders;
@@ -385,7 +418,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       return;
     }
     // store-driven view changes (saved view, board switch) travel through the router
-    if (next.activeView !== previous.activeView && !showsView(next.activeView)) {
+    if (next.activeView !== previous.activeView && !showsView(next.activeView) && route?.kind !== 'home') {
       router.navigate(next.activeView);
       return;
     }

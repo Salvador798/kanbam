@@ -8,7 +8,7 @@ import type { BoardStore } from '../stores/index.ts';
 import type { AuthService, AuthUser } from '../services/ports.ts';
 import { createApp } from './App.ts';
 import type { AppHandle } from './App.ts';
-import { LOGIN_HASH, parseRoute } from './router.ts';
+import { HOME_HASH, LOGIN_HASH, parseRoute } from './router.ts';
 
 export interface BootstrapDeps {
   readonly root: HTMLElement;
@@ -101,7 +101,10 @@ export function bootstrap({ root, auth, openWorkspace, win = window }: Bootstrap
       return;
     }
     if (mine !== generation || disposed) return;
-    win.history.replaceState(null, '', returnTo ?? '#/');
+    // a fresh sign-in lands on the dashboard; a reload on a deep link keeps it
+    const current = parseRoute(win.location.hash);
+    const landing = returnTo ?? (current.kind === 'login' || current.kind === 'root' ? HOME_HASH : win.location.hash);
+    if (landing !== win.location.hash) win.history.replaceState(null, '', landing);
     returnTo = null;
     const app = createApp(store, {
       account: {

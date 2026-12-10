@@ -63,13 +63,35 @@ describe('bootstrap', () => {
     expect(root.querySelector('.account-email')?.textContent).toBe(ALICE.email);
   });
 
-  it('sends a signed-in user visiting #/login to the board', async () => {
+  it('lands on the dashboard after a plain sign-in', async () => {
+    const auth = createFakeAuth();
+    running = bootstrap({ root, auth, openWorkspace: () => Promise.resolve(createTestStore().store) });
+    await tick();
+    expect(window.location.hash).toBe('#/login');
+    auth.emit(ALICE);
+    await tick();
+    expect(window.location.hash).toBe('#/');
+    expect(root.querySelector('.home')).not.toBeNull();
+  });
+
+  it('keeps a deep link when reloading while already signed in', async () => {
+    const auth = createFakeAuth();
+    auth.next.session = { ok: true, value: ALICE };
+    window.location.hash = '#/lista';
+    running = bootstrap({ root, auth, openWorkspace: () => Promise.resolve(createTestStore().store) });
+    await tick();
+    expect(window.location.hash).toBe('#/lista');
+    expect(root.querySelector('[data-slot="board"]')?.getAttribute('data-view')).toBe('list');
+  });
+
+  it('sends a signed-in user visiting #/login to the dashboard', async () => {
     const auth = createFakeAuth();
     auth.next.session = { ok: true, value: ALICE };
     window.location.hash = '#/login';
     running = bootstrap({ root, auth, openWorkspace: () => Promise.resolve(createTestStore().store) });
     await tick();
-    expect(window.location.hash).toBe('#/tablero');
+    expect(window.location.hash).toBe('#/');
+    expect(root.querySelector('.home')).not.toBeNull();
   });
 
   it('flushes the store, tears the app down and shows login on sign-out', async () => {

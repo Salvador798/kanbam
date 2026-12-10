@@ -1,17 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRouter } from '../../../src/app/router.ts';
 import type { ResolvedRoute, RouteChange, Router } from '../../../src/app/router.ts';
-import type { ViewMode } from '../../../src/services/ports.ts';
 
 type Seen = { route: ResolvedRoute; change: RouteChange };
 
 let router: Router | null = null;
 
-function setup(defaultView: ViewMode = 'board') {
+function setup() {
   const seen: Seen[] = [];
   router = createRouter({
     win: window,
-    defaultView: () => defaultView,
     onRoute: (route, change) => seen.push({ route, change }),
   });
   return { router, seen };
@@ -28,16 +26,42 @@ afterEach(() => {
 });
 
 describe('createRouter', () => {
-  it('redirects an empty hash to the default view and reports it as initial', () => {
-    const { router, seen } = setup('list');
+  it('resolves an empty hash to the home dashboard without redirecting', () => {
+    const { router, seen } = setup();
     router.start();
-    expect(window.location.hash).toBe('#/lista');
-    expect(seen).toEqual([{ route: { kind: 'view', view: 'list' }, change: 'initial' }]);
+    expect(window.location.hash).toBe('');
+    expect(seen).toEqual([{ route: { kind: 'home' }, change: 'initial' }]);
+  });
+
+  it('resolves #/ to the home dashboard', () => {
+    window.location.hash = '#/';
+    const { router, seen } = setup();
+    router.start();
+    expect(seen).toEqual([{ route: { kind: 'home' }, change: 'initial' }]);
+  });
+
+  it('sends the login url to the home dashboard, replacing the entry', () => {
+    window.location.hash = '#/login';
+    const { router, seen } = setup();
+    router.start();
+    expect(window.location.hash).toBe('#/');
+    expect(seen).toEqual([{ route: { kind: 'home' }, change: 'initial' }]);
+  });
+
+  it('navigateHome updates the hash and notifies once', () => {
+    window.location.hash = '#/lista';
+    const { router, seen } = setup();
+    router.start();
+    router.navigateHome();
+    expect(window.location.hash).toBe('#/');
+    expect(seen.at(-1)).toEqual({ route: { kind: 'home' }, change: 'navigate' });
+    router.navigateHome();
+    expect(seen).toHaveLength(2);
   });
 
   it('honours a deep link instead of the default view', () => {
     window.location.hash = '#/metricas';
-    const { router, seen } = setup('board');
+    const { router, seen } = setup();
     router.start();
     expect(window.location.hash).toBe('#/metricas');
     expect(seen).toEqual([{ route: { kind: 'view', view: 'metrics' }, change: 'initial' }]);
@@ -54,6 +78,7 @@ describe('createRouter', () => {
   });
 
   it('ignores navigating to the view that is already shown', () => {
+    window.location.hash = '#/tablero';
     const { router, seen } = setup();
     router.start();
     router.navigate('board');
