@@ -32,7 +32,7 @@ function rememberDismissed(): void {
 export function DemoBanner({ onSignIn, onRestart }: DemoBannerOptions): DemoBannerHandle {
   const banner = render(html`
     <div class="demo-banner" role="region" aria-label="Aviso de demo">
-      <p class="demo-banner-text">Estás viendo una demo. Los cambios se guardan solo en este navegador.</p>
+      <p class="demo-banner-text">Estás viendo una demo. Tus cambios son privados y solo se ven desde este navegador.</p>
       <div class="demo-banner-actions">
         <button class="btn btn-ghost" type="button" data-action="demo-sign-in">Iniciar sesión</button>
         <button class="btn btn-ghost" type="button" data-action="demo-restart">Reiniciar demo</button>

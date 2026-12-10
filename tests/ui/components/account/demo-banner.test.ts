@@ -17,7 +17,7 @@ const mount = () => {
 describe('DemoBanner', () => {
   it('explains the demo and offers the two actions', () => {
     const { banner } = mount();
-    expect(banner.element.textContent).toContain('Estás viendo una demo. Los cambios se guardan solo en este navegador.');
+    expect(banner.element.textContent).toContain('Estás viendo una demo. Tus cambios son privados y solo se ven desde este navegador.');
     expect(banner.element.querySelector('[data-action="demo-sign-in"]')?.textContent).toBe('Iniciar sesión');
     expect(banner.element.querySelector('[data-action="demo-restart"]')?.textContent).toBe('Reiniciar demo');
   });
