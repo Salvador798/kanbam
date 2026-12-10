@@ -126,8 +126,7 @@ export function isColumn(value: unknown): value is Column {
     isRecord(value) &&
     isNonEmptyString(value.id) &&
     isBoundedText(value.title, COLUMN_TITLE_MAX_LENGTH) &&
-    (value.wipLimit === null ||
-      (typeof value.wipLimit === 'number' && Number.isInteger(value.wipLimit) && value.wipLimit >= 1)) &&
+    // a legacy `wipLimit` is tolerated and dropped by `sanitizeBoard`
     typeof value.isDone === 'boolean'
   );
 }
@@ -362,7 +361,6 @@ export function sanitizeBoard(board: Board): Board {
     columns: board.columns.map((column) => ({
       id: column.id,
       title: column.title,
-      wipLimit: column.wipLimit,
       isDone: column.isDone,
     })),
     labels: board.labels.map((label) => ({ id: label.id, name: label.name, color: label.color })),

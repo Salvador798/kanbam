@@ -25,7 +25,6 @@ import type {
   Subtask,
   SubtaskProgress,
   Task,
-  WipEvaluation,
 } from './model.ts';
 import {
   isValidColumnId,
@@ -72,11 +71,7 @@ export interface UpdateTaskPatch {
 
 export type AddSubtaskInput = SubtaskInput;
 
-export interface WipOptions {
-  readonly enforceWipLimit?: boolean;
-}
-
-export interface MoveOptions extends WipOptions {
+export interface MoveOptions {
   /** Target index inside the destination column; defaults to the end. */
   readonly index?: number;
 }
@@ -86,11 +81,11 @@ type BoardResult = Result<Board, DomainError>;
 // --- Construction and queries ---------------------------------------------
 
 export function createDefaultColumns(ctx: Ctx): readonly Column[] {
-  const specs: readonly { title: string; wipLimit: number | null; isDone: boolean }[] = [
-    { title: 'Por hacer', wipLimit: null, isDone: false },
-    { title: 'En progreso', wipLimit: 3, isDone: false },
-    { title: 'En revisión', wipLimit: 2, isDone: false },
-    { title: 'Completado', wipLimit: null, isDone: true },
+  const specs: readonly { title: string; isDone: boolean }[] = [
+    { title: 'Por hacer', isDone: false },
+    { title: 'En progreso', isDone: false },
+    { title: 'En revisión', isDone: false },
+    { title: 'Completado', isDone: true },
   ];
   return specs.map((spec) => ({ id: ctx.newId(), ...spec }));
 }
@@ -113,40 +108,6 @@ export function createBoard(
   };
 }
 
-export function getColumnWipEvaluation(column: Column, taskCount: number): WipEvaluation {
-  const count = Math.max(0, Math.trunc(taskCount));
-  const limit = column.wipLimit;
-
-  if (limit === null) {
-    return { status: 'unlimited', count, limit: null, isAtOrOverLimit: false, wouldExceedOnAdd: false };
-  }
-  if (count < limit) {
-    return { status: 'within_limit', count, limit, isAtOrOverLimit: false, wouldExceedOnAdd: false };
-  }
-  return {
-    status: count === limit ? 'at_limit' : 'exceeded',
-    count,
-    limit,
-    isAtOrOverLimit: true,
-    wouldExceedOnAdd: true,
-  };
-}
-
-/** WIP evaluation per column id; archived tasks do not count. */
-export function getBoardWipEvaluations(board: Board): Record<string, WipEvaluation> {
-  const counts = new Map<string, number>();
-  for (const task of board.tasks) {
-    if (isActive(task)) {
-      counts.set(task.columnId, (counts.get(task.columnId) ?? 0) + 1);
-    }
-  }
-  const evaluations: Record<string, WipEvaluation> = {};
-  for (const column of board.columns) {
-    evaluations[column.id] = getColumnWipEvaluation(column, counts.get(column.id) ?? 0);
-  }
-  return evaluations;
-}
-
 export function getSubtaskProgress(subtasks: readonly Subtask[]): SubtaskProgress {
   const total = subtasks.length;
   const completed = subtasks.reduce((acc, subtask) => (subtask.completed ? acc + 1 : acc), 0);
@@ -161,22 +122,6 @@ export function getTasksByColumn(board: Board, columnId: ColumnId): readonly Tas
 
 export function getArchivedTasks(board: Board): readonly Task[] {
   return board.tasks.filter((task) => !isActive(task));
-}
-
-function wipExceeded(board: Board, columnId: ColumnId): Result<never, DomainError> | null {
-  const column = board.columns.find((col) => col.id === columnId);
-  if (column === undefined) {
-    return null;
-  }
-  const evaluation = getColumnWipEvaluation(column, activeInColumn(board.tasks, columnId).length);
-  if (!evaluation.wouldExceedOnAdd) {
-    return null;
-  }
-  return domainFail(
-    'WIP_LIMIT_EXCEEDED',
-    `La columna "${column.title}" alcanzó su límite WIP (${column.wipLimit}).`,
-    'columnId',
-  );
 }
 
 function invalidColumn(message = 'La columna especificada no es válida.'): Result<never, DomainError> {
@@ -210,7 +155,6 @@ export function createTask(
   board: Board,
   input: CreateTaskInput,
   ctx: Ctx,
-  options: WipOptions = {},
 ): BoardResult {
   const columnId = input.columnId ?? board.columns[0]?.id;
   if (columnId === undefined || !isValidColumnId(board, columnId)) {
@@ -235,11 +179,6 @@ export function createTask(
   if (!estimate.ok) return estimate;
   const subtasks = buildSubtasks(input.subtasks ?? [], ctx);
   if (!subtasks.ok) return subtasks;
-
-  if (options.enforceWipLimit === true) {
-    const exceeded = wipExceeded(board, columnId);
-    if (exceeded !== null) return exceeded;
-  }
 
   const id = pickId(input.id, ctx, new Set(board.tasks.map((task) => task.id)));
   if (id === null) {
@@ -333,7 +272,6 @@ export function updateTask(
   taskId: string,
   patch: UpdateTaskPatch,
   ctx: Ctx,
-  options: WipOptions = {},
 ): BoardResult {
   const existing = findTask(board, taskId);
   if (existing === undefined) return taskNotFound();
@@ -347,10 +285,6 @@ export function updateTask(
     return invalidColumn();
   }
   const isColumnChanging = nextColumnId !== existing.columnId;
-  if (isColumnChanging && options.enforceWipLimit === true) {
-    const exceeded = wipExceeded(board, nextColumnId);
-    if (exceeded !== null) return exceeded;
-  }
 
   const updated: Task = { ...existing, ...validated.value, columnId: nextColumnId, updatedAt: ctx.now };
   if (!isColumnChanging) {
@@ -403,11 +337,6 @@ export function moveTask(
         'order',
       );
     }
-  }
-
-  if (!isSameColumn && options.enforceWipLimit === true) {
-    const exceeded = wipExceeded(board, targetColumnId);
-    if (exceeded !== null) return exceeded;
   }
 
   const moved: Task = { ...existing, columnId: targetColumnId, updatedAt: ctx.now };

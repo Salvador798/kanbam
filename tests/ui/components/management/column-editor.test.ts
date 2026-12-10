@@ -47,12 +47,9 @@ describe('ColumnEditor', () => {
     expect(titles(store)[0]).toBe('Pendiente');
   });
 
-  it('sets and clears the WIP limit', () => {
-    const { store, root } = mount();
-    change(q<HTMLInputElement>(root, '[data-column-id="todo"] [data-role="column-wip"]'), '4');
-    expect(store.getColumns()[0]?.wipLimit).toBe(4);
-    change(q<HTMLInputElement>(root, '[data-column-id="todo"] [data-role="column-wip"]'), '');
-    expect(store.getColumns()[0]?.wipLimit).toBeNull();
+  it('has no WIP limit field', () => {
+    const { root } = mount();
+    expect(root.querySelector('[data-role="column-wip"]')).toBeNull();
   });
 
   it('moves columns up and down with buttons and disables the edges', () => {

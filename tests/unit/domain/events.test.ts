@@ -16,7 +16,6 @@ import {
   removeLabel,
   renameColumn,
   restoreTask,
-  setColumnWipLimit,
   setDoneColumn,
   unblockTask,
   updateLabel,
@@ -158,10 +157,9 @@ describe('diffBoard', () => {
     expect(types(diff(r.board, removed))).toEqual(['column.removed', 'task.moved']);
   });
 
-  it('does not log column reorder, WIP edits or label CRUD', () => {
+  it('does not log column reorder or label CRUD', () => {
     const { board: base } = withTask(emptyBoard(), { title: 'A' });
     expect(diff(base, unwrapOk(moveColumn(base, 'done', 0, ctx())))).toEqual([]);
-    expect(diff(base, unwrapOk(setColumnWipLimit(base, 'todo', 9, ctx())))).toEqual([]);
 
     const labeled = unwrapOk(addLabel(base, { name: 'UI', color: 'blue' }, ctx()));
     expect(diff(base, labeled)).toEqual([]);

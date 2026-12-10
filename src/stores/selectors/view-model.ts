@@ -5,7 +5,7 @@ import {
   getDueDateEvaluation,
   getSubtaskProgress,
 } from '../../domain/index.ts';
-import type { DueDateStatus, Label, Task, WipEvaluation } from '../../domain/index.ts';
+import type { DueDateStatus, Label, Task } from '../../domain/index.ts';
 
 /** Pure presentation helpers: no DOM access, so they can be unit tested in Node. */
 
@@ -37,27 +37,6 @@ export function getDueBadge(dueDate: string | null, referenceDate: Date): DueBad
     label: evaluation.label,
     text: `${DUE_TEXT_PREFIX[evaluation.status]} ${formatCalendarDate(dueDate)}`,
   };
-}
-
-export interface WipView {
-  readonly text: string;
-  readonly warning: boolean;
-  /** Visible status word shown next to the counter so the state is not color-only. */
-  readonly statusText: string | null;
-  readonly ariaLabel: string;
-}
-
-export function getWipView(evaluation: WipEvaluation): WipView | null {
-  if (evaluation.limit === null) return null;
-  const text = `${evaluation.count} de ${evaluation.limit}`;
-  const base = `Límite WIP: ${evaluation.count} de ${evaluation.limit}`;
-  if (evaluation.status === 'exceeded') {
-    return { text, warning: true, statusText: 'Excedido', ariaLabel: `${base}, límite excedido` };
-  }
-  if (evaluation.status === 'at_limit') {
-    return { text, warning: true, statusText: 'Al límite', ariaLabel: `${base}, límite alcanzado` };
-  }
-  return { text, warning: false, statusText: null, ariaLabel: base };
 }
 
 export function getSubtaskSummary(task: Pick<Task, 'subtasks'>): string | null {

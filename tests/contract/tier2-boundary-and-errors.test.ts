@@ -19,7 +19,6 @@ import {
   validateLabelName,
   validateSubtaskTitle,
   validateTaskTitle,
-  validateWipLimit,
 } from '../../src/domain/index.ts';
 import type { ColumnId, Priority, Subtask } from '../../src/domain/index.ts';
 import { ctx, unwrapOk } from '../support/v3.ts';
@@ -38,7 +37,7 @@ import {
 } from './kit.ts';
 
 describe('Tier 2 — Boundary Conditions & Error Handling', () => {
-  describe('Area 1: Columns & WIP Limits', () => {
+  describe('Area 1: Columns', () => {
     it('T2-01: rejects invalid column IDs in isValidColumnId and createTask', () => {
       const invalidValues: readonly unknown[] = ['backlog', '', null, 123, 'Por hacer'];
       const board = createBoard();
@@ -56,60 +55,17 @@ describe('Tier 2 — Boundary Conditions & Error Handling', () => {
       expect(err.code).toBe('INVALID_COLUMN');
     });
 
-    it('T2-02: rejects 0, negative, float, NaN, and Infinity WIP limits', () => {
-      for (const badLimit of [0, -3, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-        const err = unwrapErr(validateWipLimit(badLimit));
-        expect(err.code).toBe('INVALID_WIP_LIMIT');
-      }
-    });
-
-    it('T2-03: blocks createTask when target column is at WIP limit and enforceWipLimit is true', () => {
-      let board = createBoard();
-      board = unwrapOk(createTask(board, { title: 'Rev 1', columnId: 'in_review', priority: 'low' }));
-      board = unwrapOk(createTask(board, { title: 'Rev 2', columnId: 'in_review', priority: 'medium' }));
-
-      const err = unwrapErr(
-        createTask(
-          board,
-          { title: 'Rev 3 bloqueada', columnId: 'in_review', priority: 'high' },
-          { enforceWipLimit: true },
-        ),
-      );
-      expect(err.code).toBe('WIP_LIMIT_EXCEEDED');
-      expect(getTasksByColumn(board, 'in_review')).toHaveLength(2);
-    });
-
-    it('T2-04: blocks updateTask changing columnId into full column when enforceWipLimit is true', () => {
-      let board = createBoard();
-      board = unwrapOk(createTask(board, { title: 'En espera', columnId: 'todo', priority: 'medium' }));
-      board = unwrapOk(createTask(board, { title: 'Prog 1', columnId: 'in_progress', priority: 'low' }));
-      board = unwrapOk(createTask(board, { title: 'Prog 2', columnId: 'in_progress', priority: 'low' }));
-      board = unwrapOk(createTask(board, { title: 'Prog 3', columnId: 'in_progress', priority: 'low' }));
-
-      const todoId = getTasksByColumn(board, 'todo')[0]?.id ?? '';
-      const err = unwrapErr(
-        updateTask(board, todoId, { columnId: 'in_progress' }, { enforceWipLimit: true }),
-      );
-      expect(err.code).toBe('WIP_LIMIT_EXCEEDED');
-      expect(getTasksByColumn(board, 'todo')).toHaveLength(1);
-      expect(getTasksByColumn(board, 'in_progress')).toHaveLength(3);
-    });
-
-    it('T2-05: allows updateTask editing fields on a task inside an already exceeded column', () => {
+    it('T2-05: allows updateTask editing fields on a task in a crowded column', () => {
       let board = createBoard();
       board = unwrapOk(createTask(board, { title: 'Rev 1', columnId: 'in_review', priority: 'low' }));
       board = unwrapOk(createTask(board, { title: 'Rev 2', columnId: 'in_review', priority: 'medium' }));
       board = unwrapOk(
-        createTask(
-          board,
-          { title: 'Rev 3', columnId: 'in_review', priority: 'high' },
-          { enforceWipLimit: false },
-        ),
+        createTask(board, { title: 'Rev 3', columnId: 'in_review', priority: 'high' }),
       );
 
       const targetId = getTasksByColumn(board, 'in_review')[0]?.id ?? '';
       const updated = unwrapOk(
-        updateTask(board, targetId, { title: 'Rev 1 actualizada' }, { enforceWipLimit: true }),
+        updateTask(board, targetId, { title: 'Rev 1 actualizada' }),
       );
       expect(getTasksByColumn(updated, 'in_review')[0]?.title).toBe('Rev 1 actualizada');
     });
@@ -528,34 +484,16 @@ describe('Tier 2 — Boundary Conditions & Error Handling', () => {
       expect(unwrapErr(moveTask(board, todo1Id, 'todo', 3)).code).toBe('INVALID_POSITION');
     });
 
-    it('T2-32: blocks cross-column move into column at WIP limit when enforceWipLimit is true', () => {
-      let board = createBoard();
-      board = unwrapOk(createTask(board, { title: 'En espera', columnId: 'in_progress', priority: 'high' }));
-      board = unwrapOk(createTask(board, { title: 'Rev 1', columnId: 'in_review', priority: 'medium' }));
-      board = unwrapOk(createTask(board, { title: 'Rev 2', columnId: 'in_review', priority: 'low' }));
-
-      const movingId = getTasksByColumn(board, 'in_progress')[0]?.id ?? '';
-      const err = unwrapErr(moveTask(board, movingId, 'in_review', 0, { enforceWipLimit: true }));
-
-      expect(err.code).toBe('WIP_LIMIT_EXCEEDED');
-      expect(getTasksByColumn(board, 'in_progress')).toHaveLength(1);
-      expect(getTasksByColumn(board, 'in_review')).toHaveLength(2);
-    });
-
-    it('T2-33: allows same-column reorder even when column exceeds WIP limit with enforceWipLimit: true', () => {
+    it('T2-33: allows same-column reorder in a crowded column', () => {
       let board = createBoard();
       board = unwrapOk(createTask(board, { title: 'R0', columnId: 'in_review', priority: 'low' }));
       board = unwrapOk(createTask(board, { title: 'R1', columnId: 'in_review', priority: 'medium' }));
       board = unwrapOk(
-        createTask(
-          board,
-          { title: 'R2', columnId: 'in_review', priority: 'high' },
-          { enforceWipLimit: false },
-        ),
+        createTask(board, { title: 'R2', columnId: 'in_review', priority: 'high' }),
       );
 
       const lastId = getTasksByColumn(board, 'in_review')[2]?.id ?? '';
-      const reordered = unwrapOk(moveTask(board, lastId, 'in_review', 0, { enforceWipLimit: true }));
+      const reordered = unwrapOk(moveTask(board, lastId, 'in_review', 0));
 
       expect(getTasksByColumn(reordered, 'in_review').map((t) => [t.title, t.order])).toEqual([
         ['R2', 0],

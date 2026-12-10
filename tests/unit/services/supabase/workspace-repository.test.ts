@@ -67,6 +67,16 @@ describe('createSupabaseWorkspaceRepository', () => {
     expect(fake.calls[0]?.filters).toContain('deleted_at is null'); // deleted rows are filtered by the query
   });
 
+  it('loads boards stored with a legacy wipLimit and strips it', async () => {
+    const legacy = emptyBoard({ id: 'old', name: 'Old', rev: 2 });
+    const data = { ...legacy, columns: legacy.columns.map((c, i) => ({ ...c, wipLimit: i === 1 ? 3 : null })) };
+    const fake = createFakeSupabase({ kanbam_boards: [boardRow('old', 0, 2, { data })] });
+    const { boards, skipped } = await setup(fake).repo.loadBoards();
+    expect(skipped).toBe(0);
+    expect(boards.map((b) => b.id)).toEqual(['old']);
+    expect(JSON.stringify(boards)).not.toContain('wipLimit');
+  });
+
   it('rejects loadBoards when the server fails', async () => {
     const fake = createFakeSupabase();
     fake.failNext('kanbam_boards', { message: 'boom' });

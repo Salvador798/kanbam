@@ -118,11 +118,11 @@ describe('describeMove', () => {
 describe('dynamic columns', () => {
   const custom: Board = emptyBoard({
     columns: [
-      { id: 'c1', title: 'Ideas', wipLimit: null, isDone: false },
-      { id: 'c2', title: 'Diseño', wipLimit: null, isDone: false },
-      { id: 'c3', title: 'QA', wipLimit: null, isDone: false },
-      { id: 'c4', title: 'Listo', wipLimit: null, isDone: false },
-      { id: 'c5', title: 'Archivo', wipLimit: null, isDone: true },
+      { id: 'c1', title: 'Ideas', isDone: false },
+      { id: 'c2', title: 'Diseño', isDone: false },
+      { id: 'c3', title: 'QA', isDone: false },
+      { id: 'c4', title: 'Listo', isDone: false },
+      { id: 'c5', title: 'Archivo', isDone: true },
     ],
     tasks: [task('x', 'c3', 0, 'Pieza')],
   });

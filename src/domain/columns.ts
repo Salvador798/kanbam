@@ -1,13 +1,12 @@
 import { activeInColumn, commit, domainFail, freshId, idCollision } from './internal.ts';
 import { MAX_COLUMNS, MIN_COLUMNS } from './model.ts';
 import type { Board, Column, ColumnId, Ctx, DomainError, Result, Task } from './model.ts';
-import { validateColumnTitle, validateWipLimit } from './validation.ts';
+import { validateColumnTitle } from './validation.ts';
 
 type BoardResult = Result<Board, DomainError>;
 
 export interface AddColumnInput {
   readonly title: string;
-  readonly wipLimit?: number | null;
   /** Insert position in `board.columns`; defaults to the end. */
   readonly index?: number;
 }
@@ -41,8 +40,6 @@ export function addColumn(board: Board, input: AddColumnInput, ctx: Ctx): BoardR
   }
   const title = validateColumnTitle(input.title);
   if (!title.ok) return title;
-  const wipLimit = validateWipLimit(input.wipLimit ?? null);
-  if (!wipLimit.ok) return wipLimit;
 
   const index = input.index ?? board.columns.length;
   if (!Number.isInteger(index) || index < 0 || index > board.columns.length) {
@@ -52,7 +49,7 @@ export function addColumn(board: Board, input: AddColumnInput, ctx: Ctx): BoardR
   const id = freshId(ctx, new Set(board.columns.map((column) => column.id)));
   if (id === null) return idCollision();
 
-  const column: Column = { id, title: title.value, wipLimit: wipLimit.value, isDone: false };
+  const column: Column = { id, title: title.value, isDone: false };
   const columns = [...board.columns.slice(0, index), column, ...board.columns.slice(index)];
   return commit(board, { columns }, ctx);
 }
@@ -74,19 +71,6 @@ export function moveColumn(board: Board, columnId: ColumnId, toIndex: number, ct
   const rest = board.columns.filter((col) => col.id !== columnId);
   const columns = [...rest.slice(0, toIndex), column, ...rest.slice(toIndex)];
   return commit(board, { columns }, ctx);
-}
-
-export function setColumnWipLimit(
-  board: Board,
-  columnId: ColumnId,
-  wipLimit: number | null,
-  ctx: Ctx,
-): BoardResult {
-  const column = findColumn(board, columnId);
-  if (column === undefined) return columnNotFound();
-  const validated = validateWipLimit(wipLimit);
-  if (!validated.ok) return validated;
-  return commit(board, { columns: replaceColumn(board, { ...column, wipLimit: validated.value }) }, ctx);
 }
 
 export function setDoneColumn(board: Board, columnId: ColumnId, ctx: Ctx): BoardResult {

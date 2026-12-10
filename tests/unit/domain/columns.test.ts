@@ -5,16 +5,15 @@ import {
   moveColumn,
   removeColumn,
   renameColumn,
-  setColumnWipLimit,
   setDoneColumn,
 } from '../../../src/domain/index.ts';
 import { ctx, emptyBoard, invariantViolations, unwrapErr, unwrapOk, withTask } from './helpers.ts';
 
 describe('addColumn', () => {
   it('appends a non-done column with a ctx-generated id (never from the title)', () => {
-    const board = unwrapOk(addColumn(emptyBoard(), { title: '  Bloqueado ', wipLimit: 2 }, ctx()));
+    const board = unwrapOk(addColumn(emptyBoard(), { title: '  Bloqueado ' }, ctx()));
     const added = board.columns[4];
-    expect(added).toEqual({ id: 'id-1', title: 'Bloqueado', wipLimit: 2, isDone: false });
+    expect(added).toEqual({ id: 'id-1', title: 'Bloqueado', isDone: false });
     expect(board.rev).toBe(1);
   });
 
@@ -24,10 +23,9 @@ describe('addColumn', () => {
     expect(unwrapErr(addColumn(emptyBoard(), { title: 'x', index: 9 }, ctx())).code).toBe('INVALID_POSITION');
   });
 
-  it('rejects empty/overlong titles, bad WIP and more than 20 columns', () => {
+  it('rejects empty/overlong titles and more than 20 columns', () => {
     expect(unwrapErr(addColumn(emptyBoard(), { title: ' ' }, ctx())).code).toBe('EMPTY_COLUMN_TITLE');
     expect(unwrapErr(addColumn(emptyBoard(), { title: 'x'.repeat(41) }, ctx())).code).toBe('COLUMN_TITLE_TOO_LONG');
-    expect(unwrapErr(addColumn(emptyBoard(), { title: 'x', wipLimit: 0 }, ctx())).code).toBe('INVALID_WIP_LIMIT');
 
     let board = emptyBoard();
     const context = ctx();
@@ -39,7 +37,7 @@ describe('addColumn', () => {
   });
 });
 
-describe('renameColumn, moveColumn, setColumnWipLimit', () => {
+describe('renameColumn, moveColumn', () => {
   it('renames and rejects unknown columns', () => {
     expect(unwrapOk(renameColumn(emptyBoard(), 'todo', ' Backlog ', ctx())).columns[0]?.title).toBe('Backlog');
     expect(unwrapErr(renameColumn(emptyBoard(), 'nope', 'x', ctx())).code).toBe('COLUMN_NOT_FOUND');
@@ -51,14 +49,6 @@ describe('renameColumn, moveColumn, setColumnWipLimit', () => {
     expect(board.columns.map((c) => c.id)).toEqual(['done', 'todo', 'in_progress', 'in_review']);
     expect(unwrapErr(moveColumn(emptyBoard(), 'done', 4, ctx())).code).toBe('INVALID_POSITION');
     expect(unwrapErr(moveColumn(emptyBoard(), 'x', 0, ctx())).code).toBe('COLUMN_NOT_FOUND');
-  });
-
-  it('edits and clears WIP limits', () => {
-    const board = unwrapOk(setColumnWipLimit(emptyBoard(), 'todo', 5, ctx()));
-    expect(board.columns[0]?.wipLimit).toBe(5);
-    expect(unwrapOk(setColumnWipLimit(board, 'todo', null, ctx())).columns[0]?.wipLimit).toBeNull();
-    expect(unwrapErr(setColumnWipLimit(board, 'todo', 1.5, ctx())).code).toBe('INVALID_WIP_LIMIT');
-    expect(unwrapErr(setColumnWipLimit(board, 'zzz', 1, ctx())).code).toBe('COLUMN_NOT_FOUND');
   });
 });
 
@@ -103,7 +93,7 @@ describe('removeColumn', () => {
 
   it('rejects removing the last remaining column and unknown columns', () => {
     const single = emptyBoard({
-      columns: [{ id: 'only', title: 'Única', wipLimit: null, isDone: false }],
+      columns: [{ id: 'only', title: 'Única', isDone: false }],
     });
     expect(unwrapErr(removeColumn(single, 'only', ctx())).code).toBe('LAST_COLUMN');
     expect(unwrapErr(removeColumn(emptyBoard(), 'zzz', ctx())).code).toBe('COLUMN_NOT_FOUND');

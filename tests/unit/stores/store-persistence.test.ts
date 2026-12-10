@@ -374,7 +374,6 @@ describe('dynamic columns', () => {
 
     expect(result.ok).toBe(true);
     expect(store.getColumnTasks(store.getColumns()[0]?.id ?? '')).toHaveLength(1);
-    expect(Object.keys(store.getWipEvaluations())).toHaveLength(5);
   });
 });
 

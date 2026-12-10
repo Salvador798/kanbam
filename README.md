@@ -17,7 +17,7 @@ A Kanban app built with **vanilla TypeScript**: no UI framework, a small layered
 ## Features
 
 **Board and cards**
-- Multiple boards with customizable columns, including informative WIP limits.
+- Multiple boards with customizable columns.
 - Create, edit and delete cards: title, Markdown description, priority, labels, due date and subtasks.
 - Move cards by drag and drop (mouse and touch), by keyboard, or with per-card move buttons.
 - Undo / redo, bulk selection and bulk actions, archive, card templates, and JSON export / import.

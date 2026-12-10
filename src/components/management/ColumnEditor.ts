@@ -66,18 +66,6 @@ function columnRowTemplate(column: Column, movePanel: Template | null): Template
         aria-label="Nombre de la columna ${column.title}"
         autocomplete="off"
       />
-      <input
-        type="number"
-        class="input wip-input"
-        min="1"
-        step="1"
-        inputmode="numeric"
-        placeholder="Sin límite"
-        data-role="column-wip"
-        data-action="set-wip"
-        data-focus-key="${column.id}:wip"
-        aria-label="Límite WIP de ${column.title}, vacío para sin límite"
-      />
       ${moveButtonTemplate(column, 'up')} ${moveButtonTemplate(column, 'down')}
       <label class="column-done" title="Marcar ${column.title} como Hecho">
         <input type="radio" name="done-column" value="${column.id}" data-action="set-done" data-focus-key="${column.id}:done" />
@@ -117,7 +105,7 @@ export function ColumnEditor({ store, onNotify }: ColumnEditorProps): ColumnEdit
     'column-editor',
     'Columnas',
     'column-error',
-    'Ordena, renombra y limita las columnas del tablero activo. Los cambios se guardan al instante.',
+    'Ordena y renombra las columnas del tablero activo. Los cambios se guardan al instante.',
   );
   /** Column whose removal is waiting for a destination for its cards. */
   let removingId: string | null = null;
@@ -143,8 +131,6 @@ export function ColumnEditor({ store, onNotify }: ColumnEditorProps): ColumnEdit
         : null;
     const row = render(columnRowTemplate(column, movePanel));
     requireElement<HTMLInputElement>(row, '[data-role="column-title"]').value = column.title;
-    requireElement<HTMLInputElement>(row, '[data-role="column-wip"]').value =
-      column.wipLimit === null ? '' : String(column.wipLimit);
     requireElement<HTMLInputElement>(row, '[data-action="set-done"]').checked = column.isDone;
 
     const up = requireElement<HTMLButtonElement>(row, '[data-action="move-up"]');
@@ -245,12 +231,6 @@ export function ColumnEditor({ store, onNotify }: ColumnEditorProps): ColumnEdit
         const column = columnOf(control);
         if (column === undefined || !(control instanceof HTMLInputElement)) return;
         if (!run(store.renameColumn(column.id, control.value), 'Columna renombrada.')) control.value = column.title;
-      },
-      'set-wip': (control) => {
-        const column = columnOf(control);
-        if (column === undefined || !(control instanceof HTMLInputElement)) return;
-        const raw = control.value.trim();
-        run(store.setColumnWipLimit(column.id, raw === '' ? null : Number(raw)));
       },
       'set-done': (control) => {
         const column = columnOf(control);

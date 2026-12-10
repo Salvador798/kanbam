@@ -1,5 +1,5 @@
 // Thin adapters that keep the v2-era call shape used by the tier suites
-// (`op(board, ...args, { now?, enforceWipLimit? })`) while exercising the v3 domain API.
+// (`op(board, ...args, { now? })`) while exercising the v3 domain API.
 import {
   LABEL_COLORS,
   addLabel,
@@ -39,7 +39,6 @@ function at(now: string | undefined): { readonly now: string; readonly newId: ()
 
 interface Options {
   readonly now?: string;
-  readonly enforceWipLimit?: boolean;
 }
 
 type R = Result<Board, DomainError>;
@@ -50,11 +49,11 @@ export function createBoard(tasks: readonly Task[] = []): Board {
 }
 
 export function createTask(board: Board, input: CreateTaskInput, options: Options = {}): R {
-  return createTaskV3(board, input, at(options.now), options);
+  return createTaskV3(board, input, at(options.now));
 }
 
 export function updateTask(board: Board, taskId: string, patch: UpdateTaskPatch, options: Options = {}): R {
-  return updateTaskV3(board, taskId, patch, at(options.now), options);
+  return updateTaskV3(board, taskId, patch, at(options.now));
 }
 
 export function deleteTask(board: Board, taskId: string, now?: string): R {
@@ -70,7 +69,6 @@ export function moveTask(
 ): R {
   return moveTaskV3(board, taskId, targetColumnId, at(options.now), {
     ...(index === undefined ? {} : { index }),
-    ...(options.enforceWipLimit === undefined ? {} : { enforceWipLimit: options.enforceWipLimit }),
   });
 }
 

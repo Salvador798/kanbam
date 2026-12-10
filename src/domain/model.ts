@@ -26,7 +26,6 @@ export type ColumnId = string;
 export interface Column {
   readonly id: ColumnId;
   readonly title: string;
-  readonly wipLimit: number | null;
   readonly isDone: boolean;
 }
 
@@ -145,16 +144,6 @@ export const DEFAULT_TAG_SUGGESTIONS = [
 
 // --- Derived read models --------------------------------------------------
 
-export type WipStatus = 'unlimited' | 'within_limit' | 'at_limit' | 'exceeded';
-
-export interface WipEvaluation {
-  readonly status: WipStatus;
-  readonly count: number;
-  readonly limit: number | null;
-  readonly isAtOrOverLimit: boolean;
-  readonly wouldExceedOnAdd: boolean;
-}
-
 export type DueDateStatus = 'none' | 'on_track' | 'due_soon' | 'overdue';
 
 export const DUE_DATE_STATUS_LABELS: Record<DueDateStatus, string> = {
@@ -193,8 +182,6 @@ export type DomainErrorCode =
   | 'SUBTASK_TITLE_TOO_LONG'
   | 'TASK_NOT_FOUND'
   | 'SUBTASK_NOT_FOUND'
-  | 'INVALID_WIP_LIMIT'
-  | 'WIP_LIMIT_EXCEEDED'
   | 'INVALID_POSITION'
   // v3: columns
   | 'COLUMN_NOT_FOUND'

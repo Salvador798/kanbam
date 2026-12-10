@@ -48,44 +48,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .wip-status {
-    font-size: 0.8125rem;
-    font-weight: 600;
-  }
-
-  /* 2px capacity bar; the state is always spelled out in text next to the count */
-  .capacity {
-    height: 2px;
-    background-color: var(--rule);
-
-    .capacity-fill {
-      display: block;
-      height: 100%;
-      width: calc(var(--fill, 0) * 100%);
-      background-color: var(--ink);
-    }
-  }
-
-  &[data-wip-status='at_limit'] {
-    .wip-status {
-      color: var(--amber);
-    }
-
-    .capacity-fill {
-      background-color: var(--amber);
-    }
-  }
-
-  &[data-wip-status='exceeded'] {
-    .wip-status {
-      color: var(--brick);
-    }
-
-    .capacity-fill {
-      background-color: var(--brick);
-    }
-  }
-
   .column-list {
     display: flex;
     flex-direction: column;

@@ -20,7 +20,6 @@ import {
   duplicateBoard,
   editComment,
   getArchivedTasks,
-  getBoardWipEvaluations,
   getTasksByColumn,
   moveColumn,
   moveTask,
@@ -33,7 +32,6 @@ import {
   restoreBoard,
   restoreTask,
   setActiveBoard,
-  setColumnWipLimit,
   setDoneColumn,
   toggleSubtask,
   unblockTask,
@@ -61,7 +59,6 @@ import type {
   TemplateInput,
   TemplatePatch,
   UpdateTaskPatch,
-  WipEvaluation,
   Workspace,
 } from '../domain/index.ts';
 import { DEFAULT_FILTERS, effectiveFilters, filterTasks, hasActiveFilters } from './selectors/filters.ts';
@@ -119,7 +116,6 @@ export interface StoreState {
   readonly board: Board;
   readonly filters: BoardFilters;
   readonly theme: Theme;
-  readonly wip: Readonly<Record<ColumnId, WipEvaluation>>;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly persistence: PersistenceStatus;
@@ -152,8 +148,6 @@ export interface BoardStore {
   getReferenceDate(): Date;
   getColumnTasks(columnId: ColumnId): readonly Task[];
   getVisibleColumnTasks(columnId: ColumnId): readonly Task[];
-  /** WIP limits are a visual warning only: moves are never blocked. */
-  getWipEvaluations(): Readonly<Record<ColumnId, WipEvaluation>>;
   addTask(input: CreateTaskInput): StoreResult;
   updateTask(taskId: string, patch: UpdateTaskPatch): StoreResult;
   deleteTask(taskId: string): StoreResult;
@@ -224,7 +218,6 @@ export interface BoardStore {
   moveColumn(columnId: ColumnId, toIndex: number): StoreResult;
   /** `moveTasksTo` is required when the column still has active tasks. */
   removeColumn(columnId: ColumnId, moveTasksTo?: ColumnId): StoreResult;
-  setColumnWipLimit(columnId: ColumnId, limit: number | null): StoreResult;
   setDoneColumn(columnId: ColumnId): StoreResult;
 
   // ---- labels (active board, undoable) -----------------------------------------------------
@@ -350,8 +343,7 @@ function mergeChanges(older: PendingChange, newer: PendingChange): PendingChange
 /**
  * Application store. Mutations act on the active board: each delegates to a pure domain
  * function, then commits synchronously (immutable snapshot, history, events via `diffBoard`) and
- * hands the change to a serial write-behind queue that coalesces per board. WIP limits are not
- * enforced. History is per active board; board switches, imports and the demo restore reset it.
+ * hands the change to a serial write-behind queue that coalesces per board. History is per active board; board switches, imports and the demo restore reset it.
  */
 export function createBoardStore(deps: BoardStoreDeps): BoardStore {
   const listeners = new Set<StoreListener>();
@@ -400,7 +392,6 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
       ...core,
       selection,
       board,
-      wip: getBoardWipEvaluations(board),
       canUndo: history.past.length > 0,
       canRedo: history.future.length > 0,
     };
@@ -805,7 +796,6 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
     getColumnTasks: columnTasks,
     getVisibleColumnTasks: (columnId) =>
       filterTasks(columnTasks(columnId), effectiveFilters(state.board, state.filters), referenceDate()),
-    getWipEvaluations: () => state.wip,
 
     addTask: (input) => mutate((board, ctx) => createTask(board, input, ctx)),
     updateTask: (taskId, patch) => mutate((board, ctx) => updateTask(board, taskId, patch, ctx)),
@@ -940,8 +930,6 @@ export function createBoardStore(deps: BoardStoreDeps): BoardStore {
       mutate((board, ctx) =>
         removeColumn(board, columnId, ctx, moveTasksTo === undefined ? {} : { moveTasksTo }),
       ),
-    setColumnWipLimit: (columnId, limit) =>
-      mutate((board, ctx) => setColumnWipLimit(board, columnId, limit, ctx)),
     setDoneColumn: (columnId) => mutate((board, ctx) => setDoneColumn(board, columnId, ctx)),
 
     getLabelColors: () => LABEL_COLORS,

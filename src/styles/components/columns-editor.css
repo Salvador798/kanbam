@@ -5,10 +5,6 @@
     width: auto;
   }
 
-  .wip-input {
-    flex: 0 0 7rem;
-  }
-
   .column-done {
     display: inline-flex;
     align-items: center;
