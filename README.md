@@ -1,6 +1,6 @@
 # Kanbam
 
-A local-feeling Kanban app built with **vanilla TypeScript**: no UI framework, a small layered architecture, accessible by design, and backed by Supabase with per-user row-level security.
+A Kanban app built with **vanilla TypeScript**: no UI framework, a small layered architecture, accessible by design, and backed by Supabase with per-user row-level security.
 
 [![CI](https://github.com/Salvador798/kanbam/actions/workflows/ci.yml/badge.svg)](https://github.com/Salvador798/kanbam/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ A local-feeling Kanban app built with **vanilla TypeScript**: no UI framework, a
 - Multiple boards with customizable columns, including informative WIP limits.
 - Create, edit and delete cards: title, Markdown description, priority, labels, due date and subtasks.
 - Move cards by drag and drop (mouse and touch), by keyboard, or with per-card move buttons.
-- Undo / redo, bulk selection and bulk actions, archive, board templates, and JSON export / import.
+- Undo / redo, bulk selection and bulk actions, archive, card templates, and JSON export / import.
 - Search and filters (text, priority, label, due date) plus saved views.
 
 **Views**
