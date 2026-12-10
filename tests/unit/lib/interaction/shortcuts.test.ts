@@ -145,20 +145,7 @@ describe('bindShortcuts', () => {
   });
 });
 
-describe('resolveShortcut: palette, selection', () => {
-  it('maps Ctrl+K and Cmd+K to the command palette', () => {
-    expect(resolveShortcut(ev('k', { ctrlKey: true }))).toBe('command-palette');
-    expect(resolveShortcut(ev('K', { metaKey: true }))).toBe('command-palette');
-    expect(resolveShortcut(ev('k'))).toBeNull();
-    expect(resolveShortcut(ev('k', { ctrlKey: true, altKey: true }))).toBeNull();
-  });
-
-  it('ignores the palette shortcut in text entry and while a modal is open', () => {
-    expect(resolveShortcut(ev('k', { ctrlKey: true, targetTagName: 'INPUT' }))).toBeNull();
-    expect(resolveShortcut(ev('k', { ctrlKey: true, targetIsContentEditable: true }))).toBeNull();
-    expect(resolveShortcut(ev('k', { ctrlKey: true, isModalOpen: true }))).toBeNull();
-  });
-
+describe('resolveShortcut: selection', () => {
   it('maps Ctrl+A to select-all only inside the collection region', () => {
     expect(resolveShortcut(ev('a', { ctrlKey: true, targetInCollection: true }))).toBe('select-all');
     expect(resolveShortcut(ev('A', { metaKey: true, targetInCollection: true }))).toBe('select-all');

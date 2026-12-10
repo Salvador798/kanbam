@@ -4,7 +4,6 @@ export type ShortcutAction =
   | 'undo'
   | 'redo'
   | 'close'
-  | 'command-palette'
   | 'select-all'
   | 'clear-selection';
 
@@ -38,9 +37,6 @@ function resolveCommand(event: ShortcutEventLike): ShortcutAction | null {
     return null;
   }
   const key = event.key.toLowerCase();
-  if (key === 'k') {
-    return 'command-palette';
-  }
   return key === 'a' && event.targetInCollection === true ? 'select-all' : null;
 }
 

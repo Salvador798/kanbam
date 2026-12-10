@@ -35,8 +35,6 @@ export interface ToolbarProps {
 export interface ToolbarHandle {
   element: HTMLElement;
   sync: () => void;
-  /** Runs a menu action as if its button was clicked (used by the command palette). */
-  trigger: (action: 'export' | 'import') => void;
 }
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -146,8 +144,6 @@ export function Toolbar({
   const menuPanel = requireElement<HTMLElement>(header, '#more-menu');
   const undoBtn = requireElement<HTMLButtonElement>(header, '[data-action="undo"]');
   const redoBtn = requireElement<HTMLButtonElement>(header, '[data-action="redo"]');
-  const exportBtn = requireElement<HTMLButtonElement>(header, '[data-action="export"]');
-  const importBtn = requireElement<HTMLButtonElement>(header, '[data-action="import"]');
   const importInput = requireElement<HTMLInputElement>(header, '[data-role="import-file"]');
   const themeBtn = requireElement<HTMLButtonElement>(header, '[data-action="theme"]');
 
@@ -314,7 +310,5 @@ export function Toolbar({
 
   sync();
 
-  const trigger = (action: 'export' | 'import'): void => (action === 'export' ? exportBtn : importBtn).click();
-
-  return { element: header, sync, trigger };
+  return { element: header, sync };
 }

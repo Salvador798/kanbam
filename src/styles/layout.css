@@ -55,41 +55,6 @@
   border: 0;
 }
 
-.app-footer {
-  color: var(--graphite);
-  font-size: 0.8125rem;
-}
-
-.shortcuts-help {
-  summary {
-    cursor: pointer;
-    width: fit-content;
-    border-radius: 4px;
-  }
-
-  .shortcuts-list {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.35rem 1rem;
-    margin: 0.6rem 0 0;
-
-    dt,
-    dd {
-      margin: 0;
-    }
-  }
-
-  kbd {
-    padding: 0 0.4rem;
-    border: 1px solid var(--field-edge);
-    border-radius: 4px;
-    background-color: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-size: 0.8125rem;
-  }
-}
-
 /* page outlet: receives programmatic focus on route changes, without a focus ring */
 .app-page:focus {
   outline: none;

@@ -35,22 +35,6 @@ export function MainLayout(options: MainLayoutOptions = {}): MainLayoutHandle {
           columna, arriba y abajo cambian el orden.
         </p>
         <div class="app-page" data-slot="board" tabindex="-1"></div>
-        <footer class="app-footer">
-          <details class="shortcuts-help">
-            <summary>Atajos de teclado</summary>
-            <dl class="shortcuts-list">
-              <dt><kbd>N</kbd></dt><dd>Nueva tarjeta</dd>
-              <dt><kbd>/</kbd></dt><dd>Buscar</dd>
-              <dt><kbd>Ctrl</kbd> + <kbd>Z</kbd></dt><dd>Deshacer</dd>
-              <dt><kbd>Ctrl</kbd> + <kbd>Y</kbd> o <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></dt><dd>Rehacer</dd>
-              <dt><kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>Mover la tarjeta enfocada de columna</dd>
-              <dt><kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Reordenar la tarjeta enfocada</dd>
-              <dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Paleta de comandos (Ctrl+K)</dd>
-              <dt><kbd>Ctrl</kbd> + <kbd>A</kbd></dt><dd>Seleccionar todas las tarjetas visibles</dd>
-              <dt><kbd>Esc</kbd></dt><dd>Cerrar diálogos o limpiar la selección</dd>
-            </dl>
-          </details>
-        </footer>
       </div>
     </div>
   `);

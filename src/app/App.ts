@@ -20,8 +20,6 @@ import type { CalendarCursor } from '../pages/CalendarPage.ts';
 import { ListPage } from '../pages/ListPage.ts';
 import { MetricsPage } from '../pages/MetricsPage.ts';
 import type { RangeOption } from '../components/charts/map.ts';
-import { createCommandPalette } from '../components/command-palette/index.ts';
-import type { PaletteCommand } from '../components/command-palette/index.ts';
 import { BoardManager } from '../components/management/BoardManager.ts';
 import { createNewBoardDialog } from '../components/management/NewBoardDialog.ts';
 import { ColumnEditor } from '../components/management/ColumnEditor.ts';
@@ -33,7 +31,6 @@ import { createConfirmModal, createTaskModal } from '../components/task/TaskModa
 import { createToast } from '../components/ui/Toast.ts';
 import type { ToastType } from '../components/ui/Toast.ts';
 import { Toolbar } from '../components/board/Toolbar.ts';
-import { listRows } from '../stores/index.ts';
 import type { BoardStore } from '../stores/index.ts';
 import type { SidebarPersistence, ViewMode } from '../services/ports.ts';
 import type { Task } from '../domain/index.ts';
@@ -179,70 +176,9 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   let metricsRange: RangeOption | undefined;
   let disposeMetrics: (() => void) | null = null;
 
-  const palette = createCommandPalette({
-    getCommands: (): readonly PaletteCommand[] => {
-      const action = (id: string, title: string, run: () => void, hint?: string): PaletteCommand => ({
-        id: `action:${id}`,
-        title,
-        group: 'Acciones',
-        ...(hint === undefined ? {} : { hint }),
-        run,
-      });
-      const board = store.getBoard();
-      const referenceDate = store.getReferenceDate();
-      const actions: PaletteCommand[] = [
-        action('new-task', 'Nueva tarjeta', () => taskModal.openCreate(), 'N'),
-        action('undo', 'Deshacer', () => travel('undo'), 'Ctrl+Z'),
-        action('redo', 'Rehacer', () => travel('redo'), 'Ctrl+Y'),
-        action('theme', 'Cambiar tema', () => store.toggleTheme()),
-        action('export', 'Exportar', () => toolbar.trigger('export')),
-        action('import', 'Importar', () => toolbar.trigger('import')),
-        action('columns', 'Columnas', () => columnEditor.open()),
-        action('labels', 'Etiquetas', () => labelManager.open()),
-        action('templates', 'Plantillas', () => templateManager.open()),
-        action('archive', 'Tarjetas archivadas', () => archiveDialog.open()),
-        action('home', 'Ir a Inicio', () => router.navigateHome()),
-        action('new-board', 'Nuevo tablero', () => newBoardDialog.open()),
-        action('view-board', 'Ver tablero', () => router.navigate('board')),
-        action('view-list', 'Ver lista', () => router.navigate('list')),
-        action('view-calendar', 'Ver calendario', () => router.navigate('calendar')),
-        action('view-metrics', 'Ver métricas', () => router.navigate('metrics')),
-      ];
-      const boards: PaletteCommand[] = store.getBoards().map((candidate) => ({
-        id: `board:${candidate.id}`,
-        title: candidate.name,
-        group: 'Tableros',
-        ...(candidate.id === board.id ? { hint: 'Activo' } : {}),
-        run: () => {
-          const result = store.switchBoard(candidate.id);
-          if (!result.ok) toast.show(result.error.message, 'error');
-        },
-      }));
-      const cards: PaletteCommand[] = listRows(board, store.getFilters(), referenceDate).map((row) => ({
-        id: `task:${row.task.id}`,
-        title: row.task.title,
-        group: 'Tarjetas',
-        keywords: [row.columnTitle, ...row.labels.map((label) => label.name)],
-        hint: row.columnTitle,
-        run: () => taskDetail.open(row.task.id),
-      }));
-      const views: PaletteCommand[] = store.getSavedViews().map((view) => ({
-        id: `view:${view.id}`,
-        title: view.name,
-        group: 'Vistas',
-        run: () => {
-          const result = store.applySavedView(view.id);
-          if (!result.ok) toast.show(result.error.message, 'error');
-        },
-      }));
-      return [...actions, ...boards, ...cards, ...views];
-    },
-  });
-
   layout.mountHeader(toolbar.element);
   layout.main.append(bulkBar.element);
   shell.append(
-    palette.element,
     taskModal.element,
     boardManager.element,
     newBoardDialog.element,
@@ -421,7 +357,6 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       'focus-search': () => searchInput.focus(),
       undo: () => travel('undo'),
       redo: () => travel('redo'),
-      'command-palette': () => palette.open(),
       'select-all': () => store.selectAllVisible(),
       'clear-selection': () => store.clearSelection(),
     },
