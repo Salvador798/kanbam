@@ -40,6 +40,8 @@ export type {
   WorkspacePersistence,
   WorkspaceSerializer,
 } from '../services/ports.ts';
+export { boardSummaries, dueSoon } from './selectors/dashboard.ts';
+export type { BoardSummary, DueSoonItem, DueSoonOptions } from './selectors/dashboard.ts';
 export { listRows, monthGrid, sortRows, tasksByDueDate, undatedCount } from './selectors/views.ts';
 export type { CalendarDay, DateRange, TaskRow } from './selectors/views.ts';
 export {
