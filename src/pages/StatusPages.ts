@@ -18,7 +18,8 @@ export function ConfigErrorPage(): HTMLElement {
       <h2 class="status-title">Falta la configuración de Supabase</h2>
       <p>
         Define VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY (clave publicable) en tu archivo .env y vuelve
-        a iniciar la aplicación. Consulta .env.example.
+        a iniciar la aplicación. Consulta .env.example. Nunca uses una clave secreta o service_role en el
+        navegador.
       </p>
     </section>
   `);
