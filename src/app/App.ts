@@ -10,6 +10,7 @@ import { HomePage } from '../pages/HomePage.ts';
 import { NotFoundPage } from '../pages/NotFoundPage.ts';
 import { AccountMenu } from '../components/account/AccountMenu.ts';
 import { MainLayout } from '../layouts/MainLayout.ts';
+import { DemoBanner } from '../components/account/DemoBanner.ts';
 import { Breadcrumb, breadcrumbTrail } from '../components/navigation/Breadcrumb.ts';
 import { createSidebar } from '../components/navigation/Sidebar.ts';
 import { VIEW_ROUTES, createRouter, viewHash } from './router.ts';
@@ -37,12 +38,21 @@ import type { Task } from '../domain/index.ts';
 import { requireElement } from '../lib/utils/dom.ts';
 import { rememberFocus } from '../lib/utils/focus.ts';
 
+const DEMO_LABEL = 'Modo demo';
+
 export interface AppOptions {
   /** Where the sidebar's collapsed state is remembered; omit to keep it in memory only. */
   readonly sidebar?: SidebarPersistence;
   /** Signed-in account shown in the header; omit for a header without account bar. */
   readonly account?: {
     readonly email: string;
+    /** Present for anonymous demo visitors: board-only frame, demo banner and "Modo demo" label. */
+    readonly demo?: {
+      /** Leaves the demo for the normal login. */
+      readonly signIn: () => Promise<void>;
+      /** Starts over with a fresh anonymous account (the caller shows the progress). */
+      readonly restart: () => Promise<void>;
+    };
     /** Ends the session; resolves with a user-facing message when it failed. */
     readonly signOut: () => Promise<{ readonly error: string | null }>;
   };
@@ -60,11 +70,18 @@ export function App(store: BoardStore, options: AppOptions = {}): HTMLElement {
 }
 
 export function createApp(store: BoardStore, options: AppOptions = {}): AppHandle {
+  const demo = options.account?.demo;
   const accountMenu =
     options.account === undefined
       ? null
-      : AccountMenu({ email: options.account.email, onSignOut: () => requestSignOut() });
-  const layout = MainLayout(accountMenu === null ? {} : { account: accountMenu.element });
+      : AccountMenu({
+          email: demo === undefined ? options.account.email : DEMO_LABEL,
+          onSignOut: () => requestSignOut(),
+        });
+  const layout = MainLayout({
+    ...(accountMenu === null ? {} : { account: accountMenu.element }),
+    ...(demo === undefined ? {} : { boardOnly: true }),
+  });
   const shell = layout.element;
   const boardContainer = layout.outlet;
   boardContainer.setAttribute('data-shortcut-collection', '');
@@ -176,6 +193,21 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   let metricsRange: RangeOption | undefined;
   let disposeMetrics: (() => void) | null = null;
 
+  if (demo !== undefined) {
+    const banner = DemoBanner({
+      onSignIn: () => demo.signIn(),
+      onRestart: () =>
+        confirmModal.open({
+          title: 'Reiniciar demo',
+          message: 'Se descartarán tus cambios y la demo volverá a empezar con los datos de ejemplo.',
+          confirmText: 'Reiniciar',
+          tone: 'primary',
+          onConfirm: () => void demo.restart(),
+        }),
+    });
+    layout.main.prepend(banner.element);
+  }
+
   layout.mountHeader(toolbar.element);
   layout.main.append(bulkBar.element);
   shell.append(
@@ -235,7 +267,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     toolbar.sync();
     sidebar.sync(route);
     // the sidebar lives only on the dashboard; leaving it also closes the off-canvas panel
-    const onHome = route === null || route.kind === 'home';
+    const onHome = demo === undefined && (route === null || route.kind === 'home');
     if (!onHome) sidebar.dismiss();
     layout.setSidebarVisible(onHome);
     breadcrumb.sync(
@@ -329,6 +361,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
 
   // the url is the source of truth: the store's active view (and its per-board "last view") follows it
   const router = createRouter({
+    demo: demo !== undefined,
     onRoute: (next: ResolvedRoute, change: RouteChange) => {
       route = next;
       const before = renders;
@@ -399,7 +432,9 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
 
   return {
     element: shell,
-    setAccountEmail: (email) => accountMenu?.setEmail(email),
+    setAccountEmail: (email) => {
+      if (demo === undefined) accountMenu?.setEmail(email);
+    },
     dispose() {
       unbindShortcuts();
       unsubscribeStore();

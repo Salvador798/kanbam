@@ -86,3 +86,29 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--graphite);
+  border-bottom: 1px solid var(--border, currentColor);
+}
+
+.demo-banner[hidden] {
+  display: none;
+}
+
+.demo-banner-text {
+  margin: 0;
+}
+
+.demo-banner-actions {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bootstrap } from '../../../src/app/bootstrap.ts';
 import type { Bootstrap } from '../../../src/app/bootstrap.ts';
-import { ALICE, createFakeAuth } from '../../support/fake-auth.ts';
+import { ALICE, GUEST, createFakeAuth } from '../../support/fake-auth.ts';
 import { createTestStore } from '../../support/store.ts';
 import type { TestStore } from '../../support/store.ts';
 
@@ -306,6 +306,158 @@ describe('bootstrap', () => {
 
     it('omits it outside the dashboard', async () => {
       expect(await sidebarSkeleton(false, 1280, '#/lista')).toBe(false);
+    });
+  });
+
+  describe('portfolio demo', () => {
+    const demoAuth = () => {
+      const auth = createFakeAuth();
+      auth.next.anonymous = { ok: true, value: GUEST };
+      // like Supabase: a successful sign-in notifies the session listeners
+      const original = auth.signInAnonymously;
+      auth.signInAnonymously = async () => {
+        const result = await original();
+        if (result.ok) auth.emit(result.value);
+        return result;
+      };
+      return auth;
+    };
+    const open = () => Promise.resolve(createTestStore([{ title: 'Alfa' }]).store);
+
+    it('signs in anonymously without a session and lands on the board with a board skeleton meanwhile', async () => {
+      const auth = demoAuth();
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      running = bootstrap({ root, auth, openWorkspace: async () => (await gate, (await open())) });
+      await tick();
+      expect(auth.calls).toEqual(['signInAnonymously']);
+      expect(root.querySelector('.skeleton-board')).not.toBeNull();
+      expect(visibleText(root)).toBe('');
+      release();
+      await tick();
+      expect(window.location.hash).toBe('#/tablero');
+      expect(root.querySelector('#login-email')).toBeNull();
+      expect(root.querySelector('.home')).toBeNull();
+      expect(root.querySelector('.account-email')?.textContent).toBe('Modo demo');
+      expect(root.querySelector('.demo-banner')).not.toBeNull();
+      expect(root.querySelector('.app-back')).toBeNull();
+      expect(root.querySelector('nav[aria-label="Navegación principal"]')).toBeNull();
+    });
+
+    it('keeps a deep link for the demo user', async () => {
+      const auth = demoAuth();
+      window.location.hash = '#/lista';
+      running = bootstrap({ root, auth, openWorkspace: open });
+      await tick();
+      expect(window.location.hash).toBe('#/lista');
+      expect(root.querySelector('.demo-banner')).not.toBeNull();
+    });
+
+    it('reuses an existing anonymous session instead of signing in again', async () => {
+      const auth = demoAuth();
+      auth.next.session = { ok: true, value: GUEST };
+      running = bootstrap({ root, auth, openWorkspace: open });
+      await tick();
+      expect(auth.calls).toEqual([]);
+      expect(window.location.hash).toBe('#/tablero');
+      expect(root.querySelector('.demo-banner')).not.toBeNull();
+    });
+
+    it('sends #/ and #/login to the board for a demo user', async () => {
+      const auth = demoAuth();
+      auth.next.session = { ok: true, value: GUEST };
+      running = bootstrap({ root, auth, openWorkspace: open });
+      await tick();
+      window.location.hash = '#/';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      expect(window.location.hash).toBe('#/tablero');
+      window.location.hash = '#/login';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      expect(window.location.hash).toBe('#/tablero');
+    });
+
+    it('falls back to the login with a notice when the anonymous sign-in fails', async () => {
+      const auth = createFakeAuth();
+      running = bootstrap({ root, auth, openWorkspace: open });
+      await tick();
+      expect(auth.calls).toEqual(['signInAnonymously']);
+      expect(window.location.hash).toBe('#/login');
+      expect(root.querySelector('#login-email')).not.toBeNull();
+      expect(root.querySelector('#login-notice')?.textContent).toContain('La demo no está disponible ahora');
+    });
+
+    it('does not start the demo on an explicit login url, and "Ver la demo" starts it', async () => {
+      const auth = demoAuth();
+      window.location.hash = '#/login';
+      running = bootstrap({ root, auth, openWorkspace: open });
+      await tick();
+      expect(auth.calls).toEqual([]);
+      expect(root.querySelector('#login-email')).not.toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-action="start-demo"]')?.click();
+      await tick();
+      expect(auth.calls).toEqual(['signInAnonymously']);
+      expect(window.location.hash).toBe('#/tablero');
+      expect(root.querySelector('.demo-banner')).not.toBeNull();
+    });
+
+    it('does not start the demo when a real session expires', async () => {
+      const auth = demoAuth();
+      auth.next.session = { ok: true, value: ALICE };
+      running = bootstrap({ root, auth, openWorkspace: open });
+      await tick();
+      auth.emit(null);
+      await tick();
+      expect(auth.calls).toEqual([]);
+      expect(root.querySelector('#login-email')).not.toBeNull();
+    });
+
+    it('"Iniciar sesión" in the banner signs the demo user out and shows the login', async () => {
+      const auth = demoAuth();
+      running = bootstrap({ root, auth, openWorkspace: open });
+      await tick();
+      auth.calls.length = 0;
+      root.querySelector<HTMLButtonElement>('[data-action="demo-sign-in"]')?.click();
+      auth.emit(null);
+      await tick();
+      expect(auth.calls).toEqual(['signOut']);
+      expect(root.querySelector('#login-email')).not.toBeNull();
+      expect(window.location.hash).toBe('#/login');
+      expect(root.querySelector('.demo-banner')).toBeNull();
+    });
+
+    it('"Reiniciar demo" signs out and starts a fresh anonymous session after confirming', async () => {
+      const auth = demoAuth();
+      const opened: string[] = [];
+      let n = 0;
+      const base = auth.signInAnonymously;
+      auth.signInAnonymously = async () => {
+        n += 1;
+        auth.next.anonymous = { ok: true, value: { ...GUEST, id: `anon${n}` } };
+        return base();
+      };
+      const originalSignOut = auth.signOut;
+      auth.signOut = async () => {
+        const result = await originalSignOut();
+        auth.emit(null);
+        return result;
+      };
+      running = bootstrap({
+        root,
+        auth,
+        openWorkspace: (user) => {
+          opened.push(user.id);
+          return open();
+        },
+      });
+      await tick();
+      auth.calls.length = 0;
+      root.querySelector<HTMLButtonElement>('[data-action="demo-restart"]')?.click();
+      root.querySelector<HTMLButtonElement>('.confirm-dialog [data-action="confirm"]')?.click();
+      await tick();
+      expect(auth.calls).toEqual(['signOut', 'signInAnonymously']);
+      expect(opened).toEqual(['anon1', 'anon2']);
+      expect(root.querySelector('#login-email')).toBeNull();
+      expect(root.querySelector('.demo-banner')).not.toBeNull();
     });
   });
 });
