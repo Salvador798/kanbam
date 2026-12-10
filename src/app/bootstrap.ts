@@ -5,7 +5,7 @@ import { createToast } from '../components/ui/Toast.ts';
 import { createAuthStore } from '../stores/auth-store.ts';
 import type { AuthStore } from '../stores/auth-store.ts';
 import type { BoardStore } from '../stores/index.ts';
-import type { AuthService, AuthUser, SidebarPersistence } from '../services/ports.ts';
+import type { AuthService, AuthUser, SidebarPersistence, ThemePersistence } from '../services/ports.ts';
 import { createApp } from './App.ts';
 import type { AppHandle } from './App.ts';
 import { HOME_HASH, LOGIN_HASH, parseRoute } from './router.ts';
@@ -16,6 +16,8 @@ export interface BootstrapDeps {
   readonly auth: AuthService | null;
   /** Loads the user's workspace and builds its board store; rejects with a user-facing message. */
   readonly openWorkspace: (user: AuthUser) => Promise<BoardStore>;
+  /** Saved light/dark preference, applied before anything renders so the login screen follows it. */
+  readonly themes?: ThemePersistence;
   /** Remembers the sidebar's collapsed state across visits. */
   readonly sidebar?: SidebarPersistence;
   readonly win?: Window;
@@ -26,7 +28,8 @@ export interface Bootstrap {
 }
 
 /** Decides what the page shows: configuration error, loading, login or the board app. */
-export function bootstrap({ root, auth, openWorkspace, sidebar, win = window }: BootstrapDeps): Bootstrap {
+export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = window }: BootstrapDeps): Bootstrap {
+  if (themes !== undefined) win.document.documentElement.dataset.theme = themes.load();
   if (auth === null) {
     root.replaceChildren(wrapAuth(ConfigErrorPage()));
     return { dispose: () => root.replaceChildren() };

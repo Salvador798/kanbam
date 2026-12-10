@@ -10,6 +10,7 @@ let running: Bootstrap | null = null;
 let root: HTMLDivElement;
 
 beforeEach(() => {
+  delete document.documentElement.dataset.theme;
   root = document.createElement('div');
   document.body.replaceChildren(root);
   window.location.hash = '';
@@ -26,6 +27,36 @@ describe('bootstrap', () => {
     running = bootstrap({ root, auth: null, openWorkspace: () => Promise.reject(new Error('unused')) });
     expect(root.textContent).toContain('Falta la configuración de Supabase');
     expect(root.querySelector('form')).toBeNull();
+  });
+
+  it('applies the saved theme before the login screen renders', async () => {
+    const auth = createFakeAuth();
+    let themeAtFirstRender: string | undefined;
+    const originalReplace = root.replaceChildren.bind(root);
+    root.replaceChildren = (...nodes: (Node | string)[]) => {
+      themeAtFirstRender ??= document.documentElement.dataset.theme;
+      originalReplace(...nodes);
+    };
+    running = bootstrap({
+      root,
+      auth,
+      themes: { load: () => 'dark', save: () => undefined },
+      openWorkspace: () => Promise.resolve(createTestStore().store),
+    });
+    expect(themeAtFirstRender).toBe('dark');
+    await tick();
+    expect(root.querySelector('#login-email')).not.toBeNull();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('applies the saved theme on the configuration error screen too', () => {
+    running = bootstrap({
+      root,
+      auth: null,
+      themes: { load: () => 'dark', save: () => undefined },
+      openWorkspace: () => Promise.reject(new Error('unused')),
+    });
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it('shows the login screen and redirects every route there when signed out', async () => {

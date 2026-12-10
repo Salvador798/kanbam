@@ -35,6 +35,7 @@ const client = createSupabaseClient();
 
 bootstrap({
   root,
+  themes: createLocalStorageThemeRepository(),
   sidebar: createLocalStorageSidebarPreference(),
   auth: client === null ? null : createSupabaseAuthService(client),
   openWorkspace: async (user) => {
