@@ -39,6 +39,8 @@
     }
   }
 
+  /* layout follows the space the toolbar really has (the sidebar takes width), not the viewport;
+     app-shell has 1.5rem side padding, so 672px/1131px match the old 720px/1179px viewport breakpoints */
   /* grid areas place items; DOM order is the mobile visual order (row 1 then row 2) */
   display: grid;
   grid-template-columns: auto minmax(0, 28rem) auto auto auto minmax(0, 1fr) auto auto;
@@ -68,7 +70,7 @@
     /* never let the switcher shrink below its options on desktop (it clipped "Métricas") */
     min-width: max-content;
 
-    @media (max-width: 719px) {
+    @container app (max-width: 671px) {
       min-width: 0;
     }
   }
@@ -82,7 +84,7 @@
   }
 
   /* tablet: two rows; brand + board switcher + actions, then search (grows) + filters + history + views */
-  @media (min-width: 720px) and (max-width: 1179px) {
+  @container app (min-width: 672px) and (max-width: 1131px) {
     grid-template-columns: minmax(0, 1fr) auto auto auto;
     grid-template-areas:
       'brand brand new more'
@@ -95,7 +97,7 @@
     }
   }
 
-  @media (max-width: 719px) {
+  @container app (max-width: 671px) {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
       'brand new more'
