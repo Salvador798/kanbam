@@ -1,7 +1,7 @@
 // v3 JSON export/import. Only the v3 envelope is accepted on import.
-import type { BoardEvent } from '../../domain/events.ts';
-import type { Result, Workspace } from '../../domain/model.ts';
-import { isBoardEvent, isRecord, isWorkspace, sanitizeEvent, sanitizeWorkspace } from './guards-v3.ts';
+import type { BoardEvent } from './events.ts';
+import type { Result, Workspace } from './model.ts';
+import { isBoardEvent, isRecord, isWorkspace, sanitizeEvent, sanitizeWorkspace } from './guards.ts';
 import { err, ok } from './result.ts';
 import { EXPORT_APP_ID } from './schema-error.ts';
 import type { SchemaError } from './schema-error.ts';

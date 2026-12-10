@@ -1,6 +1,6 @@
 import type { AuthError, SupabaseClient, User } from '@supabase/supabase-js';
 import type { AuthFailure, AuthService, AuthUser } from '../ports.ts';
-import { err, ok } from '../persistence/result.ts';
+import { err, ok } from '../../domain/result.ts';
 
 export const AUTH_MESSAGES = {
   invalidCredentials: 'Correo o contraseña incorrectos.',

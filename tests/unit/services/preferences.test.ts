@@ -86,11 +86,23 @@ describe('createLocalStoragePreferences', () => {
     expect(() => prefs.saveViews('b', [view])).not.toThrow();
     expect(prefs.loadViews('b')).toEqual([]);
     expect(prefs.loadLastView('b')).toBeNull();
+    expect(() => prefs.saveActiveBoardId('b')).not.toThrow();
+    expect(prefs.loadActiveBoardId()).toBeNull();
 
     const memory = createLocalStoragePreferences(null);
     memory.saveViews('b', [view]);
     memory.saveLastView('b', 'list');
     expect(memory.loadViews('b')).toEqual([view]);
     expect(memory.loadLastView('b')).toBe('list');
+  });
+
+  it('keeps the active board id per account under kanbam:active-board:<userId>', () => {
+    const storage = fakeStorage();
+    const mine = createLocalStoragePreferences(storage, 'user-1');
+    expect(mine.loadActiveBoardId()).toBeNull();
+    mine.saveActiveBoardId('b2');
+    expect(storage.data.get('kanbam:active-board:user-1')).toBe('b2');
+    expect(mine.loadActiveBoardId()).toBe('b2');
+    expect(createLocalStoragePreferences(storage, 'user-2').loadActiveBoardId()).toBeNull();
   });
 });

@@ -32,14 +32,26 @@ export interface PersistChange {
   readonly putBoards: readonly Board[];
   readonly deleteBoardIds: readonly string[];
   readonly events: readonly BoardEvent[];
-  readonly activeBoardId?: string;
   /** Board id -> `rev` last confirmed as persisted; a mismatch in storage fails with `STALE`. */
   readonly expectedRevs: Readonly<Record<string, number>>;
 }
 
-/** Workspace persistence port (v3). Async write-behind; the store stays synchronous. */
+/** Boards as stored, in display order. `skipped` counts stored rows that were not valid boards. */
+export interface StoredBoards {
+  readonly boards: readonly Board[];
+  readonly skipped: number;
+}
+
+/**
+ * Workspace persistence port (v3): storage primitives only. Async write-behind; the store stays
+ * synchronous. Deciding what to seed, which board is active or whether a write is acceptable is
+ * the store layer's job.
+ */
 export interface WorkspacePersistence {
-  load(): Promise<{ workspace: Workspace; warning?: string }>;
+  /** Lists the stored (non-deleted) boards ordered by position. Rejects when storage is unreachable. */
+  loadBoards(): Promise<StoredBoards>;
+  /** Stores the bundle as the first data of an empty account; ignored when boards already exist. */
+  seedWorkspace(bundle: WorkspaceBundle): Promise<void>;
   commit(change: PersistChange): Promise<Result<void, PortError>>;
   replaceAll(workspace: Workspace, events: readonly BoardEvent[]): Promise<Result<void, PortError>>;
   loadEvents(boardId: string): Promise<Result<readonly BoardEvent[], PortError>>;
@@ -83,8 +95,11 @@ export interface SavedView {
   readonly sort?: SortSpec;
 }
 
-/** Per-board presentation preferences port (saved views, last used view). Best-effort. */
+/** Per-device preferences port (active board, per-board saved views and last used view). Best-effort. */
 export interface PreferencesPersistence {
+  /** Id of the board last active on this device for the signed-in account. */
+  loadActiveBoardId(): string | null;
+  saveActiveBoardId(boardId: string): void;
   loadViews(boardId: string): readonly SavedView[];
   saveViews(boardId: string, views: readonly SavedView[]): void;
   loadLastView(boardId: string): ViewMode | null;

@@ -10,6 +10,8 @@ export type {
   StoreResult,
   StoreState,
 } from './board-store.ts';
+export { loadWorkspace } from './workspace-loader.ts';
+export type { LoadWorkspaceDeps, LoadedWorkspace } from './workspace-loader.ts';
 export { createDebounced } from './debounce.ts';
 export type { Debounced, TimerApi } from './debounce.ts';
 export {

@@ -7,14 +7,17 @@ import type {
   PortError,
   Theme,
   WorkspacePersistence,
+  WorkspaceSerializer,
 } from '../../src/stores/index.ts';
-import { addLabel, createTask, labelColorForName } from '../../src/domain/index.ts';
-import type { Board, CreateTaskInput, Result, Workspace } from '../../src/domain/index.ts';
 import {
+  addLabel,
   createSeedWorkspace,
+  createTask,
   exportWorkspaceToJson,
   importWorkspaceFromJson,
-} from '../../src/services/index.ts';
+  labelColorForName,
+} from '../../src/domain/index.ts';
+import type { Board, CreateTaskInput, Result, Workspace } from '../../src/domain/index.ts';
 import { createMemoryWorkspaceRepository } from './memory-repository.ts';
 import type { MemoryWorkspaceRepository } from './memory-repository.ts';
 import { ctx, emptyBoard, unwrapOk } from './v3.ts';
@@ -59,6 +62,7 @@ export interface TestStoreOptions {
   readonly theme?: Theme;
   readonly workspace?: Workspace;
   readonly preferences?: PreferencesPersistence;
+  readonly serializer?: WorkspaceSerializer;
   /** Wraps the memory repository (e.g. to delay or record commits). */
   readonly wrap?: (repository: MemoryWorkspaceRepository) => WorkspacePersistence;
 }
@@ -79,7 +83,7 @@ export function createTestStore(
     workspace,
     persistence: options.wrap ? options.wrap(repository) : repository,
     themes: { load: () => options.theme ?? 'light', save: () => undefined },
-    serializer: {
+    serializer: options.serializer ?? {
       serialize: exportWorkspaceToJson,
       deserialize: importWorkspaceFromJson,
     },
@@ -108,7 +112,8 @@ export function createManualPersistence(repository: MemoryWorkspaceRepository): 
 } {
   const pending: Deferred[] = [];
   const persistence: WorkspacePersistence = {
-    load: () => repository.load(),
+    loadBoards: () => repository.loadBoards(),
+    seedWorkspace: (bundle) => repository.seedWorkspace(bundle),
     loadEvents: (boardId) => repository.loadEvents(boardId),
     replaceAll: (workspace, events) => repository.replaceAll(workspace, events),
     commit: (change) =>

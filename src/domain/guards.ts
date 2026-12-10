@@ -1,6 +1,6 @@
 // Runtime guards and sanitizers for the v3 model. Every invariant of docs/fase5-diseno.md §1 is
 // enforced here independently of the domain validators (storage and import are untrusted input).
-import type { BoardEvent, EventOrigin } from '../../domain/events.ts';
+import type { BoardEvent, EventOrigin } from './events.ts';
 import {
   BLOCK_REASON_MAX_LENGTH,
   BOARD_NAME_MAX_LENGTH,
@@ -13,7 +13,7 @@ import {
   MIN_COLUMNS,
   PRIORITIES,
   TEMPLATE_NAME_MAX_LENGTH,
-} from '../../domain/model.ts';
+} from './model.ts';
 import type {
   Board,
   CardTemplate,
@@ -25,7 +25,7 @@ import type {
   Subtask,
   Task,
   Workspace,
-} from '../../domain/model.ts';
+} from './model.ts';
 
 const TITLE_MAX_LENGTH = 120;
 const DESCRIPTION_MAX_LENGTH = 2000;
@@ -273,7 +273,7 @@ export function isWorkspace(value: unknown): value is Workspace {
 
 // --- Events ---------------------------------------------------------------
 
-const EVENT_ORIGINS: readonly EventOrigin[] = ['user', 'undo', 'redo', 'migration', 'import'];
+export const EVENT_ORIGINS: readonly EventOrigin[] = ['user', 'undo', 'redo', 'migration', 'import'];
 
 const BARE_TYPES = ['board.created', 'board.archived', 'board.restored', 'board.deleted'];
 const COLUMN_TITLE_TYPES = ['column.added', 'column.removed'];

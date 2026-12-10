@@ -11,6 +11,7 @@ import { resolveDefaultStorage } from './storage.ts';
 import type { StorageAdapter } from './storage.ts';
 
 export const PREFERENCES_KEY_PREFIX = 'kanbam:prefs:';
+const ACTIVE_BOARD_KEY_PREFIX = 'kanbam:active-board:';
 
 const VIEW_MODES: readonly ViewMode[] = ['board', 'list', 'calendar', 'metrics'];
 const SORT_KEYS: readonly SortKey[] = [
@@ -101,15 +102,18 @@ function memoryStorage(): StorageAdapter {
 }
 
 /**
- * Per-board presentation preferences over `localStorage`. Every access is best-effort: failures
- * degrade to empty values; with no storage at all the preferences live in memory.
+ * Per-device preferences over `localStorage`. Every access is best-effort: failures degrade to
+ * empty values; with no storage at all the preferences live in memory. `userId` scopes the
+ * active board id so accounts sharing a browser do not overwrite each other.
  */
 export function createLocalStoragePreferences(
   storage: StorageAdapter | null = resolveDefaultStorage(),
+  userId = '',
 ): PreferencesPersistence {
   const store = storage ?? memoryStorage();
   const viewsKey = (boardId: string): string => `${PREFERENCES_KEY_PREFIX}views:${boardId}`;
   const lastKey = (boardId: string): string => `${PREFERENCES_KEY_PREFIX}last:${boardId}`;
+  const activeKey = `${ACTIVE_BOARD_KEY_PREFIX}${userId}`;
 
   const read = (key: string): unknown => {
     try {
@@ -128,6 +132,20 @@ export function createLocalStoragePreferences(
   };
 
   return {
+    loadActiveBoardId: () => {
+      try {
+        return store.getItem(activeKey);
+      } catch {
+        return null;
+      }
+    },
+    saveActiveBoardId: (boardId) => {
+      try {
+        store.setItem(activeKey, boardId);
+      } catch {
+        // a per-device preference: losing it only means falling back to the first board
+      }
+    },
     loadViews: (boardId) => readViews(read(viewsKey(boardId))),
     saveViews: (boardId, views) => {
       write(viewsKey(boardId), views);

@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoardStore } from '../../../src/stores/index.ts';
-import { labelColorForName } from '../../../src/domain/index.ts';
-import type { BoardStore } from '../../../src/stores/index.ts';
 import {
-  createLocalStorageThemeRepository,
   createSeedWorkspace,
   exportWorkspaceToJson,
   importWorkspaceFromJson,
+  labelColorForName,
+} from '../../../src/domain/index.ts';
+import type { BoardStore } from '../../../src/stores/index.ts';
+import {
+  createLocalStorageThemeRepository,
 } from '../../../src/services/index.ts';
 import type { StorageAdapter } from '../../../src/services/index.ts';
 import { createMemoryWorkspaceRepository } from '../../support/memory-repository.ts';
@@ -36,7 +38,6 @@ async function setup(
   const loaded = await repository.load();
   const store = createBoardStore({
     workspace: loaded.workspace,
-    startupWarning: loaded.warning,
     persistence: repository,
     themes: createLocalStorageThemeRepository(themeStorage),
     serializer: { serialize: exportWorkspaceToJson, deserialize: importWorkspaceFromJson },

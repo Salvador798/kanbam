@@ -1,14 +1,16 @@
-import { createBoardStore } from './stores/index.ts';
-import { labelColorForName } from './domain/index.ts';
+import { createBoardStore, loadWorkspace } from './stores/index.ts';
+import {
+  createSeedWorkspace,
+  exportWorkspaceToJson,
+  importWorkspaceFromJson,
+  labelColorForName,
+} from './domain/index.ts';
 import {
   createLocalStoragePreferences,
   createLocalStorageThemeRepository,
-  createSeedWorkspace,
   createSupabaseAuthService,
   createSupabaseClient,
   createSupabaseWorkspaceRepository,
-  exportWorkspaceToJson,
-  importWorkspaceFromJson,
 } from './services/index.ts';
 import { bootstrap } from './app/bootstrap.ts';
 import './styles/index.css';
@@ -35,14 +37,15 @@ bootstrap({
   auth: client === null ? null : createSupabaseAuthService(client),
   openWorkspace: async (user) => {
     if (client === null) throw new Error('Falta la configuración de Supabase.');
-    const persistence = createSupabaseWorkspaceRepository({ client, userId: user.id, clock, newId });
-    const loaded = await persistence.load();
+    const persistence = createSupabaseWorkspaceRepository({ client, userId: user.id });
+    const preferences = createLocalStoragePreferences(undefined, user.id);
+    const loaded = await loadWorkspace({ persistence, preferences, createDemo: createSeedWorkspace, clock, newId });
     return createBoardStore({
       workspace: loaded.workspace,
       startupWarning: loaded.warning,
       persistence,
       themes: createLocalStorageThemeRepository(),
-      preferences: createLocalStoragePreferences(),
+      preferences,
       serializer: { serialize: exportWorkspaceToJson, deserialize: importWorkspaceFromJson },
       createDemo: createSeedWorkspace,
       labelColor: labelColorForName,

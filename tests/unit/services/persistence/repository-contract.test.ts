@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PersistChange, WorkspacePersistence } from '../../../../src/services/ports.ts';
 import type { BoardEvent } from '../../../../src/domain/events.ts';
 import type { Board, Task, Workspace } from '../../../../src/domain/model.ts';
-import { createSeedWorkspace } from '../../../../src/services/persistence/seed.ts';
+import { createSeedWorkspace } from '../../../../src/domain/seed.ts';
 import { createMemoryWorkspaceRepository } from '../../../support/memory-repository.ts';
 import { createFakeSupabase } from '../../../support/fake-supabase.ts';
 import { createSupabaseWorkspaceRepository } from '../../../../src/services/supabase/workspace-repository.ts';
@@ -46,20 +46,14 @@ const FACTORIES: readonly (readonly [string, () => WorkspacePersistence])[] = [
   [
     'memory',
     () =>
-      createMemoryWorkspaceRepository({
-        initial: createSeedWorkspace({ now: FIXED_NOW, newId: counterIds() }, new Date(FIXED_NOW)),
-      }),
+      createMemoryWorkspaceRepository({ initial: { workspace: { boards: [], activeBoardId: '' } } }),
   ],
   [
     'supabase (fake client)',
     () => {
-      const store: Record<string, string> = {};
       return createSupabaseWorkspaceRepository({
         client: createFakeSupabase().client,
         userId: 'user-1',
-        clock: () => FIXED_NOW,
-        newId: counterIds(),
-        storage: { getItem: (key) => store[key] ?? null, setItem: (key, value) => void (store[key] = value) },
       });
     },
   ],
@@ -68,15 +62,22 @@ const FACTORIES: readonly (readonly [string, () => WorkspacePersistence])[] = [
 describe.each(FACTORIES)('WorkspacePersistence contract (%s)', (_name, createRepository) => {
   async function loaded(): Promise<{ repo: WorkspacePersistence; workspace: Workspace }> {
     const repo = createRepository();
-    const { workspace } = await repo.load();
-    return { repo, workspace };
+    await repo.seedWorkspace(createSeedWorkspace({ now: FIXED_NOW, newId: counterIds() }, new Date(FIXED_NOW)));
+    const { boards } = await repo.loadBoards();
+    return { repo, workspace: { boards, activeBoardId: (boards[0] as Board).id } };
   }
 
-  it('loads a seeded workspace when nothing is stored', async () => {
+  it('lists no boards when nothing is stored, then the seeded ones', async () => {
+    const repo = createRepository();
+    expect(await repo.loadBoards()).toEqual({ boards: [], skipped: 0 });
     const { workspace } = await loaded();
     expect(workspace.boards.length).toBeGreaterThanOrEqual(1);
-    const active = workspace.boards.find((board) => board.id === workspace.activeBoardId);
-    expect(active?.archivedAt).toBeNull();
+  });
+
+  it('ignores a second seed when boards already exist', async () => {
+    const { repo, workspace } = await loaded();
+    await repo.seedWorkspace(createSeedWorkspace({ now: FIXED_NOW, newId: counterIds('other') }, new Date(FIXED_NOW)));
+    expect((await repo.loadBoards()).boards.map((b) => b.id)).toEqual(workspace.boards.map((b) => b.id));
   });
 
   it('exposes the seed task.created history through loadEvents', async () => {
@@ -145,14 +146,12 @@ describe.each(FACTORIES)('WorkspacePersistence contract (%s)', (_name, createRep
     expect(!result.ok && result.error.code).toBe('STALE');
   });
 
-  it('creates a new board and switches the active board in one commit', async () => {
+  it('creates a new board', async () => {
     const { repo } = await loaded();
     const created = emptyBoard({ id: 'b-new', tasks: [task('t1', 0)] });
-    const result = await repo.commit(change({ putBoards: [created], activeBoardId: 'b-new' }));
+    const result = await repo.commit(change({ putBoards: [created] }));
     expect(result.ok).toBe(true);
-    const reloaded = (await repo.load()).workspace;
-    expect(reloaded.activeBoardId).toBe('b-new');
-    expect(reloaded.boards.map((b) => b.id)).toContain('b-new');
+    expect((await repo.loadBoards()).boards.map((b) => b.id)).toContain('b-new');
   });
 
   it('deletes a board together with its events', async () => {
@@ -162,7 +161,7 @@ describe.each(FACTORIES)('WorkspacePersistence contract (%s)', (_name, createRep
       change({ putBoards: [emptyBoard({ id: 'b2' })], events: [event('e2', 'b2', FIXED_NOW)] }),
     );
     const result = await repo.commit(
-      change({ deleteBoardIds: ['b2'], expectedRevs: { b2: 0 }, activeBoardId: seeded.id }),
+      change({ deleteBoardIds: ['b2'], expectedRevs: { b2: 0 } }),
     );
     expect(result.ok).toBe(true);
     const events = await repo.loadEvents('b2');

@@ -132,4 +132,28 @@ export {
 export { diffBoard } from './events.ts';
 export type { BoardEvent, EventOrigin } from './events.ts';
 
-export { STALE_MESSAGE } from './persistence-rules.ts';
+export { STALE_MESSAGE, findRowViolation } from './persistence-rules.ts';
+export type { RowViolation } from './persistence-rules.ts';
+
+export { EXPORT_APP_ID } from './schema-error.ts';
+export type { SchemaError, SchemaErrorCode } from './schema-error.ts';
+export { err, ok } from './result.ts';
+
+export {
+  isBoard,
+  isBoardEvent,
+  isCardTemplate,
+  isColumn,
+  isComment,
+  isLabel,
+  isTask,
+  isWorkspace,
+  sanitizeBoard,
+  sanitizeEvent,
+  sanitizeWorkspace,
+} from './guards.ts';
+
+export { exportWorkspaceToJson, importWorkspaceFromJson } from './serialization.ts';
+export type { ExportedWorkspaceEnvelope, ImportedWorkspace } from './serialization.ts';
+
+export { createSeedWorkspace } from './seed.ts';

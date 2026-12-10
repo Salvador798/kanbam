@@ -1,28 +1,4 @@
-export { EXPORT_APP_ID } from './persistence/schema-error.ts';
-export type { SchemaError, SchemaErrorCode } from './persistence/schema-error.ts';
 export type { StorageAdapter } from './storage.ts';
-
-export {
-  isBoard,
-  isBoardEvent,
-  isCardTemplate,
-  isColumn,
-  isComment,
-  isLabel,
-  isTask,
-  isWorkspace,
-  sanitizeBoard,
-  sanitizeEvent,
-  sanitizeWorkspace,
-} from './persistence/guards-v3.ts';
-
-export {
-  exportWorkspaceToJson,
-  importWorkspaceFromJson,
-} from './persistence/serialization.ts';
-export type { ExportedWorkspaceEnvelope, ImportedWorkspace } from './persistence/serialization.ts';
-
-export { createSeedWorkspace } from './persistence/seed.ts';
 
 export { createLocalStorageThemeRepository } from './theme.ts';
 export type { ThemeRepository } from './theme.ts';
