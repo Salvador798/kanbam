@@ -75,7 +75,7 @@ export function MainLayout(options: MainLayoutOptions = {}): MainLayoutHandle {
       topbar.replaceChildren(navigation.toggle, navigation.breadcrumb);
     } else {
       sidebarSlot.replaceChildren();
-      topbar.replaceChildren(backLink, navigation.breadcrumb);
+      topbar.replaceChildren(backLink);
     }
   };
   return {

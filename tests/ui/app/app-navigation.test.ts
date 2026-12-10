@@ -28,16 +28,16 @@ describe('App navigation chrome', () => {
     expect(app.querySelector('nav[aria-label="Ruta"] li')?.getAttribute('aria-current')).toBe('page');
   });
 
-  it('shows Inicio > board > view on a view and follows navigation', () => {
-    const { app, store } = mount('#/lista');
-    expect(crumbs(app)).toEqual(['Inicio', 'Test board', 'Lista']);
-    expect(app.querySelector('nav[aria-label="Ruta"] a[href="#/"]')).not.toBeNull();
-    store.renameBoard(store.getActiveBoardId(), 'Renombrado');
-    expect(crumbs(app)).toEqual(['Inicio', 'Renombrado', 'Lista']);
-    window.location.hash = '#/metricas';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    expect(crumbs(app)).toEqual(['Inicio', 'Renombrado', 'Métricas']);
-  });
+  it.each(['#/tablero', '#/lista', '#/calendario', '#/metricas'])(
+    'shows no breadcrumb on %s: the "Volver al inicio" link is the only top bar item',
+    (hash) => {
+      const { app } = mount(hash);
+      expect(app.querySelector('nav[aria-label="Ruta"]')).toBeNull();
+      const topbar = app.querySelector('.app-topbar');
+      expect(topbar?.children).toHaveLength(1);
+      expect(topbar?.firstElementChild?.getAttribute('aria-label')).toBe('Volver al inicio');
+    },
+  );
 
   it('renders the sidebar with Inicio and the boards on the dashboard only', () => {
     const { app } = mount('#/');
