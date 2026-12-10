@@ -1,6 +1,7 @@
 import { AuthLayout } from '../layouts/AuthLayout.ts';
-import { ConfigErrorPage, LoadFailedPage, LoadingPage } from '../pages/StatusPages.ts';
+import { ConfigErrorPage, LoadFailedPage } from '../pages/StatusPages.ts';
 import { LoginPage } from '../pages/LoginPage.ts';
+import { BoardSkeleton, DashboardSkeleton, FrameSkeleton, LoginSkeleton } from '../components/ui/Skeleton.ts';
 import { createToast } from '../components/ui/Toast.ts';
 import { createAuthStore } from '../stores/auth-store.ts';
 import type { AuthStore } from '../stores/auth-store.ts';
@@ -54,9 +55,18 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
     mounted = null;
   };
 
-  const showLoading = (message?: string): void => {
+  /** Session check: a placeholder of the sign-in card. */
+  const showCheckingSession = (): void => {
     clearLogin();
-    root.replaceChildren(wrapAuth(LoadingPage(message)));
+    root.replaceChildren(wrapAuth(LoginSkeleton()));
+  };
+
+  /** Workspace load: a placeholder shaped like the route that will be shown. */
+  const showLoadingWorkspace = (): void => {
+    clearLogin();
+    const route = parseRoute(win.location.hash);
+    const home = route.kind === 'root' || route.kind === 'login';
+    root.replaceChildren(FrameSkeleton(home ? DashboardSkeleton() : BoardSkeleton(), home));
   };
 
   const showLogin = (): void => {
@@ -87,7 +97,7 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
     generation += 1;
     const mine = generation;
     teardownApp();
-    showLoading('Cargando tus tableros…');
+    showLoadingWorkspace();
     let store: BoardStore;
     try {
       store = await openWorkspace(user);
@@ -130,7 +140,7 @@ export function bootstrap({ root, auth, openWorkspace, sidebar, themes, win = wi
   const render = (): void => {
     const state = authStore.getState();
     if (state.status === 'loading') {
-      showLoading();
+      showCheckingSession();
     } else if (state.status === 'signed-out') {
       showLogin();
     } else if (state.user !== null && mounted?.userId !== state.user.id) {

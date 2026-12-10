@@ -1,0 +1,144 @@
+/* loading placeholders: neutral blocks with a subtle shimmer */
+.skeleton {
+  display: block;
+  border-radius: var(--radius-card);
+  background-color: var(--paper-deep);
+  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-region {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.skeleton-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.skeleton-title {
+  width: 10rem;
+  height: 1.75rem;
+}
+
+.skeleton-button {
+  width: 8rem;
+  height: 2.25rem;
+}
+
+.skeleton-button-wide {
+  width: 100%;
+}
+
+.skeleton-field {
+  width: 100%;
+  height: 2.5rem;
+}
+
+.skeleton-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.skeleton-board-card {
+  height: 6.5rem;
+}
+
+.skeleton-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.skeleton-row {
+  height: 2.25rem;
+}
+
+.skeleton-toolbar {
+  height: 3rem;
+}
+
+.skeleton-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.skeleton-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.skeleton-column-title {
+  width: 60%;
+  height: 1.25rem;
+}
+
+.skeleton-task {
+  height: 5rem;
+}
+
+.skeleton-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+}
+
+.skeleton-kpi {
+  height: 4.5rem;
+}
+
+.skeleton-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+
+.skeleton-chart {
+  height: 14rem;
+}
+
+.skeleton-sidebar {
+  width: 15rem;
+  min-height: 100dvh;
+  padding: 1rem 0.75rem;
+  background-color: var(--surface);
+  border-right: 1px solid var(--rule);
+}
+
+.skeleton-sidebar-block {
+  height: 12rem;
+}
+
+@media (max-width: 719px) {
+  .skeleton-sidebar {
+    display: none;
+  }
+
+  .skeleton-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

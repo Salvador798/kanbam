@@ -20,15 +20,6 @@ export function ConfigErrorPage(): HTMLElement {
   `);
 }
 
-export function LoadingPage(message = 'Cargando…'): HTMLElement {
-  return render(html`
-    <section class="status-page" role="status" aria-live="polite">
-      <h1 class="login-brand">Kanbam</h1>
-      <p>${message}</p>
-    </section>
-  `);
-}
-
 /** Shown when the user's boards could not be loaded after signing in. */
 export function LoadFailedPage({ message, onRetry, onSignOut }: LoadFailedOptions): HTMLElement {
   const page = render(html`

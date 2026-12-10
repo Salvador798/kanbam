@@ -22,6 +22,12 @@ afterEach(() => {
   window.location.hash = '';
 });
 
+const visibleText = (el: HTMLElement): string =>
+  Array.from(el.querySelectorAll('.visually-hidden')).reduce(
+    (text, hidden) => text.replace(hidden.textContent ?? '', ''),
+    el.textContent ?? '',
+  ).trim();
+
 describe('bootstrap', () => {
   it('shows the configuration error screen when Supabase is not configured', () => {
     running = bootstrap({ root, auth: null, openWorkspace: () => Promise.reject(new Error('unused')) });
@@ -63,7 +69,8 @@ describe('bootstrap', () => {
     const auth = createFakeAuth();
     window.location.hash = '#/metricas';
     running = bootstrap({ root, auth, openWorkspace: () => Promise.resolve(createTestStore().store) });
-    expect(root.textContent).toContain('Cargando');
+    expect(root.querySelector('.skeleton-login[aria-busy="true"]')).not.toBeNull();
+    expect(visibleText(root)).toBe('');
     await tick();
     expect(window.location.hash).toBe('#/login');
     expect(root.querySelector('#login-email')).not.toBeNull();
@@ -245,5 +252,28 @@ describe('bootstrap', () => {
       await settle();
       expect(window.location.hash).not.toBe('#/metricas');
     });
+  });
+
+  it('shows a dashboard skeleton on the home route and a board skeleton on view routes, without visible text', async () => {
+    for (const [hash, shape] of [['#/', '.skeleton-dashboard'], ['#/lista', '.skeleton-board']] as const) {
+      const auth = createFakeAuth();
+      auth.next.session = { ok: true, value: ALICE };
+      window.location.hash = hash;
+      let release: (store: TestStore['store']) => void = () => undefined;
+      const pending = new Promise<TestStore['store']>((resolve) => (release = resolve));
+      running = bootstrap({ root, auth, openWorkspace: () => pending });
+      await tick();
+      const region = root.querySelector(shape);
+      expect(region?.getAttribute('aria-busy')).toBe('true');
+      expect(root.querySelector('.skeleton-dashboard, .skeleton-board')).toBe(region);
+      expect(visibleText(root)).toBe('');
+      expect(root.querySelectorAll('.skeleton[aria-hidden="true"]').length).toBeGreaterThan(0);
+      release(createTestStore().store);
+      await tick();
+      expect(root.querySelector('[aria-busy="true"]')).toBeNull();
+      expect(root.querySelector('[data-slot="board"]')).not.toBeNull();
+      running.dispose();
+      running = null;
+    }
   });
 });
