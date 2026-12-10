@@ -21,11 +21,15 @@ export interface AuthStore {
   signIn(email: string, password: string): Promise<void>;
   signUp(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Starts the portfolio demo with an isolated anonymous account; a failure leaves a notice. */
+  signInAnonymously(): Promise<void>;
   clearMessages(): void;
   dispose(): void;
 }
 
 export const CONFIRM_EMAIL_NOTICE = 'Cuenta creada. Revisa tu correo para confirmar tu cuenta e inicia sesión.';
+
+export const DEMO_UNAVAILABLE_NOTICE = 'La demo no está disponible ahora. Inicia sesión o crea una cuenta.';
 
 const INITIAL: AuthState = { status: 'loading', user: null, error: null, notice: null, pending: false };
 
@@ -45,7 +49,7 @@ export function createAuthStore(service: AuthService): AuthStore {
       if (state.status !== 'signed-out') set({ status: 'signed-out', user: null });
       return;
     }
-    if (state.status === 'signed-in' && state.user?.id === user.id && state.user.email === user.email) return;
+    if (state.status === 'signed-in' && state.user?.id === user.id && state.user.email === user.email && state.user.isAnonymous === user.isAnonymous) return;
     set({ status: 'signed-in', user, error: null, notice: null });
   };
 
@@ -93,6 +97,17 @@ export function createAuthStore(service: AuthService): AuthStore {
         if (result.ok) applyUser(null);
         return result;
       }),
+    async signInAnonymously() {
+      set({ pending: true, error: null, notice: null });
+      const result = await service.signInAnonymously();
+      if (result.ok) {
+        applyUser(result.value);
+        set({ pending: false });
+      } else {
+        // not an error of the visitor's: a non-blocking notice next to the normal login
+        set({ pending: false, notice: DEMO_UNAVAILABLE_NOTICE });
+      }
+    },
     clearMessages() {
       if (state.error !== null || state.notice !== null) set({ error: null, notice: null });
     },

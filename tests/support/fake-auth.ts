@@ -9,10 +9,12 @@ export interface FakeAuth extends AuthService {
     signIn: Result<AuthUser, AuthFailure>;
     signUp: Result<SignUpOutcome, AuthFailure>;
     signOut: Result<void, AuthFailure>;
+    anonymous: Result<AuthUser, AuthFailure>;
   };
 }
 
-export const ALICE: AuthUser = { id: 'u1', email: 'alice@example.com' };
+export const ALICE: AuthUser = { id: 'u1', email: 'alice@example.com', isAnonymous: false };
+export const GUEST: AuthUser = { id: 'anon1', email: '', isAnonymous: true };
 
 export function createFakeAuth(): FakeAuth {
   const listeners = new Set<(user: AuthUser | null) => void>();
@@ -24,6 +26,8 @@ export function createFakeAuth(): FakeAuth {
       signIn: { ok: true, value: ALICE },
       signUp: { ok: true, value: { kind: 'confirm-email' } },
       signOut: { ok: true, value: undefined },
+      // anonymous sign-ins are off by default so signed-out tests keep seeing the login screen
+      anonymous: { ok: false, error: { message: 'anonymous disabled' } },
     },
     getSession: () => Promise.resolve(fake.next.session),
     signIn: (email) => {
@@ -37,6 +41,10 @@ export function createFakeAuth(): FakeAuth {
     signOut: () => {
       calls.push('signOut');
       return Promise.resolve(fake.next.signOut);
+    },
+    signInAnonymously: () => {
+      calls.push('signInAnonymously');
+      return Promise.resolve(fake.next.anonymous);
     },
     onAuthChange(callback) {
       listeners.add(callback);

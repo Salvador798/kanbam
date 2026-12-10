@@ -51,7 +51,7 @@ export function mapAuthError(error: AuthErrorLike): string {
 
 function toAuthUser(user: User | null | undefined): AuthUser | null {
   if (user === null || user === undefined) return null;
-  return { id: user.id, email: user.email ?? '' };
+  return { id: user.id, email: user.email ?? '', isAnonymous: user.is_anonymous === true };
 }
 
 function fail(error: AuthError | AuthErrorLike): ReturnType<typeof err<AuthFailure>> {
@@ -101,6 +101,16 @@ export function createSupabaseAuthService(client: SupabaseClient): AuthService {
       try {
         const { error } = await client.auth.signOut();
         return error === null ? ok(undefined) : fail(error);
+      } catch (cause) {
+        return thrown(cause);
+      }
+    },
+    async signInAnonymously() {
+      try {
+        const { data, error } = await client.auth.signInAnonymously();
+        if (error !== null) return fail(error);
+        const user = toAuthUser(data.user);
+        return user === null ? err({ message: AUTH_MESSAGES.generic }) : ok(user);
       } catch (cause) {
         return thrown(cause);
       }

@@ -238,7 +238,7 @@ describe('bootstrap', () => {
 
     it('updates the header email on USER_UPDATED', async () => {
       const { auth } = await signedIn();
-      auth.emit({ id: ALICE.id, email: 'new@example.com' });
+      auth.emit({ ...ALICE, email: 'new@example.com' });
       await settle();
       expect(root.querySelector('.account-email')?.textContent).toBe('new@example.com');
     });

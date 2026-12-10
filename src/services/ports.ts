@@ -115,7 +115,13 @@ export interface PreferencesPersistence {
 /** Signed-in account as the UI needs it. */
 export interface AuthUser {
   readonly id: string;
+  /** Empty for anonymous (demo) users. */
   readonly email: string;
+  /**
+   * True for a demo visitor signed in anonymously. Presentation only: it must never gate access,
+   * isolation is enforced by row-level security on `auth.uid()`.
+   */
+  readonly isAnonymous: boolean;
 }
 
 /** Outcome of a sign-up: either a live session or a pending e-mail confirmation. */
@@ -133,6 +139,8 @@ export interface AuthService {
   signIn(email: string, password: string): Promise<Result<AuthUser, AuthFailure>>;
   signUp(email: string, password: string): Promise<Result<SignUpOutcome, AuthFailure>>;
   signOut(): Promise<Result<void, AuthFailure>>;
+  /** Creates an isolated anonymous account (portfolio demo); fails when anonymous sign-ins are off. */
+  signInAnonymously(): Promise<Result<AuthUser, AuthFailure>>;
   /** Notifies session changes (including the initial one); returns the unsubscribe function. */
   onAuthChange(callback: (user: AuthUser | null) => void): () => void;
 }
