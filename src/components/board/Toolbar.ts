@@ -20,9 +20,10 @@ import { ViewSwitcher } from './ViewSwitcher.ts';
 export interface ToolbarProps {
   store: BoardStore;
   onNewTask: () => void;
-  onRequestResetDemo: () => void;
+  /** Omit to leave the "restablecer datos" action out of the menu. */
+  onRequestResetData?: () => void;
   onNotify: (message: string, type?: ToastType) => void;
-  /** Shown view per the router (null on the not-found page). */
+  /** Shown view per the router (null until the router has resolved one). */
   getView: () => ViewMode | null;
   onSelectView: (view: ViewMode) => void;
   onManageBoards: () => void;
@@ -51,7 +52,7 @@ function isDueFilterStatus(value: string): value is (typeof DUE_FILTER_STATUSES)
 export function Toolbar({
   store,
   onNewTask,
-  onRequestResetDemo,
+  onRequestResetData,
   onNotify,
   getView,
   onSelectView,
@@ -80,7 +81,7 @@ export function Toolbar({
           <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-archive">Tarjetas archivadas</button>
           <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="export">Exportar</button>
           <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="import">Importar</button>
-          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="reset-demo">Restaurar demo</button>
+          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="reset-data">Restablecer datos de ejemplo</button>
           <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="theme">Tema oscuro</button>
           <input type="file" accept=".json,application/json" data-role="import-file" data-action="import-file" hidden />
         </div>
@@ -139,6 +140,7 @@ export function Toolbar({
   const filtersTrigger = requireElement<HTMLButtonElement>(header, '[data-role="filters-trigger"]');
   const filtersPanel = requireElement<HTMLElement>(header, '#filters-panel');
   const filterCount = requireElement<HTMLElement>(header, '[data-role="filter-count"]');
+  if (onRequestResetData === undefined) header.querySelector('[data-action="reset-data"]')?.remove();
   const menuRoot = requireElement<HTMLElement>(header, '[data-role="menu-root"]');
   const menuTrigger = requireElement<HTMLButtonElement>(header, '[data-role="menu-trigger"]');
   const menuPanel = requireElement<HTMLElement>(header, '#more-menu');
@@ -250,7 +252,7 @@ export function Toolbar({
     'open-archive': fromMenu(onOpenArchive),
     export: fromMenu(exportBoard),
     import: fromMenu(() => importInput.click()),
-    'reset-demo': fromMenu(onRequestResetDemo),
+    ...(onRequestResetData === undefined ? {} : { 'reset-data': fromMenu(onRequestResetData) }),
     theme: fromMenu(() => store.toggleTheme()),
     'clear-filters': clearFilters,
     undo: () => runHistory(() => store.undo()),

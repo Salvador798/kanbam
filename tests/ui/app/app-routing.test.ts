@@ -24,55 +24,21 @@ afterEach(() => {
 });
 
 describe('App routing', () => {
-  it('shows the home dashboard on the bare url, without redirecting', () => {
-    const { app } = mount('');
-    expect(window.location.hash).toBe('');
-    expect(app.querySelector('[data-slot="board"]')?.getAttribute('data-view')).toBe('home');
-    expect(app.querySelector('.home h1')?.textContent).toBe('Inicio');
-    expect(app.querySelector('.board-card')).not.toBeNull();
-  });
-
-  it('shows the home dashboard on #/ and hides the board toolbar there', () => {
-    const { app } = mount('#/');
-    expect(app.querySelector('.home')).not.toBeNull();
-    expect(app.querySelector<HTMLElement>('.toolbar')?.hidden).toBe(true);
-    window.location.hash = '#/tablero';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  it.each(['', '#/', '#/login', '#/nada'])('sends %j to the board, replacing the entry', (hash) => {
+    const { app, store } = mount(hash);
+    expect(window.location.hash).toBe('#/tablero');
+    expect(store.getActiveView()).toBe('board');
+    expect(app.querySelector('[data-slot="board"]')?.getAttribute('data-view')).toBe('board');
+    expect(app.querySelector('.board')).not.toBeNull();
     expect(app.querySelector<HTMLElement>('.toolbar')?.hidden).toBe(false);
   });
 
-  it('keeps the dashboard when the store changes the active view while on it', () => {
-    const { app, store } = mount('#/');
-    store.setActiveView('list');
-    expect(window.location.hash).toBe('#/');
-    expect(app.querySelector('.home')).not.toBeNull();
-  });
-
-  it('opens a board from the dashboard on the board view', () => {
-    const { app, store } = mount('#/');
-    store.createBoard('Segundo');
-    const first = store.getBoards()[0]?.id ?? '';
-    app.querySelector<HTMLElement>(`.home a[data-board-id="${first}"]`)?.click();
-    expect(store.getActiveBoardId()).toBe(first);
+  it('sends an unknown url typed later to the board', () => {
+    const { app } = mount('#/lista');
+    window.location.hash = '#/login';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(window.location.hash).toBe('#/tablero');
-    expect(app.querySelector('.board')).not.toBeNull();
-  });
-
-  it('creates a board from the dashboard modal and lands on it', () => {
-    const { app, store } = mount('#/');
-    const open = Array.from(app.querySelectorAll<HTMLButtonElement>('.home button')).find(
-      (button) => button.textContent === 'Nuevo tablero',
-    );
-    open?.click();
-    const dialog = app.querySelector<HTMLDialogElement>('#new-board-dialog-title')?.closest('dialog');
-    expect(dialog?.open).toBe(true);
-    const input = dialog?.querySelector<HTMLInputElement>('input[type="text"]');
-    if (input) input.value = 'Nuevo de prueba';
-    dialog?.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-    expect(store.getBoards().map((board) => board.name)).toContain('Nuevo de prueba');
-    expect(store.getBoards().find((board) => board.id === store.getActiveBoardId())?.name).toBe('Nuevo de prueba');
-    expect(window.location.hash).toBe('#/tablero');
-    expect(dialog?.open).toBe(false);
+    expect(app.querySelector('[data-slot="board"]')?.getAttribute('data-view')).toBe('board');
   });
 
   it('opens a deep link and syncs the store', () => {
@@ -101,16 +67,6 @@ describe('App routing', () => {
     });
     expect(window.location.hash).toBe('#/tablero');
     expect(app.querySelector('.board')).not.toBeNull();
-  });
-
-  it('shows the not-found page with a link back', () => {
-    const { app } = mount('#/nada');
-    const link = app.querySelector<HTMLAnchorElement>('.not-found a');
-    expect(link?.getAttribute('href')).toBe('#/tablero');
-    expect(app.querySelector('.not-found h2')?.textContent).toBe('Página no encontrada');
-    const options = Array.from(app.querySelectorAll<HTMLButtonElement>('.view-option'));
-    expect(options).toHaveLength(4);
-    expect(options.every((option) => option.getAttribute('aria-checked') === 'false')).toBe(true);
   });
 
   it('follows view changes made through the store (saved view, board switch)', () => {

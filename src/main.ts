@@ -7,7 +7,6 @@ import {
 } from './domain/index.ts';
 import {
   createLocalStoragePreferences,
-  createLocalStorageSidebarPreference,
   createLocalStorageThemeRepository,
   createSupabaseAuthService,
   createSupabaseClient,
@@ -36,7 +35,6 @@ const client = createSupabaseClient();
 bootstrap({
   root,
   themes: createLocalStorageThemeRepository(),
-  sidebar: createLocalStorageSidebarPreference(),
   auth: client === null ? null : createSupabaseAuthService(client),
   openWorkspace: async (user) => {
     if (client === null) throw new Error('Falta la configuración de Supabase.');

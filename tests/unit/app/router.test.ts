@@ -11,8 +11,8 @@ describe('parseRoute', () => {
     expect(parseRoute(hash)).toEqual({ kind: 'view', view });
   });
 
-  it.each(['', '#', '#/', '/'])('treats %j as the root (no view chosen yet)', (hash) => {
-    expect(parseRoute(hash)).toEqual({ kind: 'root' });
+  it.each(['', '#', '#/', '/'])('treats %j as no view chosen yet', (hash) => {
+    expect(parseRoute(hash)).toBeNull();
   });
 
   it('tolerates a trailing slash and a query string', () => {
@@ -24,10 +24,11 @@ describe('parseRoute', () => {
     expect(parseRoute('/calendario')).toEqual({ kind: 'view', view: 'calendar' });
   });
 
-  it('reports unknown paths as not found, keeping the path', () => {
-    expect(parseRoute('#/nada')).toEqual({ kind: 'not-found', path: '/nada' });
-    expect(parseRoute('#/lista/extra')).toEqual({ kind: 'not-found', path: '/lista/extra' });
-    expect(parseRoute('#/Lista')).toEqual({ kind: 'not-found', path: '/Lista' });
+  it('reports unknown and legacy paths as no view', () => {
+    expect(parseRoute('#/nada')).toBeNull();
+    expect(parseRoute('#/login')).toBeNull();
+    expect(parseRoute('#/lista/extra')).toBeNull();
+    expect(parseRoute('#/Lista')).toBeNull();
   });
 });
 
@@ -37,11 +38,5 @@ describe('viewHash', () => {
       expect(viewHash(view)).toBe(`#${VIEW_ROUTES[view].path}`);
       expect(parseRoute(viewHash(view))).toEqual({ kind: 'view', view });
     }
-  });
-});
-
-describe('login route', () => {
-  it('parses #/login as the login route', () => {
-    expect(parseRoute('#/login')).toEqual({ kind: 'login' });
   });
 });

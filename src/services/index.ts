@@ -3,7 +3,6 @@ export type { StorageAdapter } from './storage.ts';
 export { createLocalStorageThemeRepository } from './theme.ts';
 export type { ThemeRepository } from './theme.ts';
 
-export { createLocalStorageSidebarPreference } from './sidebar.ts';
 
 export { PREFERENCES_KEY_PREFIX, createLocalStoragePreferences } from './preferences.ts';
 

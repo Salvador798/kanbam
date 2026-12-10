@@ -26,37 +26,14 @@ afterEach(() => {
 });
 
 describe('createRouter', () => {
-  it('resolves an empty hash to the home dashboard without redirecting', () => {
+  it.each(['', '#/', '#/login', '#/nada', '#/lista/extra'])('sends %j to the board, replacing the entry', (hash) => {
+    window.location.hash = hash;
     const { router, seen } = setup();
+    const entries = window.history.length;
     router.start();
-    expect(window.location.hash).toBe('');
-    expect(seen).toEqual([{ route: { kind: 'home' }, change: 'initial' }]);
-  });
-
-  it('resolves #/ to the home dashboard', () => {
-    window.location.hash = '#/';
-    const { router, seen } = setup();
-    router.start();
-    expect(seen).toEqual([{ route: { kind: 'home' }, change: 'initial' }]);
-  });
-
-  it('sends the login url to the home dashboard, replacing the entry', () => {
-    window.location.hash = '#/login';
-    const { router, seen } = setup();
-    router.start();
-    expect(window.location.hash).toBe('#/');
-    expect(seen).toEqual([{ route: { kind: 'home' }, change: 'initial' }]);
-  });
-
-  it('navigateHome updates the hash and notifies once', () => {
-    window.location.hash = '#/lista';
-    const { router, seen } = setup();
-    router.start();
-    router.navigateHome();
-    expect(window.location.hash).toBe('#/');
-    expect(seen.at(-1)).toEqual({ route: { kind: 'home' }, change: 'navigate' });
-    router.navigateHome();
-    expect(seen).toHaveLength(2);
+    expect(window.location.hash).toBe('#/tablero');
+    expect(window.history.length).toBe(entries);
+    expect(seen).toEqual([{ route: { kind: 'view', view: 'board' }, change: 'initial' }]);
   });
 
   it('honours a deep link instead of the default view', () => {
@@ -96,12 +73,13 @@ describe('createRouter', () => {
     expect(router.current()).toEqual({ kind: 'view', view: 'list' });
   });
 
-  it('resolves an unknown hash to not-found without touching the url', async () => {
+  it('redirects an unknown hash typed later to the board', async () => {
+    window.location.hash = '#/lista';
     const { router, seen } = setup();
     router.start();
     window.location.hash = '#/nada';
-    await vi.waitFor(() => expect(seen.at(-1)?.route).toEqual({ kind: 'not-found', path: '/nada' }));
-    expect(window.location.hash).toBe('#/nada');
+    await vi.waitFor(() => expect(seen.at(-1)?.route).toEqual({ kind: 'view', view: 'board' }));
+    expect(window.location.hash).toBe('#/tablero');
   });
 
   it('stops listening after dispose', async () => {
@@ -111,24 +89,5 @@ describe('createRouter', () => {
     window.location.hash = '#/lista';
     await tick();
     expect(seen).toHaveLength(1);
-  });
-});
-
-describe('createRouter for demo visitors', () => {
-  it.each(['', '#/', '#/login'])('sends %j to the board instead of the dashboard', (hash) => {
-    window.location.hash = hash;
-    const seen: Seen[] = [];
-    router = createRouter({ win: window, demo: true, onRoute: (route, change) => seen.push({ route, change }) });
-    router.start();
-    expect(window.location.hash).toBe('#/tablero');
-    expect(seen).toEqual([{ route: { kind: 'view', view: 'board' }, change: 'initial' }]);
-  });
-
-  it('keeps other views', () => {
-    window.location.hash = '#/lista';
-    const seen: Seen[] = [];
-    router = createRouter({ win: window, demo: true, onRoute: (route, change) => seen.push({ route, change }) });
-    router.start();
-    expect(seen[0]?.route).toEqual({ kind: 'view', view: 'list' });
   });
 });

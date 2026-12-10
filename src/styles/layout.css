@@ -1,3 +1,8 @@
+/* the page frame: one full-width column (the board is the whole app) */
+.app-frame {
+  min-height: 100dvh;
+}
+
 .app-shell {
   container: app / inline-size;
   width: 100%;

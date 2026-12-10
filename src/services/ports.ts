@@ -27,12 +27,6 @@ export interface ThemePersistence {
   save(theme: Theme): void;
 }
 
-/** Sidebar preference port (per device, outside the domain). */
-export interface SidebarPersistence {
-  loadCollapsed(): boolean;
-  saveCollapsed(collapsed: boolean): void;
-}
-
 /** One atomic write-behind commit (coalesced by the store's serial queue). */
 export interface PersistChange {
   readonly putBoards: readonly Board[];
@@ -112,22 +106,10 @@ export interface PreferencesPersistence {
   saveLastView(boardId: string, view: ViewMode): void;
 }
 
-/** Signed-in account as the UI needs it. */
+/** The visitor's session as the app needs it: only the id, access is enforced by row-level security on `auth.uid()`. */
 export interface AuthUser {
   readonly id: string;
-  /** Empty for anonymous (demo) users. */
-  readonly email: string;
-  /**
-   * True for a demo visitor signed in anonymously. Presentation only: it must never gate access,
-   * isolation is enforced by row-level security on `auth.uid()`.
-   */
-  readonly isAnonymous: boolean;
 }
-
-/** Outcome of a sign-up: either a live session or a pending e-mail confirmation. */
-export type SignUpOutcome =
-  | { readonly kind: 'signed-in'; readonly user: AuthUser }
-  | { readonly kind: 'confirm-email' };
 
 export interface AuthFailure {
   readonly message: string;
@@ -136,10 +118,8 @@ export interface AuthFailure {
 /** Authentication port (Supabase Auth in production). Messages are user-facing. */
 export interface AuthService {
   getSession(): Promise<Result<AuthUser | null, AuthFailure>>;
-  signIn(email: string, password: string): Promise<Result<AuthUser, AuthFailure>>;
-  signUp(email: string, password: string): Promise<Result<SignUpOutcome, AuthFailure>>;
   signOut(): Promise<Result<void, AuthFailure>>;
-  /** Creates an isolated anonymous account (portfolio demo); fails when anonymous sign-ins are off. */
+  /** Creates the visitor's isolated anonymous account; fails when anonymous sign-ins are off or the server is unreachable. */
   signInAnonymously(): Promise<Result<AuthUser, AuthFailure>>;
   /** Notifies session changes (including the initial one); returns the unsubscribe function. */
   onAuthChange(callback: (user: AuthUser | null) => void): () => void;
