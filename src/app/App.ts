@@ -322,7 +322,12 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       boardContainer.replaceChildren();
     } else if (current.kind === 'home') {
       boardContainer.replaceChildren(
-        HomePage({ store, onOpenBoard: openBoard, onNewBoard: () => newBoardDialog.open() }),
+        HomePage({
+          store,
+          onOpenBoard: openBoard,
+          onOpenCard: openCard,
+          onNewBoard: () => newBoardDialog.open(),
+        }),
       );
     } else if (current.kind === 'not-found') {
       boardContainer.replaceChildren(NotFoundPage({ homeHash: viewHash('board') }));
@@ -378,6 +383,12 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       return;
     }
     router.navigate('board');
+  }
+
+  /** Shows the card's board and opens the card's detail on top of it. */
+  function openCard(boardId: string, taskId: string): void {
+    openBoard(boardId);
+    if (store.getActiveBoardId() === boardId) taskDetail.open(taskId);
   }
 
   // the url is the source of truth: the store's active view (and its per-board "last view") follows it

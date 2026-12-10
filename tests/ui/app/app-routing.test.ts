@@ -28,7 +28,7 @@ describe('App routing', () => {
     const { app } = mount('');
     expect(window.location.hash).toBe('');
     expect(app.querySelector('[data-slot="board"]')?.getAttribute('data-view')).toBe('home');
-    expect(app.querySelector('.home h2')?.textContent).toBe('Inicio');
+    expect(app.querySelector('.home h1')?.textContent).toBe('Inicio');
     expect(app.querySelector('.board-card')).not.toBeNull();
   });
 

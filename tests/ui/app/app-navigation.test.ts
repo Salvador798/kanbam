@@ -103,4 +103,16 @@ describe('App navigation chrome', () => {
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
     expect(app.querySelector<HTMLElement>('.sidebar-shell')?.hidden).toBe(true);
   });
+
+  it('opens a due card from the dashboard: board view plus its detail', () => {
+    window.location.hash = '#/';
+    const created = createTestStore([{ title: 'Atrasada', dueDate: '2026-03-01' }]);
+    const app = App(created.store);
+    document.body.replaceChildren(app);
+    app.querySelector<HTMLAnchorElement>('#home-overdue a[data-action="open-card"]')?.click();
+    expect(window.location.hash).toBe('#/tablero');
+    const detail = app.querySelector<HTMLDialogElement>('dialog.task-detail');
+    expect(detail?.open).toBe(true);
+    expect(detail?.textContent).toContain('Atrasada');
+  });
 });
