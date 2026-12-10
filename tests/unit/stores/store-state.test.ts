@@ -127,26 +127,6 @@ describe('store use cases', () => {
   });
 });
 
-describe('WIP evaluations', () => {
-  it('keeps moves allowed and surfaces exceeded columns as a warning', () => {
-    const { store } = createTestStore([
-      { title: '1', columnId: 'in_review' },
-      { title: '2', columnId: 'in_review' },
-      { title: '3', columnId: 'todo' },
-    ]);
-    expect(store.getWipEvaluations().in_review.status).toBe('at_limit');
-
-    const task = store.getColumnTasks('todo')[0];
-    if (!task) throw new Error('missing task');
-    const moved = store.moveTask(task.id, 'in_review');
-
-    expect(moved.ok).toBe(true);
-    expect(store.getWipEvaluations().in_review).toMatchObject({ status: 'exceeded', count: 3, limit: 2 });
-    expect(store.getState().wip.in_review.isAtOrOverLimit).toBe(true);
-    expect(store.getWipEvaluations().todo.status).toBe('unlimited');
-  });
-});
-
 describe('undo / redo', () => {
   it('undoes and redoes every kind of mutation, persisting and notifying', async () => {
     const { store, repository } = createTestStore([{ title: 'A' }, { title: 'B' }]);

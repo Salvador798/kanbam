@@ -39,8 +39,6 @@ export type {
   Subtask,
   SubtaskProgress,
   Task,
-  WipEvaluation,
-  WipStatus,
   Workspace,
 } from './model.ts';
 
@@ -61,7 +59,6 @@ export {
   validateSubtaskTitle,
   validateTaskTitle,
   validateTemplateName,
-  validateWipLimit,
 } from './validation.ts';
 
 export {
@@ -76,8 +73,6 @@ export {
   deleteTask,
   editComment,
   getArchivedTasks,
-  getBoardWipEvaluations,
-  getColumnWipEvaluation,
   getSubtaskProgress,
   getTasksByColumn,
   moveTask,
@@ -94,7 +89,6 @@ export type {
   MoveOptions,
   SubtaskInput,
   UpdateTaskPatch,
-  WipOptions,
 } from './board.ts';
 
 export {
@@ -102,7 +96,6 @@ export {
   moveColumn,
   removeColumn,
   renameColumn,
-  setColumnWipLimit,
   setDoneColumn,
 } from './columns.ts';
 export type { AddColumnInput } from './columns.ts';

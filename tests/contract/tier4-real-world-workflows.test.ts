@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  getBoardWipEvaluations,
   getDueDateEvaluation,
   getSubtaskProgress,
   getTasksByColumn,
@@ -15,7 +14,6 @@ import {
   makeTask,
   moveTask,
   toggleSubtask,
-  unwrapErr,
   updateTask,
   withLabels,
 } from './kit.ts';
@@ -45,15 +43,13 @@ function roundTrip(board: Board): Board {
 }
 
 describe('Tier 4 — Real-World Neutral-Spanish Kanban Workflows', () => {
-  it('T4-01: Ciclo completo de sprint en español con WIP estricto y subtareas', () => {
+  it('T4-01: Ciclo completo de sprint en español con subtareas', () => {
     const { board: initialBoard, ids } = sprintBoard();
     expect(initialBoard.tasks).toHaveLength(7);
 
     let board = initialBoard;
-    // Ensure `in_review` (wipLimit: 2) reaches exact capacity (`at_limit`)
-    const inReviewCol = board.columns.find((c) => c.id === 'in_review');
-    const reviewLimit = inReviewCol?.wipLimit ?? 2;
-    while (getTasksByColumn(board, 'in_review').length < reviewLimit) {
+    // Fill `in_review` past what the old default limit allowed: columns have no card limit
+    while (getTasksByColumn(board, 'in_review').length < 3) {
       const candidate = getTasksByColumn(board, 'todo')[0] ?? getTasksByColumn(board, 'in_progress')[0];
       if (!candidate) {
         board = unwrapOk(
@@ -65,12 +61,11 @@ describe('Tier 4 — Real-World Neutral-Spanish Kanban Workflows', () => {
           }),
         );
       } else {
-        board = unwrapOk(moveTask(board, candidate.id, 'in_review', undefined, { enforceWipLimit: true }));
+        board = unwrapOk(moveTask(board, candidate.id, 'in_review'));
       }
     }
-    expect(getBoardWipEvaluations(board).in_review.status).toBe('at_limit');
 
-    // Create a pending task in `todo` and verify strict WIP blocks moving it into `in_review`
+    // A pending task in `todo` moves into the crowded column without being blocked
     board = unwrapOk(
       createTask(board, {
         title: 'Auditar contraste en modo oscuro',
@@ -79,13 +74,9 @@ describe('Tier 4 — Real-World Neutral-Spanish Kanban Workflows', () => {
         labelIds: [ids.UI ?? '', ids.Testing ?? ''],
       }),
     );
-    const pendingTask = getTasksByColumn(board, 'todo').find(
-      (t) => t.title === 'Auditar contraste en modo oscuro',
-    );
-    const pendingId = pendingTask?.id ?? '';
-    expect(
-      unwrapErr(moveTask(board, pendingId, 'in_review', 0, { enforceWipLimit: true })).code,
-    ).toBe('WIP_LIMIT_EXCEEDED');
+    const pendingId =
+      getTasksByColumn(board, 'todo').find((t) => t.title === 'Auditar contraste en modo oscuro')?.id ?? '';
+    expect(moveTask(board, pendingId, 'in_review', 0).ok).toBe(true);
 
     // Prepare an `in_review` task with 3 subtasks and complete all of them (`3/3`, 100%)
     const reviewTarget = getTasksByColumn(board, 'in_review')[0];
@@ -111,19 +102,12 @@ describe('Tier 4 — Real-World Neutral-Spanish Kanban Workflows', () => {
 
     // Move completed card from `in_review` to `done` (Completado), freeing capacity
     board = unwrapOk(
-      moveTask(board, reviewTargetId, 'done', 0, {
-        enforceWipLimit: true,
-        now: '2026-11-27T16:10:00.000Z',
-      }),
+      moveTask(board, reviewTargetId, 'done', 0, { now: '2026-11-27T16:10:00.000Z' }),
     );
-    expect(getBoardWipEvaluations(board).in_review.status).toBe('within_limit');
 
     // Now the blocked task moves cleanly into `in_review`
     board = unwrapOk(
-      moveTask(board, pendingId, 'in_review', 0, {
-        enforceWipLimit: true,
-        now: '2026-11-27T16:15:00.000Z',
-      }),
+      moveTask(board, pendingId, 'in_review', 0, { now: '2026-11-27T16:15:00.000Z' }),
     );
 
     // A serialized snapshot restores the exact final sprint state
@@ -234,15 +218,13 @@ describe('Tier 4 — Real-World Neutral-Spanish Kanban Workflows', () => {
     board = unwrapOk(moveTask(board, prio1Id, 'in_review', 0));
     board = unwrapOk(moveTask(board, prio1Id, 'done', 0));
 
-    // Verify zero duplicate IDs, contiguous order in all 4 columns, and accurate WIP evaluations
+    // Verify zero duplicate IDs, contiguous order in all 4 columns, and per-column counts
     const allIds = new Set(board.tasks.map((t) => t.id));
     expect(allIds.size).toBe(board.tasks.length);
 
-    const wipEvaluations = getBoardWipEvaluations(board);
     for (const { id: colId } of board.columns) {
       const colTasks = getTasksByColumn(board, colId);
       expect(colTasks.map((t) => t.order)).toEqual(colTasks.map((_, idx) => idx));
-      expect(wipEvaluations[colId]).toBeDefined();
     }
     expect(getTasksByColumn(board, 'done')[0]?.id).toBe(prio1Id);
 

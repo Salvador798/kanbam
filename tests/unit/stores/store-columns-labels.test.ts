@@ -32,14 +32,8 @@ describe('column management', () => {
     expect(store.getColumns()[0]?.id).toBe('todo');
   });
 
-  it('setColumnWipLimit and setDoneColumn update the column flags', () => {
+  it('setDoneColumn updates the column flags', () => {
     const { store } = createTestStore();
-    expect(store.setColumnWipLimit('todo', 5).ok).toBe(true);
-    expect(store.getColumns()[0]?.wipLimit).toBe(5);
-    expect(store.setColumnWipLimit('todo', null).ok).toBe(true);
-    expect(store.getColumns()[0]?.wipLimit).toBeNull();
-    expect(store.setColumnWipLimit('todo', 0).ok).toBe(false);
-
     expect(store.setDoneColumn('in_review').ok).toBe(true);
     expect(store.getColumns().filter((column) => column.isDone).map((column) => column.id)).toEqual([
       'in_review',

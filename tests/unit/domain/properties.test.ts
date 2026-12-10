@@ -15,7 +15,6 @@ import {
   removeLabel,
   renameColumn,
   restoreTask,
-  setColumnWipLimit,
   setDoneColumn,
   toggleSubtask,
   unblockTask,
@@ -47,7 +46,6 @@ const ops: readonly Op[] = [
   (b, c, p) => updateTask(b, p(b.tasks)?.id ?? NO_TASK, { title: 'Editada', priority: 'high' }, c),
   (b, c, p) => updateTask(b, p(b.tasks)?.id ?? NO_TASK, { columnId: p(b.columns)?.id ?? 'x' }, c),
   (b, c, p, r) => moveTask(b, p(b.tasks)?.id ?? NO_TASK, p(b.columns)?.id ?? 'x', c, { index: Math.floor(r() * 4) }),
-  (b, c, p) => moveTask(b, p(b.tasks)?.id ?? NO_TASK, p(b.columns)?.id ?? 'x', c, { enforceWipLimit: true }),
   (b, c, p) => deleteTask(b, p(b.tasks)?.id ?? NO_TASK, c),
   (b, c, p) => archiveTask(b, p(b.tasks)?.id ?? NO_TASK, c),
   (b, c, p) => restoreTask(b, p(b.tasks.filter((t) => t.archivedAt !== null))?.id ?? NO_TASK, c),
@@ -59,10 +57,9 @@ const ops: readonly Op[] = [
     return toggleSubtask(b, task?.id ?? NO_TASK, task?.subtasks[0]?.id ?? 'x', c);
   },
   (b, c, p) => addComment(b, p(b.tasks)?.id ?? NO_TASK, 'comentario', c),
-  (b, c, _p, r) => addColumn(b, { title: `Col ${Math.floor(r() * 100)}`, wipLimit: r() < 0.5 ? null : 2, index: Math.floor(r() * (b.columns.length + 1)) }, c),
+  (b, c, _p, r) => addColumn(b, { title: `Col ${Math.floor(r() * 100)}`, index: Math.floor(r() * (b.columns.length + 1)) }, c),
   (b, c, p, r) => moveColumn(b, p(b.columns)?.id ?? 'x', Math.floor(r() * b.columns.length), c),
   (b, c, p) => renameColumn(b, p(b.columns)?.id ?? 'x', 'Renombrada', c),
-  (b, c, p, r) => setColumnWipLimit(b, p(b.columns)?.id ?? 'x', r() < 0.5 ? null : 1 + Math.floor(r() * 3), c),
   (b, c, p) => setDoneColumn(b, p(b.columns)?.id ?? 'x', c),
   (b, c, p) => {
     const target = p(b.columns);

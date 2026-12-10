@@ -8,7 +8,6 @@ import {
   deleteComment,
   deleteTask,
   editComment,
-  getBoardWipEvaluations,
   getTasksByColumn,
   moveTask,
   restoreTask,
@@ -46,8 +45,7 @@ describe('createBoard and default columns', () => {
     expect(board.id).toBe('x-1');
     expect(board.columns.map((c) => c.id)).toEqual(['x-2', 'x-3', 'x-4', 'x-5']);
     expect(board.columns.filter((c) => c.isDone)).toHaveLength(1);
-    expect(board.columns[1]?.wipLimit).toBe(3);
-    expect(board.columns[2]?.wipLimit).toBe(2);
+    expect(board.columns.every((c) => !('wipLimit' in c))).toBe(true);
     expect(board.createdAt).toBe('2026-05-05T00:00:00.000Z');
     expect(createDefaultColumns(ctx()).at(-1)?.isDone).toBe(true);
   });
@@ -148,23 +146,6 @@ describe('archive and restore', () => {
     expect(invariantViolations(archived)).toEqual([]);
   });
 
-  it('excludes archived tasks from WIP', () => {
-    let board = emptyBoard();
-    const ids: string[] = [];
-    for (const title of ['1', '2', '3']) {
-      const r = withTask(board, { title, columnId: 'in_progress' });
-      board = r.board;
-      ids.push(r.id);
-    }
-    expect(getBoardWipEvaluations(board).in_progress?.status).toBe('at_limit');
-    const archived = unwrapOk(archiveTask(board, ids[0] ?? '', ctx()));
-    expect(getBoardWipEvaluations(archived).in_progress?.count).toBe(2);
-    expect(
-      unwrapOk(createTask(archived, { title: '4', columnId: 'in_progress' }, ctx(), { enforceWipLimit: true }))
-        .tasks.length,
-    ).toBe(4);
-  });
-
   it('rejects mutating an archived task and double archive', () => {
     const { board, ids } = threeInTodo();
     const archived = unwrapOk(archiveTask(board, ids[0] ?? '', ctx()));
@@ -250,18 +231,7 @@ describe('labels on tasks', () => {
   });
 });
 
-describe('WIP and ids', () => {
-  it('enforces WIP only when requested and counts only active tasks', () => {
-    let board = emptyBoard();
-    for (const title of ['1', '2']) {
-      board = withTask(board, { title, columnId: 'in_review' }).board;
-    }
-    expect(unwrapErr(createTask(board, { title: '3', columnId: 'in_review' }, ctx(), { enforceWipLimit: true })).code).toBe(
-      'WIP_LIMIT_EXCEEDED',
-    );
-    expect(unwrapOk(createTask(board, { title: '3', columnId: 'in_review' }, ctx())).tasks).toHaveLength(3);
-  });
-
+describe('ids', () => {
   it('skips generated ids that collide with existing ones', () => {
     const { board } = withTask(emptyBoard(), { title: 'A', id: 'id-1' });
     const next = unwrapOk(createTask(board, { title: 'B' }, ctx()));

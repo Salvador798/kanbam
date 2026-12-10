@@ -1,8 +1,7 @@
-import type { Column as ColumnModel, Label, Task, WipEvaluation } from '../../domain/index.ts';
+import type { Column as ColumnModel, Label, Task } from '../../domain/index.ts';
 import type { MoveAction } from '../../lib/interaction/index.ts';
 import { html, render } from '../../lib/html.ts';
 import { requireElement } from '../../lib/utils/dom.ts';
-import { getWipView } from '../../stores/selectors/view-model.ts';
 import { TaskCard } from './TaskCard.ts';
 
 export interface ColumnProps {
@@ -10,7 +9,6 @@ export interface ColumnProps {
   labels: readonly Label[];
   referenceDate: Date;
   tasks: readonly Task[];
-  wip: WipEvaluation;
   hasActiveFilters: boolean;
   onEditTask: (task: Task) => void;
   onDeleteTask: (task: Task) => void;
@@ -31,7 +29,6 @@ export function Column({
   labels,
   referenceDate,
   tasks,
-  wip,
   hasActiveFilters,
   onEditTask,
   onDeleteTask,
@@ -41,28 +38,21 @@ export function Column({
   onSelectTask,
 }: ColumnProps): HTMLElement {
   const titleId = `column-title-${column.id}`;
-  const view = getWipView(wip);
   // one accessible name for the whole counter; the visible parts are decorative duplicates
   const countLabel = `${tasks.length} ${tasks.length === 1 ? 'tarjeta' : 'tarjetas'}`;
 
   const section = render(html`
-    <section class="column" aria-labelledby="${titleId}" data-column-id="${column.id}" data-wip-status="${wip.status}">
+    <section class="column" aria-labelledby="${titleId}" data-column-id="${column.id}">
       <div class="column-header">
         <h2 class="column-title" id="${titleId}">${column.title}</h2>
-        <span class="column-meta" role="img" aria-label="${view?.ariaLabel ?? countLabel}">
-          ${view?.statusText == null ? null : html`<span class="wip-status" aria-hidden="true">${view.statusText}</span>`}
-          <span class="column-count" aria-hidden="true">${view === null ? String(tasks.length) : view.text}</span>
+        <span class="column-meta" role="img" aria-label="${countLabel}">
+          <span class="column-count" aria-hidden="true">${String(tasks.length)}</span>
         </span>
       </div>
-      <div class="capacity" aria-hidden="true"><span class="capacity-fill"></span></div>
       <div class="column-list" data-column-id="${column.id}"></div>
     </section>
   `);
 
-  if (wip.limit !== null) {
-    const fill = requireElement<HTMLElement>(section, '.capacity-fill');
-    fill.style.setProperty('--fill', String(Math.min(1, wip.count / wip.limit)));
-  }
   const list = requireElement<HTMLElement>(section, '.column-list');
 
   if (tasks.length === 0) {

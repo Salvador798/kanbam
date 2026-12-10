@@ -126,20 +126,6 @@ export function validateSubtaskTitle(title: string): Result<string, DomainError>
   );
 }
 
-export function validateWipLimit(wipLimit: number | null): Result<number | null, DomainError> {
-  if (wipLimit === null) {
-    return { ok: true, value: null };
-  }
-  if (typeof wipLimit !== 'number' || !Number.isInteger(wipLimit) || wipLimit < 1) {
-    return fail(
-      'INVALID_WIP_LIMIT',
-      'El límite WIP debe ser nulo o un número entero mayor o igual a 1.',
-      'wipLimit',
-    );
-  }
-  return { ok: true, value: wipLimit };
-}
-
 export function validateEstimate(estimate: number | null): Result<number | null, DomainError> {
   if (estimate === null) {
     return { ok: true, value: null };

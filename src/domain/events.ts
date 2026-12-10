@@ -204,7 +204,7 @@ function diffBoardLevel(before: Board, after: Board, emit: Emit): void {
 
 /**
  * Pure diff between two board snapshots (one event per change kind).
- * Not logged: in-column reorder, column reorder, WIP limit edits, label CRUD.
+ * Not logged: in-column reorder, column reorder, label CRUD.
  * `before === null` means creation, `after === null` means deletion.
  */
 export function diffBoard(

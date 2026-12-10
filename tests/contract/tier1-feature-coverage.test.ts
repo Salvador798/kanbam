@@ -5,8 +5,6 @@ import {
   PRIORITIES,
   PRIORITY_LABELS,
   createDefaultColumns,
-  getBoardWipEvaluations,
-  getColumnWipEvaluation,
   getDueDateEvaluation,
   getSubtaskProgress,
   getTasksByColumn,
@@ -16,9 +14,7 @@ import {
   validateLabelIds,
   validateLabelName,
   validateSubtaskTitle,
-  validateWipLimit,
 } from '../../src/domain/index.ts';
-import type { Column } from '../../src/domain/index.ts';
 import { ctx, unwrapOk } from '../support/v3.ts';
 import {
   addSubtask,
@@ -35,8 +31,8 @@ import {
 } from './kit.ts';
 
 describe('Tier 1 — Feature Coverage (Happy Path)', () => {
-  describe('Area 1: Columns & WIP Limits', () => {
-    it('T1-01: initializes default 4-column board with Spanish titles, WIP limits and one Done column', () => {
+  describe('Area 1: Columns', () => {
+    it('T1-01: initializes default 4-column board with Spanish titles and one Done column', () => {
       const board = createBoard();
       const columns = createDefaultColumns(ctx());
 
@@ -50,7 +46,7 @@ describe('Tier 1 — Feature Coverage (Happy Path)', () => {
         'En revisión',
         'Completado',
       ]);
-      expect(columns.map((c) => c.wipLimit)).toEqual([null, 3, 2, null]);
+      expect(columns.every((c) => !('wipLimit' in c))).toBe(true);
       expect(columns.map((c) => c.isDone)).toEqual([false, false, false, true]);
     });
 
@@ -67,45 +63,6 @@ describe('Tier 1 — Feature Coverage (Happy Path)', () => {
       expect(isValidColumnId(custom, 'todo')).toBe(false);
     });
 
-    it('T1-03: validates null and positive integer WIP limits', () => {
-      expect(unwrapOk(validateWipLimit(null))).toBeNull();
-      expect(unwrapOk(validateWipLimit(1))).toBe(1);
-      expect(unwrapOk(validateWipLimit(5))).toBe(5);
-    });
-
-    it('T1-04: evaluates single-column WIP statuses (unlimited, within_limit, at_limit, exceeded)', () => {
-      const unlimitedCol: Column = { id: 'todo', title: 'Por hacer', wipLimit: null, isDone: false };
-      const limitThreeCol: Column = { id: 'in_progress', title: 'En progreso', wipLimit: 3, isDone: false };
-      const limitTwoCol: Column = { id: 'in_review', title: 'En revisión', wipLimit: 2, isDone: false };
-
-      expect(getColumnWipEvaluation(unlimitedCol, 4).status).toBe('unlimited');
-      expect(getColumnWipEvaluation(limitThreeCol, 2).status).toBe('within_limit');
-      expect(getColumnWipEvaluation(limitTwoCol, 2).status).toBe('at_limit');
-      expect(getColumnWipEvaluation(limitTwoCol, 3).status).toBe('exceeded');
-    });
-
-    it('T1-05: evaluates board-wide WIP across all 4 columns and permits soft warning mode', () => {
-      let board = createBoard();
-      board = unwrapOk(createTask(board, { title: 'Revisión A', columnId: 'in_review', priority: 'low' }));
-      board = unwrapOk(createTask(board, { title: 'Revisión B', columnId: 'in_review', priority: 'medium' }));
-
-      const beforeExceed = getBoardWipEvaluations(board);
-      expect(Object.keys(beforeExceed).sort()).toEqual(board.columns.map((c) => c.id).sort());
-      expect(beforeExceed.todo.status).toBe('unlimited');
-      expect(beforeExceed.in_progress.status).toBe('within_limit');
-      expect(beforeExceed.in_review.status).toBe('at_limit');
-      expect(beforeExceed.done.status).toBe('unlimited');
-
-      const softBoard = unwrapOk(
-        createTask(
-          board,
-          { title: 'Revisión C (suave)', columnId: 'in_review', priority: 'high' },
-          { enforceWipLimit: false },
-        ),
-      );
-      expect(getBoardWipEvaluations(softBoard).in_review.status).toBe('exceeded');
-      expect(getTasksByColumn(softBoard, 'in_review')).toHaveLength(3);
-    });
   });
 
   describe('Area 2: Task CRUD & Validation', () => {
@@ -500,16 +457,14 @@ describe('Tier 1 — Feature Coverage (Happy Path)', () => {
       ]);
     });
 
-    it('T1-31: moves task across columns with enforceWipLimit: true when capacity allows', () => {
+    it('T1-31: moves task across columns', () => {
       let board = createBoard();
       board = unwrapOk(createTask(board, { title: 'Origen', columnId: 'todo', priority: 'medium' }));
       board = unwrapOk(createTask(board, { title: 'Revisión 1', columnId: 'in_review', priority: 'high' }));
 
       const originId = getTasksByColumn(board, 'todo')[0]?.id ?? '';
       const fixedNow = '2026-11-27T19:30:00.000Z';
-      const moved = unwrapOk(
-        moveTask(board, originId, 'in_review', 0, { enforceWipLimit: true, now: fixedNow }),
-      );
+      const moved = unwrapOk(moveTask(board, originId, 'in_review', 0, { now: fixedNow }));
 
       expect(getTasksByColumn(board, 'todo')).toHaveLength(1);
       const inReview = getTasksByColumn(moved, 'in_review');

@@ -94,7 +94,7 @@ const SEED_TASK_SPECS: readonly SeedTaskSpec[] = [
   },
   {
     title: 'Definir el modelo de dominio del tablero',
-    description: 'Modelar columnas, límites WIP, subtareas y fechas límite.',
+    description: 'Modelar columnas, subtareas y fechas límite.',
     columnIndex: 3,
     priority: 'medium',
     labels: ['Feature', 'Docs'],
@@ -104,10 +104,10 @@ const SEED_TASK_SPECS: readonly SeedTaskSpec[] = [
 ];
 
 const SEED_COLUMN_SPECS: readonly Omit<Column, 'id'>[] = [
-  { title: 'Por hacer', wipLimit: null, isDone: false },
-  { title: 'En progreso', wipLimit: 3, isDone: false },
-  { title: 'En revisión', wipLimit: 2, isDone: false },
-  { title: 'Completado', wipLimit: null, isDone: true },
+  { title: 'Por hacer', isDone: false },
+  { title: 'En progreso', isDone: false },
+  { title: 'En revisión', isDone: false },
+  { title: 'Completado', isDone: true },
 ];
 
 function formatDueDate(referenceDate: Date, offsetDays: number): string {

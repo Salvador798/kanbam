@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addLabel, createTask, getBoardWipEvaluations } from '../../../../src/domain/index.ts';
+import { addLabel, createTask } from '../../../../src/domain/index.ts';
 import type { Label, Task } from '../../../../src/domain/index.ts';
 import { ctx, emptyBoard, unwrapOk } from '../../../support/v3.ts';
 import {
@@ -8,7 +8,6 @@ import {
   formatCalendarDate,
   getDueBadge,
   getSubtaskSummary,
-  getWipView,
   removeTag,
 } from '../../../../src/stores/selectors/view-model.ts';
 
@@ -56,30 +55,6 @@ describe('formatCalendarDate', () => {
   it('reorders ISO dates and leaves other input untouched', () => {
     expect(formatCalendarDate('2026-12-01')).toBe('01/12/2026');
     expect(formatCalendarDate('mañana')).toBe('mañana');
-  });
-});
-
-describe('getWipView', () => {
-  const wip = getBoardWipEvaluations(emptyBoard());
-
-  it('is null for columns without a limit', () => {
-    expect(getWipView(wip.todo)).toBeNull();
-  });
-
-  it('shows count/limit without warning while within the limit', () => {
-    const view = getWipView({ ...wip.in_progress, count: 1, status: 'within_limit', isAtOrOverLimit: false });
-    expect(view).toMatchObject({ text: '1 de 3', warning: false, statusText: null });
-  });
-
-  it('warns with text at and over the limit', () => {
-    expect(getWipView({ ...wip.in_progress, count: 3, status: 'at_limit', isAtOrOverLimit: true })).toMatchObject({
-      text: '3 de 3',
-      warning: true,
-      statusText: 'Al límite',
-    });
-    const over = getWipView({ ...wip.in_progress, count: 4, status: 'exceeded', isAtOrOverLimit: true });
-    expect(over).toMatchObject({ text: '4 de 3', warning: true, statusText: 'Excedido' });
-    expect(over?.ariaLabel).toContain('excedido');
   });
 });
 

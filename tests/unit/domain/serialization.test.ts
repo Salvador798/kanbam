@@ -50,6 +50,22 @@ describe('importWorkspaceFromJson', () => {
     expect(result.ok && result.value.events).toEqual(seed.events);
   });
 
+  it('accepts a legacy export with wipLimit on columns and strips the field', () => {
+    const withLimits = (limit: number | null) => ({
+      ...seed.workspace,
+      boards: seed.workspace.boards.map((board) => ({
+        ...board,
+        columns: board.columns.map((column) => ({ ...column, wipLimit: limit })),
+      })),
+    });
+    for (const limit of [null, 3]) {
+      const legacy = { app: 'kanbam', schemaVersion: 3, exportedAt: NOW, workspace: withLimits(limit), events: seed.events };
+      const result = importWorkspaceFromJson(JSON.stringify(legacy));
+      expect(result.ok && result.value.workspace).toEqual(seed.workspace);
+      expect(JSON.stringify(result.ok && result.value.workspace)).not.toContain('wipLimit');
+    }
+  });
+
   it('drops events that belong to unknown boards', () => {
     const orphan: BoardEvent = { id: 'o', boardId: 'ghost', at: NOW, origin: 'user', type: 'board.created' };
     const raw = exportWorkspaceToJson(seed.workspace, [...seed.events, orphan], NOW);

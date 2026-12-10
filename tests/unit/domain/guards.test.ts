@@ -12,6 +12,7 @@ import {
   isWorkspace,
   sanitizeEvent,
   sanitizeWorkspace,
+  sanitizeBoard,
 } from '../../../src/domain/guards.ts';
 import { FIXED_NOW, emptyBoard } from '../../support/v3.ts';
 
@@ -98,7 +99,6 @@ describe('v3 guards: board invariants', () => {
     const many = Array.from({ length: 21 }, (_, i) => ({
       id: `c${i}`,
       title: `C${i}`,
-      wipLimit: null,
       isDone: i === 0,
     }));
     expect(isBoard(board({ columns: many }))).toBe(false);
@@ -107,7 +107,6 @@ describe('v3 guards: board invariants', () => {
     const twenty = Array.from({ length: 20 }, (_, i) => ({
       id: `c${i}`,
       title: `C${i}`,
-      wipLimit: null,
       isDone: i === 19,
     }));
     expect(isBoard(board({ columns: twenty }))).toBe(true);
@@ -124,7 +123,7 @@ describe('v3 guards: board invariants', () => {
   });
   it('rejects empty ids', () => {
     expect(isBoard(board({ id: '' }))).toBe(false);
-    expect(isColumn({ id: '', title: 'x', wipLimit: null, isDone: false })).toBe(false);
+    expect(isColumn({ id: '', title: 'x', isDone: false })).toBe(false);
   });
   it('rejects bad names, rev, and timestamps', () => {
     expect(isBoard(board({ name: '   ' }))).toBe(false);
@@ -135,11 +134,19 @@ describe('v3 guards: board invariants', () => {
     expect(isBoard(board({ archivedAt: 'nope' }))).toBe(false);
   });
   it('rejects invalid column fields', () => {
-    expect(isColumn({ id: 'a', title: '', wipLimit: null, isDone: false })).toBe(false);
-    expect(isColumn({ id: 'a', title: 'x'.repeat(41), wipLimit: null, isDone: false })).toBe(false);
-    expect(isColumn({ id: 'a', title: 'x', wipLimit: 0, isDone: false })).toBe(false);
-    expect(isColumn({ id: 'a', title: 'x', wipLimit: 1.5, isDone: false })).toBe(false);
-    expect(isColumn({ id: 'a', title: 'x', wipLimit: 2, isDone: 'no' })).toBe(false);
+    expect(isColumn({ id: 'a', title: '', isDone: false })).toBe(false);
+    expect(isColumn({ id: 'a', title: 'x'.repeat(41), isDone: false })).toBe(false);
+    expect(isColumn({ id: 'a', title: 'x', isDone: 'no' })).toBe(false);
+  });
+  it('tolerates a legacy wipLimit of any value and sanitizeBoard drops it', () => {
+    for (const wipLimit of [null, 3, 0, 1.5, 'x']) {
+      expect(isColumn({ id: 'a', title: 'x', wipLimit, isDone: false })).toBe(true);
+    }
+    const legacy = board({ columns: cols.map((c) => ({ ...c, wipLimit: 2 })) });
+    expect(isBoard(legacy)).toBe(true);
+    const clean = sanitizeBoard(legacy);
+    expect(clean.columns.every((c) => !('wipLimit' in c))).toBe(true);
+    expect(JSON.stringify(clean)).not.toContain('wipLimit');
   });
 });
 

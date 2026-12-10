@@ -45,7 +45,7 @@ describe('Board', () => {
       'QA',
     ]);
     expect(sections.map((section) => section.dataset.columnId)).toEqual(board.columns.map((column) => column.id));
-    expect(sections[1]?.querySelector('.column-meta')?.getAttribute('aria-label')).toContain('Límite WIP: 0 de 3');
+    expect(sections[1]?.querySelector('.column-meta')?.getAttribute('aria-label')).toBe('0 tarjetas');
   });
 
   it('renders cards with label chips colored by the label palette', () => {

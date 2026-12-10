@@ -1,5 +1,4 @@
 import { createTask } from './board.ts';
-import type { WipOptions } from './board.ts';
 import { commit, domainFail, freshId, idCollision } from './internal.ts';
 import type { Board, CardTemplate, ColumnId, Ctx, DomainError, Priority, Result } from './model.ts';
 import {
@@ -116,7 +115,7 @@ export function createTaskFromTemplate(
   board: Board,
   templateId: string,
   ctx: Ctx,
-  options: WipOptions & { readonly columnId?: ColumnId } = {},
+  options: { readonly columnId?: ColumnId } = {},
 ): BoardResult {
   const template = board.templates.find((item) => item.id === templateId);
   if (template === undefined) return templateNotFound();
@@ -131,6 +130,5 @@ export function createTaskFromTemplate(
       ...(options.columnId === undefined ? {} : { columnId: options.columnId }),
     },
     ctx,
-    options,
   );
 }

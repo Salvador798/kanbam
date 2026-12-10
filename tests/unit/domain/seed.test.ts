@@ -18,11 +18,11 @@ describe('createSeedWorkspace', () => {
   });
 
   it('uses the default columns with Done flagged', () => {
-    expect(board?.columns.map((c) => [c.title, c.wipLimit, c.isDone])).toEqual([
-      ['Por hacer', null, false],
-      ['En progreso', 3, false],
-      ['En revisión', 2, false],
-      ['Completado', null, true],
+    expect(board?.columns.map((c) => [c.title, c.isDone])).toEqual([
+      ['Por hacer', false],
+      ['En progreso', false],
+      ['En revisión', false],
+      ['Completado', true],
     ]);
   });
 
