@@ -7,7 +7,7 @@ async function chooseView(page: Page, name: 'Tablero' | 'Lista' | 'Calendario'):
 }
 
 test('list view sorts by priority', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await chooseView(page, 'Lista');
   const table = page.getByRole('table');
   await expect(table).toBeVisible();
@@ -22,7 +22,7 @@ test('list view sorts by priority', async ({ page }) => {
 });
 
 test('calendar shows a dated card on its due day', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await chooseView(page, 'Lista');
   const row = page.locator('tbody tr', { has: page.locator('td[data-status]') }).first();
   const title = ((await row.locator('[data-action="open-detail"]').textContent()) ?? '').trim();
@@ -40,7 +40,7 @@ test('calendar shows a dated card on its due day', async ({ page }) => {
 });
 
 test('Ctrl+K opens the palette and Enter on a card title opens its detail', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   const title = ((await page.locator('.task-card .task-title').first().textContent()) ?? '').trim();
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+k');
@@ -54,7 +54,7 @@ test('Ctrl+K opens the palette and Enter on a card title opens its detail', asyn
 });
 
 test('the chosen view persists after a reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await chooseView(page, 'Lista');
   await page.waitForTimeout(300);
   await page.reload();

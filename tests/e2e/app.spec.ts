@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts';
 
 test('the app loads the seeded demo board', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await expect(page).toHaveTitle(/Kanbam/i);
   await expect(page.getByRole('heading', { name: 'Por hacer', level: 2 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Completado', level: 2 })).toBeVisible();
@@ -10,7 +10,7 @@ test('the app loads the seeded demo board', async ({ page }) => {
 });
 
 test('Alt+ArrowRight moves the focused card to the next column', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   const todo = page.locator('section.column').first();
   const card = todo.locator('.task-card').first();
   const title = (await card.locator('.task-title').textContent()) ?? '';

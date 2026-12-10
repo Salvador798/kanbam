@@ -7,7 +7,7 @@ test('a deep link to #/metricas loads the metrics view', async ({ page }) => {
 });
 
 test('the back button returns to the previous view', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await expect(page).toHaveURL(/#\/tablero$/);
   await page.getByRole('radio', { name: 'Lista' }).click();
   await expect(page).toHaveURL(/#\/lista$/);

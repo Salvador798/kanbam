@@ -11,7 +11,7 @@ const completed = async (page: Page): Promise<number> =>
   Number((await page.locator('[data-kpi="completed"] .kpi-value').textContent()) ?? '0');
 
 test('metrics view shows the KPI tiles and the four charts', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await openMetrics(page);
   for (const label of ['Terminadas', 'Tiempo de ciclo mediano', 'Terminadas por semana (últimas 4)', 'Trabajo en curso', 'Bloqueadas']) {
     await expect(page.locator('.kpi-label').getByText(label, { exact: true })).toBeVisible();
@@ -23,7 +23,7 @@ test('metrics view shows the KPI tiles and the four charts', async ({ page }) =>
 });
 
 test('completing a card on the board increases Terminadas', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await openMetrics(page);
   const before = await completed(page);
 
@@ -41,7 +41,7 @@ test('completing a card on the board increases Terminadas', async ({ page }) => 
 });
 
 test('"Ver datos" on the throughput chart shows a table', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await openMetrics(page);
   const throughput = page.locator('figure.chart', { hasText: 'Rendimiento semanal' });
   await throughput.getByRole('button', { name: 'Ver datos' }).click();

@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts';
 
 test('selects two cards, moves them with the bulk bar and undoes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   const todo = page.locator('.column', { has: page.getByRole('heading', { name: 'Por hacer', level: 2 }) });
   const progress = page.locator('.column', { has: page.getByRole('heading', { name: 'En progreso', level: 2 }) });
   const before = await progress.locator('.task-card').count();
@@ -24,7 +24,7 @@ test('selects two cards, moves them with the bulk bar and undoes', async ({ page
 });
 
 test('Ctrl+A selects all visible cards and Escape clears them', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/tablero');
   await page.locator('.task-card').first().focus();
   await page.keyboard.press('Control+a');
   const total = await page.locator('.task-card').count();
