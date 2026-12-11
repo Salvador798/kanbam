@@ -8,8 +8,12 @@
   --paper: #f2f3f6;
   --paper-deep: #e6e8ee; /* drag-over lane */
   --surface: #ffffff;
+  /* cards have no border: the tone step surface-on-paper (about 1.1:1) draws the edge, plus this whisper */
+  --card-shadow: 0 1px 2px rgb(22 26 35 / 0.04);
+  --dialog-shadow: 0 12px 40px rgb(22 26 35 / 0.18);
   --ink: #161a23;
   --graphite: #5b6172;
+  --surface-hover: color-mix(in srgb, var(--ink) 3%, var(--surface)); /* card under the pointer */
   --rule: #d5d8e0; /* decorative lines */
   --field-edge: #7b8296; /* boundaries of form controls (>= 3:1) */
   --cobalt: #2f45d6;
@@ -19,7 +23,6 @@
   --amber: #8a5a00;
   --brick-on-ink: #f08a7c; /* brick accent drawn over the inverted toast */
   --overlay: rgb(22 26 35 / 0.4);
-  --signal: #b9800a; /* priority tab only, never text */
 
   /* label palette (LabelColor keys); every bg/fg pair is >= 4.5:1 */
   --label-red-bg: #fde3e0;
@@ -67,8 +70,10 @@
   color-scheme: dark;
 
   --paper: #111318;
-  --paper-deep: #1a1d24;
+  --paper-deep: #20242d;
   --surface: #1a1d24;
+  --card-shadow: none;
+  --dialog-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
   --ink: #e8eaf0;
   --graphite: #9ba1b0;
   --rule: #2b303a;
@@ -80,7 +85,6 @@
   --amber: #e3b341;
   --brick-on-ink: #a8392c;
   --overlay: rgb(17 19 24 / 0.6);
-  --signal: #f0b43c;
 
   --label-red-bg: #4a1f1a;
   --label-red-fg: #ffb4a8;

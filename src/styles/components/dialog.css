@@ -6,8 +6,9 @@
   overflow: hidden;
   background-color: var(--surface);
   color: var(--ink);
-  border: 1px solid var(--field-edge);
+  border: 0;
   border-radius: var(--radius-dialog);
+  box-shadow: var(--dialog-shadow);
 
   &::backdrop {
     background-color: var(--overlay);
@@ -30,7 +31,6 @@
     max-height: 94dvh;
     margin: auto 0 0;
     padding-bottom: env(safe-area-inset-bottom);
-    border-width: 1px 0 0;
     border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
 
     &[open] {

@@ -7,11 +7,11 @@
   min-width: 0;
   padding: var(--space-3) var(--space-4);
   background-color: var(--surface);
-  border: 1px solid var(--rule);
   border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
   cursor: pointer;
   transition:
-    border-color var(--dur) ease,
+    background-color var(--dur) ease,
     opacity var(--dur) ease;
 
   /* the touch action row needs the full inner width for six 44px targets */
@@ -19,34 +19,19 @@
     padding-inline: var(--space-3);
   }
 
-  /* index-card tab: a 3px colored left edge drawn inside, so it never shifts layout */
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -1px auto -1px -1px;
-    width: 3px;
-    border-radius: var(--radius-card) 0 0 var(--radius-card);
-    background-color: var(--rule);
-    pointer-events: none;
-  }
-
-  &[data-priority='high']::before {
-    background-color: var(--brick);
-  }
-
-  &[data-priority='medium']::before {
-    background-color: var(--signal);
-  }
-
   @media (hover: hover) and (pointer: fine) {
     &:hover {
-      border-color: var(--field-edge);
+      background-color: var(--surface-hover);
     }
   }
 
   &:focus-visible {
-    border-color: var(--cobalt);
     outline-offset: 1px;
+  }
+
+  /* without a border, forced-colors users would lose the card edge */
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
   }
 
   &.dragging {
@@ -56,8 +41,7 @@
   }
 
   &.selected {
-    border-color: var(--cobalt);
-    box-shadow: inset 0 0 0 1px var(--cobalt);
+    box-shadow: inset 0 0 0 1.5px var(--cobalt);
   }
 
   & .task-title {
@@ -274,8 +258,7 @@
       right: var(--space-2);
       gap: 2px;
       padding: 2px;
-      background-color: var(--surface);
-      border: 1px solid var(--rule);
+      background-color: var(--surface-hover);
       border-radius: var(--radius-card);
       opacity: 0;
       transition: opacity var(--dur) ease;

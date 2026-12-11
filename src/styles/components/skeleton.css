@@ -4,7 +4,7 @@
   overflow: hidden;
   display: block;
   border-radius: var(--radius-card);
-  background-color: var(--paper-deep);
+  background-color: color-mix(in srgb, var(--ink) 7%, var(--surface));
 
   /* the shimmer moves with transform only, so it stays off the paint path */
   &::after {

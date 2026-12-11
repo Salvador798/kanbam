@@ -64,8 +64,6 @@
     &[aria-current='true'] {
       color: var(--ink);
       font-weight: 600;
-      border-left: 2px solid var(--cobalt);
-      border-radius: 0 6px 6px 0;
     }
   }
 

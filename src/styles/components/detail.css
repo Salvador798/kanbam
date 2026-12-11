@@ -34,7 +34,7 @@
     flex: 1;
   }
 
-  /* priority is the 3px left accent */
+  /* priority shows in the meta row, not as an accent on the header */
   & .detail-header {
     position: relative;
     flex: none;
@@ -46,22 +46,6 @@
 
     @media (max-width: 599px) {
       padding-inline: var(--space-4);
-    }
-
-    &::before {
-      content: '';
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 3px;
-      background-color: var(--rule);
-    }
-
-    &[data-priority='high']::before {
-      background-color: var(--brick);
-    }
-
-    &[data-priority='medium']::before {
-      background-color: var(--signal);
     }
   }
 
@@ -206,8 +190,7 @@
     padding: var(--space-2) var(--space-3);
     color: var(--brick);
     background-color: color-mix(in srgb, var(--brick) 10%, var(--surface));
-    border-left: 3px solid var(--brick);
-    border-radius: 0 var(--radius-card) var(--radius-card) 0;
+    border-radius: var(--radius-card);
     overflow-wrap: anywhere;
     white-space: pre-line;
   }
