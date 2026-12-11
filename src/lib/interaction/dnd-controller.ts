@@ -3,6 +3,8 @@ import { isValidColumnId } from '../../domain/index.ts';
 import type { Board, ColumnId } from '../../domain/index.ts';
 import { computeDropIndex, resolveStoreIndex } from './drop-position.ts';
 import type { MoveRunner } from './move-runner.ts';
+import { settleCard } from './settle-card.ts';
+import type { SettleOrigin } from './settle-card.ts';
 
 interface DropTarget {
   readonly column: HTMLElement;
@@ -117,6 +119,12 @@ export function setupBoardDnd(
 
     const taskId = draggedTaskId ?? event.dataTransfer?.getData('text/plain') ?? '';
     const plan = taskId === '' ? null : planDrop(drop.list, event.clientY, taskId);
+    // where the indicator line sits is where the card should appear to land from
+    let settleFrom: SettleOrigin | null = null;
+    if (indicator.isConnected) {
+      const { left, top } = indicator.getBoundingClientRect();
+      settleFrom = { left, top };
+    }
     clearVisualState();
     draggedTaskId = null;
     if (taskId === '' || plan === null) return;
@@ -136,6 +144,7 @@ export function setupBoardDnd(
     } else {
       runMove(taskId, { type: 'move', toColumnId: drop.columnId, toIndex });
     }
+    if (settleFrom) settleCard(container, taskId, settleFrom);
   };
 
   const onDragEnd = () => {
