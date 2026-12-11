@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TaskCard } from '../../../../src/components/board/TaskCard.ts';
+import { TaskCard, openDetailTaskId } from '../../../../src/components/board/TaskCard.ts';
 import { buildBoard } from '../../../support/store.ts';
 import { ctx, unwrapOk } from '../../../support/v3.ts';
 import { addComment, blockTask } from '../../../../src/domain/index.ts';
@@ -52,11 +52,11 @@ describe('TaskCard additions', () => {
     }
   });
 
-  it('shows a Bloqueada indicator with the reason', () => {
+  it('shows a Bloqueada indicator (reason only in the title)', () => {
     const { card } = render({ blocked: true });
     const badge = card.querySelector('.task-blocked');
     expect(badge?.textContent).toContain('Bloqueada');
-    expect(card.textContent).toContain('Falta API');
+    expect(badge?.getAttribute('title')).toBe('Falta API');
     expect(card.getAttribute('aria-label')).toContain('Bloqueada');
     expect(badge?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
@@ -122,5 +122,56 @@ describe('TaskCard selection', () => {
   it('has no checkbox without onSelect', () => {
     const { card } = render({});
     expect(card.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+});
+
+describe('whole-card click opens the detail', () => {
+  function setup(selected = false) {
+    const board = buildBoard([{ title: 'Alpha', description: 'Texto' }]);
+    const task = board.tasks[0];
+    if (!task) throw new Error('missing');
+    const card = TaskCard({
+      task,
+      labels: board.labels,
+      referenceDate: new Date('2026-03-10T12:00:00Z'),
+      onEdit: () => undefined,
+      onDelete: () => undefined,
+      onSelect: () => undefined,
+      moves: { 'move-left': true, 'move-right': true, 'move-up': true, 'move-down': true },
+      selected,
+    });
+    const host = document.createElement('div');
+    const opened: Array<string | null> = [];
+    host.addEventListener('click', (event) => opened.push(openDetailTaskId(event)));
+    host.append(card);
+    document.body.replaceChildren(host);
+    return { card, task, opened };
+  }
+
+  it('opens from the card body and the title, not from controls', () => {
+    const { card, task, opened } = setup();
+    card.querySelector<HTMLElement>('.task-meta')?.click();
+    card.querySelector<HTMLElement>('.task-open')?.click();
+    expect(opened).toEqual([task.id, task.id]);
+    for (const selector of ['.task-select-input', '[data-action="edit"]', '[data-action="delete"]', '[data-action="move-left"]']) {
+      card.querySelector<HTMLElement>(selector)?.click();
+    }
+    expect(opened.slice(2).every((id) => id === null)).toBe(true);
+    expect(opened).toHaveLength(5); // the checkbox stops propagation itself
+  });
+
+  it('ignores clicks while dragging or when the event was handled', () => {
+    const { card, opened } = setup();
+    card.classList.add('dragging');
+    card.click();
+    expect(opened).toEqual([null]);
+  });
+
+  it('ignores clicks that end a text selection', () => {
+    const { card, opened } = setup();
+    const spy = vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'abc' } as Selection);
+    card.querySelector<HTMLElement>('.task-meta')?.click();
+    spy.mockRestore();
+    expect(opened).toEqual([null]);
   });
 });

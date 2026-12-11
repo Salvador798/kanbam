@@ -25,6 +25,22 @@ export interface TaskCardProps {
   onSelect?: (task: Task, extend: boolean) => void;
 }
 
+const INTERACTIVE = 'button, a, input, label, select, textarea, [data-action]';
+
+/**
+ * Resolves which task a click on the board should open: the title button, or any
+ * non-interactive part of a card. Ignores text selections and clicks already handled.
+ */
+export function openDetailTaskId(event: Event): string | null {
+  if (event.defaultPrevented || !(event.target instanceof Element)) return null;
+  const card = event.target.closest<HTMLElement>('.task-card');
+  if (card === null || card.classList.contains('dragging')) return null;
+  const interactive = event.target.closest<HTMLElement>(INTERACTIVE);
+  if (interactive !== null && card.contains(interactive) && interactive.dataset.action !== 'open-detail') return null;
+  if (interactive === null && (window.getSelection()?.toString() ?? '') !== '') return null;
+  return card.dataset.taskId ?? null;
+}
+
 /** Id of the visually hidden paragraph (rendered once by `App`) describing Alt+arrow movement. */
 export const MOVE_HELP_ID = 'kanban-move-help';
 
@@ -65,22 +81,13 @@ function SelectCheckbox(task: Task): Template {
   `;
 }
 
-/** The description slot always exists so every card keeps the same anatomy; blocked cards use it for the notice. */
-function DescriptionSlot(task: Task): Template {
-  if (task.blocked !== null) return BlockedNotice(task.blocked.reason);
-  const description = task.description.trim();
-  return description === ''
-    ? html`<p class="task-desc" aria-hidden="true"></p>`
-    : html`<p class="task-desc" title="${task.description}">${task.description}</p>`;
+/** Compact "blocked" indicator for the meta row; the reason lives in the title and in the detail only. */
+function BlockedIndicator(reason: string): Template {
+  return html`<span class="task-blocked" title="${reason}">${BLOCKED_ICON}<span class="task-blocked-label">Bloqueada</span></span>`;
 }
 
-function BlockedNotice(reason: string): Template {
-  return html`
-    <p class="task-desc task-blocked" title="${reason}">
-      ${BLOCKED_ICON}<span class="task-blocked-label">Bloqueada</span><span class="task-blocked-reason">: ${reason}</span>
-    </p>
-  `;
-}
+/** Decorative "has a description" glyph (lines); the hidden text carries the meaning. */
+const DESCRIPTION_GLYPH = html`<span class="task-has-desc" title="Tiene descripción"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg><span class="visually-hidden">Tiene descripción</span></span>`;
 
 function SubtaskProgress(summary: string): Template {
   return html`
@@ -102,6 +109,8 @@ function TaskMeta(task: Task, labels: readonly Label[], referenceDate: Date): Te
   return html`
     <div class="task-meta">
       <span class="task-priority prio-${task.priority}"><span class="visually-hidden">Prioridad </span>${PRIORITY_LABELS[task.priority]}</span>
+      ${task.blocked === null ? null : BlockedIndicator(task.blocked.reason)}
+      ${task.description.trim() === '' ? null : DESCRIPTION_GLYPH}
       ${shown.map(
         // `color` is a closed enum key (LabelColor), safe to use as a class suffix
         (label) => html`<span class="task-tag label-chip label-${label.color}" title="${label.name}">${label.name}</span>`,
@@ -152,7 +161,6 @@ export function TaskCard({
       <h3 class="task-title">
         <button type="button" class="task-open" title="${task.title}" aria-label="Abrir detalle: ${task.title}" data-action="open-detail">${task.title}</button>
       </h3>
-      ${DescriptionSlot(task)}
       ${TaskMeta(task, labels, referenceDate)}
       <div class="task-footer">
         ${moves === undefined ? null : MoveControls(task)}

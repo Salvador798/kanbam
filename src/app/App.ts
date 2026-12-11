@@ -25,6 +25,7 @@ import { createConfirmModal, createTaskModal } from '../components/task/TaskModa
 import { createToast } from '../components/ui/Toast.ts';
 import type { ToastType } from '../components/ui/Toast.ts';
 import { Toolbar } from '../components/board/Toolbar.ts';
+import { openDetailTaskId } from '../components/board/TaskCard.ts';
 import type { BoardStore } from '../stores/index.ts';
 import type { ViewMode } from '../services/ports.ts';
 import type { Task } from '../domain/index.ts';
@@ -139,9 +140,8 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
 
   boardContainer.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    const trigger = event.target.closest<HTMLElement>('[data-action="open-detail"]');
-    const taskId = trigger?.closest<HTMLElement>('[data-task-id]')?.dataset.taskId;
-    if (taskId !== undefined) taskDetail.open(taskId);
+    const taskId = openDetailTaskId(event);
+    if (taskId !== null) taskDetail.open(taskId);
   });
 
   const handleEdit = (task: Task) => {

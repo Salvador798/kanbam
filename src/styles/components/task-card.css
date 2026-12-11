@@ -13,7 +13,7 @@
   background-color: var(--surface);
   border: 1px solid var(--rule);
   border-radius: var(--radius-card);
-  cursor: grab;
+  cursor: pointer;
   transition:
     border-color var(--dur) ease,
     opacity var(--dur) ease;
@@ -65,21 +65,6 @@
     /* two lines are always reserved (em fallback first), so short titles do not shrink the card */
     min-height: 2.6em;
     min-height: calc(2 * 1lh);
-  }
-
-  /* one line of description (or of the blocked notice); the slot exists even when empty */
-  .task-desc {
-    margin: 0;
-    min-height: 1lh;
-    font-size: var(--text-sm);
-    line-height: 1.4;
-    color: var(--graphite);
-    overflow-wrap: anywhere;
-    display: -webkit-box;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
   }
 
   /* single line, never wraps: priority and labels keep their size, the rest ellipsizes */
@@ -357,27 +342,28 @@
   }
 }
 
-/* the blocked notice takes the description slot: same one-line height as a plain description */
+/* blocked: compact single-line indicator in the meta row; the reason lives in the detail */
 .task-card .task-blocked {
-  display: block;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
   color: var(--brick);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 
   .task-blocked-icon {
-    width: 0.9em;
-    height: 0.9em;
-    margin-right: 0.375rem;
-    vertical-align: -0.1em;
+    width: 0.95em;
+    height: 0.95em;
   }
+}
 
-  .task-blocked-label {
-    font-weight: 600;
-  }
+.task-card .task-has-desc {
+  display: inline-flex;
+  align-items: center;
+  color: var(--graphite);
 
-  .task-blocked-reason {
-    font-weight: 400;
+  .icon {
+    width: 14px;
+    height: 14px;
   }
 }
 

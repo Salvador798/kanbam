@@ -24,31 +24,26 @@ const LONG_TITLE = 'Un titulo bastante largo que ocupa varias lineas dentro de l
 const LONG = 'Una descripcion muy larga '.repeat(20).trim();
 
 describe('uniform card anatomy', () => {
-  it('always renders one description slot, with the full text as title', () => {
+  it('renders no description text, only a glyph when there is a description', () => {
     const card = render({ title: 'A', description: LONG });
-    const slots = card.querySelectorAll('.task-desc');
-    expect(slots).toHaveLength(1);
-    expect(slots[0]?.textContent).toBe(LONG);
-    expect(slots[0]?.getAttribute('title')).toBe(LONG);
-  });
-
-  it('keeps an empty, aria-hidden spacer when there is no description', () => {
-    const card = render({ title: 'A' });
-    const slot = card.querySelector('.task-desc');
-    expect(slot?.textContent).toBe('');
-    expect(slot?.getAttribute('aria-hidden')).toBe('true');
-    expect(slot?.hasAttribute('title')).toBe(false);
-  });
-
-  it('puts the blocked notice in the description slot (no extra row)', () => {
-    const card = render({ title: 'A', description: LONG }, 'Falta API');
-    expect(card.querySelectorAll('.task-desc')).toHaveLength(1);
-    const slot = card.querySelector('.task-desc');
-    expect(slot?.classList.contains('task-blocked')).toBe(true);
-    expect(slot?.textContent).toContain('Bloqueada');
-    expect(slot?.textContent).toContain('Falta API');
-    expect(slot?.getAttribute('title')).toBe('Falta API');
+    expect(card.querySelector('.task-desc')).toBeNull();
     expect(card.textContent).not.toContain('Una descripcion');
+    const glyph = card.querySelector('.task-meta .task-has-desc');
+    expect(glyph?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(glyph?.querySelector('.visually-hidden')?.textContent).toBe('Tiene descripción');
+  });
+
+  it('omits the glyph when the description is empty or blank', () => {
+    expect(render({ title: 'A' }).querySelector('.task-has-desc')).toBeNull();
+    expect(render({ title: 'A', description: '   ' }).querySelector('.task-has-desc')).toBeNull();
+  });
+
+  it('shows a compact blocked indicator in the meta row without the reason text', () => {
+    const card = render({ title: 'A', description: LONG }, 'Falta API');
+    const badge = card.querySelector('.task-meta .task-blocked');
+    expect(badge?.textContent).toBe('Bloqueada');
+    expect(badge?.getAttribute('title')).toBe('Falta API');
+    expect(card.textContent).not.toContain('Falta API');
   });
 
   it('shows at most two labels plus a +N chip with the hidden names', () => {
