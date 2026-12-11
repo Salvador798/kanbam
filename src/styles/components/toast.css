@@ -41,6 +41,17 @@
     }
   }
 
+  /* replacing a visible toast: appear in place, no entrance */
+  &[data-swap] {
+    transition: none;
+  }
+
+  /* exit is faster than the entrance on purpose */
+  &.toast-leaving {
+    opacity: 0;
+    transition: opacity 200ms var(--ease-out);
+  }
+
   &.toast-error {
     border-left: 4px solid var(--brick-on-ink);
   }

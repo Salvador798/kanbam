@@ -18,6 +18,7 @@ export interface ToastHandle {
 
 const DEFAULT_DURATION_MS = 3200;
 const ACTION_DURATION_MS = 7000;
+const LEAVE_MS = 200;
 
 /** The live region is always in the DOM so assistive tech announces each new message. */
 export function createToast(): ToastHandle {
@@ -39,7 +40,13 @@ export function createToast(): ToastHandle {
 
   const dismiss = () => {
     clearTimer();
-    region.replaceChildren();
+    const leaving = region.firstElementChild;
+    if (!leaving) return;
+    leaving.classList.add('toast-leaving');
+    window.setTimeout(() => {
+      // a newer toast may have replaced this one in the meantime
+      if (region.firstElementChild === leaving) region.replaceChildren();
+    }, LEAVE_MS);
   };
 
   const startTimer = (duration: number) => {
@@ -84,6 +91,8 @@ export function createToast(): ToastHandle {
       </div>
     `);
 
+    // swapping an existing toast must not replay the entrance
+    if (region.querySelector('.toast')) item.setAttribute('data-swap', '');
     region.replaceChildren(item);
     startTimer(
       options.duration ?? (actionLabel !== undefined ? ACTION_DURATION_MS : DEFAULT_DURATION_MS),
