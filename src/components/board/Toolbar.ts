@@ -68,22 +68,24 @@ export function Toolbar({
         <h1>Kanbam</h1>
       </div>
 
-      <button class="btn btn-primary toolbar-new" type="button" data-action="new-task" aria-label="Nueva tarjeta" title="Atajo: tecla N">
-        <span class="toolbar-new-label">Nueva tarjeta</span>
-      </button>
+      <div class="toolbar-actions">
+        <button class="btn btn-primary toolbar-new" type="button" data-action="new-task" aria-label="Nueva tarjeta" title="Atajo: tecla N">
+          <span class="toolbar-new-label">Nueva tarjeta</span>
+        </button>
 
-      <div class="disclosure toolbar-menu" data-role="menu-root">
-        <button class="btn btn-ghost btn-icon" type="button" data-role="menu-trigger" aria-label="Más opciones" title="Más opciones"></button>
-        <div class="disclosure-panel menu-panel" id="more-menu" role="menu" aria-label="Más opciones">
-          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-columns">Columnas</button>
-          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-labels">Etiquetas</button>
-          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-templates">Plantillas</button>
-          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-archive">Tarjetas archivadas</button>
-          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="export">Exportar</button>
-          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="import">Importar</button>
-          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="reset-data">Restablecer datos de ejemplo</button>
-          <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="theme">Tema oscuro</button>
-          <input type="file" accept=".json,application/json" data-role="import-file" data-action="import-file" hidden />
+        <div class="disclosure toolbar-menu" data-role="menu-root">
+          <button class="btn btn-ghost btn-icon" type="button" data-role="menu-trigger" aria-label="Más opciones" title="Más opciones"></button>
+          <div class="disclosure-panel menu-panel" id="more-menu" role="menu" aria-label="Más opciones">
+            <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-columns">Columnas</button>
+            <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-labels">Etiquetas</button>
+            <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-templates">Plantillas</button>
+            <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-archive">Tarjetas archivadas</button>
+            <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="export">Exportar</button>
+            <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="import">Importar</button>
+            <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="reset-data">Restablecer datos de ejemplo</button>
+            <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="theme">Tema oscuro</button>
+            <input type="file" accept=".json,application/json" data-role="import-file" data-action="import-file" hidden />
+          </div>
         </div>
       </div>
 

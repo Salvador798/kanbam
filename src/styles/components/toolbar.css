@@ -44,8 +44,8 @@
      desktop >= 1100 one row, tablet 600-1099 two rows, phone < 600 three rows.
      Grid areas place items; DOM order is the phone visual order. */
   display: grid;
-  grid-template-columns: max-content minmax(10rem, 28rem) auto auto auto minmax(0, 1fr) auto auto;
-  grid-template-areas: 'brand search filters history views . new more';
+  grid-template-columns: max-content minmax(10rem, 28rem) auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'brand search filters history views . actions';
   align-items: center;
   column-gap: var(--space-3);
 
@@ -72,12 +72,13 @@
     min-width: max-content;
   }
 
-  .toolbar-new {
-    grid-area: new;
-  }
-
-  .toolbar-menu {
-    grid-area: more;
+  /* primary action + overflow menu travel together at the trailing edge */
+  .toolbar-actions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    justify-self: end;
+    gap: var(--space-3);
   }
 
   /* "+" glyph is for the compact phone button only */
@@ -89,7 +90,7 @@
   @container app (min-width: 600px) and (max-width: 1099px) {
     grid-template-columns: minmax(0, 1fr) auto auto auto;
     grid-template-areas:
-      'brand brand new more'
+      'brand brand brand actions'
       'search filters history views';
     row-gap: var(--space-3);
 
@@ -109,11 +110,15 @@
   @container app (max-width: 599px) {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      'brand new more'
+      'brand actions actions'
       'search filters history'
       'views views views';
     gap: var(--space-2);
     padding-bottom: var(--space-3);
+
+    .toolbar-actions {
+      gap: var(--space-2);
+    }
 
     .toolbar-search {
       max-width: none;
@@ -121,6 +126,7 @@
 
     /* compact primary action: "+" glyph, text kept for assistive tech */
     .toolbar-new {
+      position: relative;
       width: 44px;
       padding: 0;
     }

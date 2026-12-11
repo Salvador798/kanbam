@@ -214,6 +214,7 @@
   .task-move-btn,
   .task-footer > [data-action='edit'],
   .task-footer > [data-action='delete'] {
+    position: relative;
     flex: 1 1 0;
     min-width: 0;
     max-width: 3.5rem;

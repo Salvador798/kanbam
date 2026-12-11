@@ -121,6 +121,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   let calendarBoardId = '';
   let metricsRange: RangeOption | undefined;
   let disposeMetrics: (() => void) | null = null;
+  let disposeBoardPage: (() => void) | null = null;
 
   layout.mountHeader(toolbar.element);
   layout.main.append(bulkBar.element);
@@ -185,6 +186,8 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     boardContainer.toggleAttribute('data-shortcut-collection', current !== null && current.view !== 'metrics');
     disposeMetrics?.();
     disposeMetrics = null;
+    disposeBoardPage?.();
+    disposeBoardPage = null;
     if (current === null) {
       boardContainer.replaceChildren();
     } else if (current.view === 'metrics') {
@@ -207,13 +210,17 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       }
       boardContainer.replaceChildren(CalendarPage({ store, cursor: calendarCursor }));
     } else {
-      boardContainer.replaceChildren(
-        BoardPage({
-          store,
-          onEditTask: handleEdit,
-          onDeleteTask: handleDelete,
-        }),
-      );
+      // the board is rebuilt on every change: keep the lane the visitor was reading on phones
+      const scrolled = boardContainer.querySelector<HTMLElement>('.board')?.scrollLeft ?? 0;
+      const page = BoardPage({
+        store,
+        onEditTask: handleEdit,
+        onDeleteTask: handleDelete,
+      });
+      disposeBoardPage = page.dispose;
+      boardContainer.replaceChildren(page.element);
+      const rebuilt = page.element.querySelector<HTMLElement>('.board');
+      if (rebuilt !== null) rebuilt.scrollLeft = scrolled;
     }
     restoreFocus?.();
   };
@@ -307,6 +314,8 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       router.dispose();
       disposeMetrics?.();
       disposeMetrics = null;
+      disposeBoardPage?.();
+      disposeBoardPage = null;
     },
   };
 }

@@ -28,7 +28,7 @@ describe('App frame', () => {
       const { app } = mount(hash);
       expect(app.querySelector('.app-shell > .toolbar')).not.toBeNull();
       for (const selector of [
-        'nav',
+        'nav:not([aria-label="Columnas"])',
         '.sidebar',
         '.sidebar-toggle',
         '.app-topbar',

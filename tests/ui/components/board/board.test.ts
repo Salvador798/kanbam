@@ -154,3 +154,11 @@ describe('TaskModal', () => {
   });
 });
 
+
+describe('Board column anchors', () => {
+  it('gives every column section an id the column tabs can target', () => {
+    const { root, store } = mount();
+    const ids = Array.from(root.querySelectorAll<HTMLElement>('section.column')).map((section) => section.id);
+    expect(ids).toEqual(store.getColumns().map((column) => `column-${column.id}`));
+  });
+});
