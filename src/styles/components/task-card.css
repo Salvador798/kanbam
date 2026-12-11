@@ -135,6 +135,7 @@
 
   .task-due {
     color: var(--graphite);
+    font-variant-numeric: tabular-nums;
 
     &.due-due_soon {
       color: var(--amber);
