@@ -65,7 +65,7 @@ export function BoardSkeleton(): HTMLElement {
           ${skeletonBlock('skeleton-control skeleton-new')}
           ${skeletonBlock('skeleton-control skeleton-square')}
         </div>
-        <div class="toolbar-search">${skeletonBlock('skeleton-control')}</div>
+        <div class="toolbar-search">${skeletonBlock('skeleton-control skeleton-search')}</div>
         <div class="toolbar-filters">${skeletonBlock('skeleton-control skeleton-filters')}</div>
         <div class="toolbar-history">
           ${skeletonBlock('skeleton-control skeleton-square')}

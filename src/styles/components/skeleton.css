@@ -43,7 +43,23 @@
 }
 
 .skeleton-region {
+  /* the real buttons are 36px (44px on touch); fillers take the same boxes as the real controls
+     (widths measured with the self-hosted fonts, in rem so they follow the root font size) */
   .skeleton-control {
+    height: 36px;
+
+    @media (pointer: coarse) {
+      height: 44px;
+    }
+  }
+
+  /* board switcher + wordmark */
+  .skeleton-brand {
+    width: 11.65rem;
+  }
+
+  /* the search field is 40px (44px on touch) and sets the height of the desktop toolbar row */
+  .skeleton-search {
     height: 40px;
 
     @media (pointer: coarse) {
@@ -51,12 +67,8 @@
     }
   }
 
-  .skeleton-brand {
-    width: 12rem;
-  }
-
   .skeleton-new {
-    width: 9rem;
+    width: 7.5625rem;
 
     @container app (max-width: 599px) {
       width: 44px;
@@ -72,13 +84,15 @@
   }
 
   .skeleton-filters {
-    width: 5.5rem;
+    width: 4.4375rem;
   }
 
   .skeleton-views {
-    width: 20.5rem;
+    width: 20.4375rem;
 
-    /* the real switcher adds its 1px border to the 44px touch options */
+    /* the real switcher adds its 1px border to the 36px / 44px options */
+    height: 38px;
+
     @media (pointer: coarse) {
       height: 46px;
     }

@@ -27,7 +27,7 @@ const BUTTONS: ReadonlyArray<{ action: 'pager-prev' | 'pager-next'; icon: IconNa
  */
 export function BoardPager({ board }: BoardPagerProps): BoardPagerHandle {
   const element = render(html`
-    <div class="board-pager" hidden>
+    <div class="board-pager">
       ${BUTTONS.map(
         ({ action, label }) => html`
           <button

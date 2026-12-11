@@ -6,6 +6,9 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* reserve the vertical scrollbar's lane: content growing past the viewport (skeleton -> board,
+     dialog open/close) must not narrow the page */
+  scrollbar-gutter: stable;
 }
 
 body {

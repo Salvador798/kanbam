@@ -39,6 +39,11 @@
   }
 }
 
+.input {
+  /* the box comes from min-height, not from the line: 40px (44px on touch) at every font size */
+  line-height: 1.25;
+}
+
 .textarea {
   resize: vertical;
   min-height: 84px;

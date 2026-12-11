@@ -39,8 +39,8 @@
   --label-gray-bg: #e3e5e2;
   --label-gray-fg: #3a413d;
 
-  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Big Shoulders Display', 'Instrument Sans', sans-serif;
+  --font-sans: 'Instrument Sans', 'Instrument Sans Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Big Shoulders Display', 'Big Shoulders Display Fallback', 'Instrument Sans', sans-serif;
   --text-xs: 0.78125rem;
   --text-sm: 0.875rem;
   --text-md: 0.9375rem;

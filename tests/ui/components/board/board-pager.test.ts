@@ -139,6 +139,13 @@ describe('BoardPager', () => {
     expect(pager.element.hidden).toBe(false);
   });
 
+  it('is not hidden before the first measurement, so the nav row keeps its space while the page paints', () => {
+    const board = document.createElement('main');
+    board.id = 'board';
+    const pager = BoardPager({ board });
+    expect(pager.element.hidden).toBe(false);
+  });
+
   it('removes its listeners on dispose', () => {
     const { pager, board, next } = mount({ scrollLeft: 0, clientWidth: 600, scrollWidth: 1200 });
     const removeBoard = vi.spyOn(board, 'removeEventListener');

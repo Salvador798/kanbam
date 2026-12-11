@@ -34,6 +34,12 @@ describe('Skeleton', () => {
     expect(frame.children).toHaveLength(1);
   });
 
+  it('sizes the search placeholder like the real field, taller than the button-sized fillers', () => {
+    const board = BoardSkeleton();
+    expect(board.querySelectorAll('.toolbar-search > .skeleton-control.skeleton-search')).toHaveLength(1);
+    expect(board.querySelectorAll('.skeleton-search')).toHaveLength(1);
+  });
+
   it('mirrors the loaded board structure: toolbar areas, nav row, four lanes and uniform cards', () => {
     const board = BoardSkeleton();
     for (const area of ['brand', 'actions', 'search', 'filters', 'history', 'views']) {

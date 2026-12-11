@@ -24,7 +24,13 @@
     border-bottom: 1px solid var(--rule);
   }
 
+  /* desktop lays the lanes in a grid: nothing to page, so the row never takes space (also before
+     the first measurement, which is what keeps the board still when it replaces the skeleton) */
   &:has(> .board-pager[hidden]) {
+    display: none;
+  }
+
+  @container app (min-width: 1100px) {
     display: none;
   }
 }
