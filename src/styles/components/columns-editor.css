@@ -45,7 +45,6 @@
   flex: 1 1 100%;
   padding: 0.5rem;
   background-color: var(--paper);
-  border: 1px solid var(--rule);
   border-radius: 6px;
 
   label {

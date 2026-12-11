@@ -1,0 +1,57 @@
+/* phone-only column navigation: a sticky strip of tabs above the board.
+   Below 600px (container `app`) it shows; otherwise it stays in the DOM but is display:none,
+   so it is out of the accessibility tree. */
+.board-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.column-tabs {
+  display: none;
+
+  /* sits in the sticky `.board-nav` row, between the pager arrows */
+  @container app (max-width: 599px) {
+    display: flex;
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    gap: var(--space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    /* hint that more tabs wait on the right; dropped once the strip reaches its end */
+    &.has-more {
+      mask-image: linear-gradient(to right, black calc(100% - var(--space-5)), transparent);
+    }
+  }
+
+  .column-tab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    color: var(--graphite);
+    font-size: var(--text-md);
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+
+    &[aria-current='true'] {
+      color: var(--ink);
+      border-bottom-color: var(--cobalt);
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+
+  .column-tab-count {
+    font-variant-numeric: tabular-nums;
+  }
+}

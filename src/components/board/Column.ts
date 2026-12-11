@@ -20,8 +20,8 @@ export interface ColumnProps {
 
 function emptyMessage(hasActiveFilters: boolean): string {
   return hasActiveFilters
-    ? 'Sin coincidencias con los filtros.'
-    : 'Sin tarjetas. Arrastra una aquí o crea una nueva.';
+    ? 'Ninguna tarjeta coincide con los filtros.'
+    : 'Suelta una tarjeta aquí o crea una con Nueva tarjeta.';
 }
 
 export function Column({
@@ -42,7 +42,7 @@ export function Column({
   const countLabel = `${tasks.length} ${tasks.length === 1 ? 'tarjeta' : 'tarjetas'}`;
 
   const section = render(html`
-    <section class="column" aria-labelledby="${titleId}" data-column-id="${column.id}">
+    <section class="column" id="column-${column.id}" aria-labelledby="${titleId}" data-column-id="${column.id}">
       <div class="column-header">
         <h2 class="column-title" id="${titleId}">${column.title}</h2>
         <span class="column-meta" role="img" aria-label="${countLabel}">

@@ -18,7 +18,9 @@ import type { ColumnId, Subtask, Task } from '../../domain/index.ts';
 import { html, on, render, renderFragment } from '../../lib/html.ts';
 import type { Template } from '../../lib/html.ts';
 import { requireElement, setFieldError } from '../../lib/utils/dom.ts';
+import { cancelClosing, closeDialog, closeOnEscape, showDialog } from '../../lib/utils/dialog.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
+import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
 import { addTagsFromText, labelsOf, removeTag } from '../../stores/selectors/view-model.ts';
 
 export interface TaskModalHandle {
@@ -195,6 +197,7 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
   const dialog = render<HTMLDialogElement>(taskDialogTemplate());
   const query = <T extends Element>(selector: string): T => requireElement<T>(dialog, selector);
 
+  watchScrollEdges(query<HTMLElement>('.dialog-body'));
   const heading = query<HTMLHeadingElement>('#task-dialog-title');
   const form = query<HTMLFormElement>('form');
   const formError = query<HTMLParagraphElement>('#task-form-error');
@@ -384,17 +387,15 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
   // ---- open / close ----------------------------------------------------------------------
 
   const present = (): void => {
-    restoreFocus = rememberFocus();
+    restoreFocus ??= rememberFocus();
     renderTags();
     renderSubtasks();
     subtaskHint.hidden = editingTaskId === null;
-    dialog.showModal();
+    showDialog(dialog);
     titleInput.focus();
   };
 
-  const close = (): void => {
-    if (dialog.open) dialog.close();
-  };
+  const close = (): void => closeDialog(dialog);
 
   const resetFields = (): void => {
     form.reset();
@@ -404,7 +405,7 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
   };
 
   const openCreate = (defaultColumn?: ColumnId): void => {
-    if (dialog.open) return;
+    if (dialog.open && !cancelClosing(dialog)) return;
     renderColumnOptions();
     editingTaskId = null;
     tags = [];
@@ -419,7 +420,7 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
   };
 
   const openEdit = (task: Task): void => {
-    if (dialog.open) return;
+    if (dialog.open && !cancelClosing(dialog)) return;
     editingTaskId = task.id;
     renderColumnOptions();
     tags = labelsOf(task, store.getLabels()).map((label) => label.name);
@@ -597,6 +598,7 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
     restore?.();
   });
   closeOnBackdropPress(dialog, close);
+  closeOnEscape(dialog);
 
   return {
     element: dialog,
@@ -654,9 +656,7 @@ export function createConfirmModal(): ConfirmModalHandle {
   let pendingConfirm: (() => void) | null = null;
   let restoreFocus: (() => void) | null = null;
 
-  const close = (): void => {
-    if (dialog.open) dialog.close();
-  };
+  const close = (): void => closeDialog(dialog);
 
   on(dialog, {
     cancel: close,
@@ -676,18 +676,19 @@ export function createConfirmModal(): ConfirmModalHandle {
     restore?.();
   });
   closeOnBackdropPress(dialog, close);
+  closeOnEscape(dialog);
 
   return {
     element: dialog,
     open: ({ title, message, confirmText = 'Confirmar', tone = 'danger', onConfirm }) => {
-      if (dialog.open) return;
+      if (dialog.open && !cancelClosing(dialog)) return;
       titleEl.textContent = title;
       messageEl.textContent = message;
       confirmBtn.textContent = confirmText;
       confirmBtn.className = tone === 'danger' ? 'btn btn-danger' : 'btn btn-primary';
       pendingConfirm = onConfirm;
-      restoreFocus = rememberFocus();
-      dialog.showModal();
+      restoreFocus ??= rememberFocus();
+      showDialog(dialog);
       // the safe choice gets initial focus for a destructive confirmation
       cancelBtn.focus();
     },

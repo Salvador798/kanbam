@@ -13,8 +13,10 @@ import { html, on, render, renderFragment } from '../../lib/html.ts';
 import type { Template } from '../../lib/html.ts';
 import { parseMarkdown, renderMarkdown } from '../../lib/markdown/index.ts';
 import { requireElement, setFieldError } from '../../lib/utils/dom.ts';
+import { cancelClosing, closeDialog, closeOnEscape, showDialog } from '../../lib/utils/dialog.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
-import { formatCalendarDate } from '../../stores/selectors/view-model.ts';
+import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
+import { formatCalendarDate, getDueBadge } from '../../stores/selectors/view-model.ts';
 import { createConfirmButton } from '../ui/ConfirmButton.ts';
 import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
@@ -24,6 +26,8 @@ export interface TaskDetailProps {
   readonly announce: (message: string) => void;
   /** Optional: opens the full edit form (TaskModal) for the task. */
   readonly onEditTask?: (task: Task) => void;
+  /** Optional: starts the delete confirmation flow for the task (the detail closes first). */
+  readonly onDeleteTask?: (task: Task) => void;
 }
 
 export interface TaskDetailHandle {
@@ -57,7 +61,7 @@ interface ButtonOptions {
 }
 
 function actionButton(label: string, action: string, options: ButtonOptions = {}): Template {
-  const className = options.className ?? 'btn btn-ghost btn-sm';
+  const className = options.className ?? 'btn btn-outline btn-sm';
   return options.ariaLabel === undefined
     ? html`<button type="button" class="${className}" data-action="${action}">${label}</button>`
     : html`<button type="button" class="${className}" aria-label="${options.ariaLabel}" data-action="${action}">${label}</button>`;
@@ -90,7 +94,7 @@ function datasetOf(element: HTMLElement, selector: string, key: string): string 
 
 // ---- component ---------------------------------------------------------------------------
 
-export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDetailProps): TaskDetailHandle {
+export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteTask }: TaskDetailProps): TaskDetailHandle {
   const dialog = render<HTMLDialogElement>(html`
     <dialog class="dialog task-detail" aria-labelledby="${ID}-title">
       <div class="detail-content"></div>
@@ -100,8 +104,10 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
 
   let taskId: string | null = null;
   let unsubscribe: (() => void) | null = null;
+  let stopWatchingScroll: (() => void) | null = null;
   let restoreFocus: (() => void) | null = null;
   let editingDescription = false;
+  let blockFormOpen = false;
   let descriptionDraft = '';
   let editingCommentId: string | null = null;
   let commentEditDraft = '';
@@ -148,9 +154,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
     return error !== null;
   };
 
-  const close = (): void => {
-    if (dialog.open) dialog.close();
-  };
+  const close = (): void => closeDialog(dialog);
 
   const focusIn = (selector: string): void => {
     content.querySelector<HTMLElement>(selector)?.focus();
@@ -158,41 +162,60 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
 
   // ---- sections --------------------------------------------------------------------------
 
-  const renderHeader = (task: Task): HTMLElement => {
-    const columnTitle = store.getColumns().find((column) => column.id === task.columnId)?.title ?? 'Columna eliminada';
-    const labels = store.getLabels().filter((label) => task.labelIds.includes(label.id));
-    return render(html`
-      <header class="detail-header">
+  const renderHeader = (task: Task): HTMLElement =>
+    render(html`
+      <header class="detail-header" data-priority="${task.priority}">
         <div class="detail-title-row">
           <h2 id="${ID}-title">${task.title}</h2>
-          ${actionButton('×', 'close', { ariaLabel: 'Cerrar detalle' })}
+          ${actionButton('×', 'close', { ariaLabel: 'Cerrar detalle', className: 'btn btn-ghost btn-sm' })}
         </div>
+      </header>
+    `);
+
+  /** Facts and labels scroll with the body: only the title row stays pinned. */
+  const renderSummary = (task: Task): HTMLElement => {
+    const columnTitle = store.getColumns().find((column) => column.id === task.columnId)?.title ?? 'Columna eliminada';
+    const labels = store.getLabels().filter((label) => task.labelIds.includes(label.id));
+    const due = getDueBadge(task.dueDate, store.getReferenceDate());
+    return render(html`
+      <div class="detail-summary">
         <dl class="detail-facts">
           <dt>Columna</dt><dd>${columnTitle}</dd>
-          <dt>Prioridad</dt><dd>${PRIORITY_LABELS[task.priority]}</dd>
+          <dt>Prioridad</dt><dd><span class="detail-priority prio-${task.priority}">${PRIORITY_LABELS[task.priority]}</span></dd>
+          ${due === null ? null : html`<dt>Fecha límite</dt><dd><span class="detail-due due-${due.status}">${due.text}</span></dd>`}
         </dl>
         <ul class="chip-list detail-labels" aria-label="Etiquetas">
           ${labels.map((label) => html`<li class="label-chip label-${label.color}">${label.name}</li>`)}
         </ul>
-      </header>
+      </div>
     `);
   };
 
   const blockedTemplate = (reason: string): Template => html`
     <p class="detail-blocked" role="status"><strong>Bloqueada</strong>: ${reason}</p>
-    ${actionButton('Desbloquear', 'unblock', { className: 'btn btn-sm' })}
+    ${actionButton('Desbloquear', 'unblock', { className: 'btn btn-outline btn-sm' })}
   `;
+
+  const blockPromptTemplate = (): Template => actionButton('Marcar como bloqueada', 'start-block');
 
   const blockFormTemplate = (): Template => html`
     ${field(`${ID}-block-input`, 'Motivo del bloqueo (obligatorio)', slot('block-input'))}
     ${slot('block-error')}
-    ${actionButton('Bloquear', 'block', { className: 'btn btn-sm' })}
+    <div class="detail-actions">
+      ${actionButton('Bloquear', 'block', { className: 'btn btn-primary btn-sm' })}
+      ${actionButton('Cancelar', 'cancel-block', { className: 'btn btn-ghost btn-sm' })}
+    </div>
   `;
 
   const renderBlock = (task: Task): HTMLElement => {
-    const body = task.blocked === null ? blockFormTemplate() : blockedTemplate(task.blocked.reason);
+    const body =
+      task.blocked !== null
+        ? blockedTemplate(task.blocked.reason)
+        : blockFormOpen
+          ? blockFormTemplate()
+          : blockPromptTemplate();
     const block = render(section('Bloqueo', `${ID}-block-h`, body));
-    if (task.blocked === null) fillSlots(block, { 'block-input': blockInput, 'block-error': blockError });
+    if (task.blocked === null && blockFormOpen) fillSlots(block, { 'block-input': blockInput, 'block-error': blockError });
     return block;
   };
 
@@ -220,7 +243,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
           </div>
           ${planHint(task)}
           ${slot('plan-error')}
-          ${actionButton('Guardar fechas', 'save-plan', { className: 'btn btn-sm' })}
+          ${actionButton('Guardar fechas', 'save-plan', { className: 'btn btn-outline btn-sm' })}
         `,
       ),
     );
@@ -244,7 +267,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
           ${errorLineTemplate(`${ID}-desc-error`, 'description-error')}
           <div class="detail-actions">
             ${actionButton('Guardar', 'save-description', { className: 'btn btn-primary btn-sm' })}
-            ${actionButton('Cancelar', 'cancel-description')}
+            ${actionButton('Cancelar', 'cancel-description', { className: 'btn btn-ghost btn-sm' })}
           </div>
         `,
       ),
@@ -280,7 +303,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
       <li class="${rowClass}" data-subtask-id="${subtask.id}">
         <input type="checkbox" aria-label="Completar subtarea: ${subtask.title}" data-action="toggle-subtask" />
         <span class="subtask-title-text">${subtask.title}</span>
-        ${actionButton('Quitar', 'remove-subtask', { ariaLabel: `Quitar subtarea: ${subtask.title}` })}
+        ${actionButton('Quitar', 'remove-subtask', { ariaLabel: `Quitar subtarea: ${subtask.title}`, className: 'btn btn-ghost btn-sm' })}
       </li>
     `;
   };
@@ -296,7 +319,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
           <ul class="subtask-list">${task.subtasks.map(subtaskRowTemplate)}</ul>
           <div class="tag-entry">
             ${slot('subtask-input')}
-            ${actionButton('Añadir', 'add-subtask', { className: 'btn btn-sm' })}
+            ${actionButton('Añadir', 'add-subtask', { className: 'btn btn-outline btn-sm' })}
           </div>
           ${slot('subtask-error')}
         `,
@@ -328,7 +351,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
         ${errorLineTemplate(`${ID}-comment-edit-error-${comment.id}`, 'comment-edit-error')}
         <div class="detail-actions">
           ${actionButton('Guardar', 'save-comment', { className: 'btn btn-primary btn-sm' })}
-          ${actionButton('Cancelar', 'cancel-comment')}
+          ${actionButton('Cancelar', 'cancel-comment', { className: 'btn btn-ghost btn-sm' })}
         </div>
       </li>
     `);
@@ -350,6 +373,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
     const remove = createConfirmButton({
       label: 'Eliminar',
       ariaLabel: 'Eliminar comentario',
+      className: 'btn btn-outline btn-sm',
       action: 'delete-comment',
       confirmLabel: 'Sí, eliminar',
       onConfirm: () => {
@@ -375,7 +399,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
           ${hasComments ? html`<ul class="comment-list"></ul>` : emptyNote('Aún no hay comentarios.')}
           ${field(`${ID}-comment-input`, 'Nuevo comentario (admite Markdown)', slot('comment-input'))}
           ${slot('comment-error')}
-          ${actionButton('Comentar', 'add-comment', { className: 'btn btn-sm' })}
+          ${actionButton('Comentar', 'add-comment', { className: 'btn btn-outline btn-sm' })}
         `,
       ),
     );
@@ -421,8 +445,9 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
   const renderFooter = (): HTMLElement =>
     render(html`
       <div class="dialog-actions detail-footer">
-        ${onEditTask === undefined ? null : actionButton('Editar tarjeta', 'edit-task', { className: 'btn btn-sm' })}
-        ${actionButton('Archivar tarjeta', 'archive', { className: 'btn btn-sm' })}
+        ${onDeleteTask === undefined ? null : actionButton('Eliminar', 'delete-task', { ariaLabel: 'Eliminar tarjeta', className: 'btn btn-outline detail-delete' })}
+        ${actionButton('Archivar tarjeta', 'archive', { className: 'btn btn-outline' })}
+        ${onEditTask === undefined ? null : actionButton('Editar tarjeta', 'edit-task', { className: 'btn btn-primary' })}
       </div>
     `);
 
@@ -440,6 +465,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
     const activity = render(activitySectionTemplate());
     fillSlots(activity, { activity: activityList });
     body.append(
+      renderSummary(task),
       renderBlock(task),
       renderDescription(task),
       renderPlan(task),
@@ -448,6 +474,8 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
       activity,
     );
     content.replaceChildren(renderHeader(task), body, renderFooter());
+    stopWatchingScroll?.();
+    stopWatchingScroll = watchScrollEdges(body);
     if (focusedId !== '') content.querySelector<HTMLElement>(`#${CSS.escape(focusedId)}`)?.focus();
     refreshActivity(task.id);
   };
@@ -527,7 +555,22 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
     }
     blockInput.value = '';
     hideError(blockInput, blockError);
+    blockFormOpen = false;
     announce('Tarjeta bloqueada.');
+  };
+
+  const startBlock = (): void => {
+    blockFormOpen = true;
+    renderDetail();
+    blockInput.focus();
+  };
+
+  const cancelBlock = (): void => {
+    blockFormOpen = false;
+    blockInput.value = '';
+    hideError(blockInput, blockError);
+    renderDetail();
+    focusIn('[data-action="start-block"]');
   };
 
   const savePlan = (task: Task, saveButton: HTMLElement): void => {
@@ -574,6 +617,8 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
       if (toastFailure(store.unblockTask(task.id))) return;
       announce('Tarjeta desbloqueada.');
     }),
+    'start-block': startBlock,
+    'cancel-block': cancelBlock,
     block: withTask(blockTask),
     'save-plan': withTask(savePlan),
     'edit-description': withTask(editDescription),
@@ -593,6 +638,10 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
     'edit-task': withTask((task) => {
       close();
       onEditTask?.(task);
+    }),
+    'delete-task': withTask((task) => {
+      close();
+      onDeleteTask?.(task);
     }),
     archive: withTask(archiveTask),
   });
@@ -640,6 +689,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
     taskId = null;
     activitySeq += 1;
     editingDescription = false;
+    blockFormOpen = false;
     editingCommentId = null;
     for (const [control, error] of [
       [blockInput, blockError],
@@ -654,6 +704,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
     restore?.();
   });
 
+  closeOnEscape(dialog);
   let pressedOnBackdrop = false;
   dialog.addEventListener('mousedown', (event) => {
     pressedOnBackdrop = event.target === dialog;
@@ -664,15 +715,17 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
   });
 
   const open = (id: string): void => {
-    if (dialog.open) return;
+    if (dialog.open && !cancelClosing(dialog)) return;
     if (!store.getBoard().tasks.some((task) => task.id === id && task.archivedAt === null)) return;
     taskId = id;
-    restoreFocus = rememberFocus();
+    restoreFocus ??= rememberFocus();
     editingDescription = false;
+    blockFormOpen = false;
     editingCommentId = null;
     renderDetail();
+    unsubscribe?.();
     unsubscribe = store.subscribe(() => renderDetail());
-    dialog.showModal();
+    showDialog(dialog);
     requireElement<HTMLElement>(dialog, '[data-action="close"]').focus();
   };
 

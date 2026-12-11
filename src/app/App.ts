@@ -25,6 +25,7 @@ import { createConfirmModal, createTaskModal } from '../components/task/TaskModa
 import { createToast } from '../components/ui/Toast.ts';
 import type { ToastType } from '../components/ui/Toast.ts';
 import { Toolbar } from '../components/board/Toolbar.ts';
+import { openDetailTaskId } from '../components/board/TaskCard.ts';
 import type { BoardStore } from '../stores/index.ts';
 import type { ViewMode } from '../services/ports.ts';
 import type { Task } from '../domain/index.ts';
@@ -37,6 +38,8 @@ export interface AppOptions {
    * progress. Omit it and the toolbar offers no such action.
    */
   readonly onResetData?: () => Promise<void>;
+  /** Called after every board render with the live `.board` (used to remember its shape for the skeleton). */
+  readonly onBoardRendered?: (board: HTMLElement) => void;
 }
 
 export interface AppHandle {
@@ -77,6 +80,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     toast,
     announce: announcer.announce,
     onEditTask: (task) => taskModal.openEdit(task),
+    onDeleteTask: (task) => handleDelete(task),
   });
   const archiveDialog = createArchiveDialog({ store, toast });
   const templateManager = createTemplateManager({ store, toast });
@@ -121,6 +125,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
   let calendarBoardId = '';
   let metricsRange: RangeOption | undefined;
   let disposeMetrics: (() => void) | null = null;
+  let disposeBoardPage: (() => void) | null = null;
 
   layout.mountHeader(toolbar.element);
   layout.main.append(bulkBar.element);
@@ -138,9 +143,8 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
 
   boardContainer.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    const trigger = event.target.closest<HTMLElement>('[data-action="open-detail"]');
-    const taskId = trigger?.closest<HTMLElement>('[data-task-id]')?.dataset.taskId;
-    if (taskId !== undefined) taskDetail.open(taskId);
+    const taskId = openDetailTaskId(event);
+    if (taskId !== null) taskDetail.open(taskId);
   });
 
   const handleEdit = (task: Task) => {
@@ -185,6 +189,8 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     boardContainer.toggleAttribute('data-shortcut-collection', current !== null && current.view !== 'metrics');
     disposeMetrics?.();
     disposeMetrics = null;
+    disposeBoardPage?.();
+    disposeBoardPage = null;
     if (current === null) {
       boardContainer.replaceChildren();
     } else if (current.view === 'metrics') {
@@ -207,13 +213,20 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       }
       boardContainer.replaceChildren(CalendarPage({ store, cursor: calendarCursor }));
     } else {
-      boardContainer.replaceChildren(
-        BoardPage({
-          store,
-          onEditTask: handleEdit,
-          onDeleteTask: handleDelete,
-        }),
-      );
+      // the board is rebuilt on every change: keep the lane the visitor was reading on phones
+      const scrolled = boardContainer.querySelector<HTMLElement>('.board')?.scrollLeft ?? 0;
+      const page = BoardPage({
+        store,
+        onEditTask: handleEdit,
+        onDeleteTask: handleDelete,
+      });
+      disposeBoardPage = page.dispose;
+      boardContainer.replaceChildren(page.element);
+      const rebuilt = page.element.querySelector<HTMLElement>('.board');
+      if (rebuilt !== null) {
+        rebuilt.scrollLeft = scrolled;
+        options.onBoardRendered?.(rebuilt);
+      }
     }
     restoreFocus?.();
   };
@@ -247,7 +260,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     }
   };
 
-  // Escape is intentionally not bound: <dialog> closes itself and must not be preventDefault-ed
+  // Escape is intentionally not bound here: each <dialog> turns its `cancel` event into the animated close
   const unbindShortcuts = bindShortcuts(
     document,
     {
@@ -307,6 +320,8 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       router.dispose();
       disposeMetrics?.();
       disposeMetrics = null;
+      disposeBoardPage?.();
+      disposeBoardPage = null;
     },
   };
 }

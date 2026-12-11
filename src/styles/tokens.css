@@ -5,20 +5,26 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --paper: #f4f5f2;
-  --paper-deep: #e9ebe6; /* drag-over lane */
+  --paper: #f2f3f6;
+  --paper-deep: #e6e8ee; /* drag-over lane */
   --surface: #ffffff;
-  --ink: #1d2321;
-  --graphite: #5c6560;
-  --rule: #d8dcd7; /* decorative lines */
-  --field-edge: #7f8883; /* boundaries of form controls (>= 3:1) */
-  --cobalt: #3246c4;
+  /* cards have no border: the tone step surface-on-paper (about 1.1:1) draws the edge, plus this whisper */
+  --card-shadow: 0 1px 2px rgb(22 26 35 / 0.04);
+  --dialog-shadow: 0 12px 40px rgb(22 26 35 / 0.18);
+  --ink: #161a23;
+  --graphite: #5b6172;
+  --surface-hover: color-mix(in srgb, var(--ink) 3%, var(--surface)); /* card under the pointer */
+  --rule: #d5d8e0; /* decorative lines */
+  --field-edge: #7b8296; /* boundaries of form controls (>= 3:1) */
+  --cobalt: #2f45d6;
   --on-cobalt: #ffffff;
   --brick: #a8392c;
   --on-brick: #ffffff;
   --amber: #8a5a00;
   --brick-on-ink: #f08a7c; /* brick accent drawn over the inverted toast */
-  --overlay: rgb(29 35 33 / 0.4);
+  --overlay: rgb(22 26 35 / 0.4);
+  /* the page as seen through the overlay: paints the scrollbar gutter, which the backdrop cannot cover */
+  --page-dimmed: color-mix(in srgb, rgb(22 26 35) 40%, var(--paper));
 
   /* label palette (LabelColor keys); every bg/fg pair is >= 4.5:1 */
   --label-red-bg: #fde3e0;
@@ -38,29 +44,50 @@
   --label-gray-bg: #e3e5e2;
   --label-gray-fg: #3a413d;
 
-  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
-  --radius-card: 6px;
-  --radius-dialog: 8px;
+  --font-sans: 'Instrument Sans', 'Instrument Sans Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Big Shoulders Display', 'Big Shoulders Display Fallback', 'Instrument Sans', sans-serif;
+  --text-xs: 0.78125rem;
+  --text-sm: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+  --text-display: 1.875rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-card: 8px;
+  --radius-dialog: 10px;
   --dur: 120ms;
+  /* custom curves: the built-in keywords are too weak to feel intentional */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --paper: #161a19;
-  --paper-deep: #1d2321;
-  --surface: #1c2120;
-  --ink: #e6e9e5;
-  --graphite: #9aa39e;
-  --rule: #2c3331;
-  --field-edge: #6b7571;
-  --cobalt: #8c9bff;
-  --on-cobalt: #161a19;
+  --paper: #111318;
+  --paper-deep: #20242d;
+  --surface: #1a1d24;
+  --card-shadow: none;
+  --dialog-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+  --ink: #e8eaf0;
+  --graphite: #9ba1b0;
+  --rule: #2b303a;
+  --field-edge: #6f7686;
+  --cobalt: #93a2ff;
+  --on-cobalt: #111318;
   --brick: #f08a7c;
-  --on-brick: #161a19;
+  --on-brick: #111318;
   --amber: #e3b341;
   --brick-on-ink: #a8392c;
-  --overlay: rgb(22 26 25 / 0.6);
+  --overlay: rgb(17 19 24 / 0.6);
+  --page-dimmed: color-mix(in srgb, rgb(17 19 24) 60%, var(--paper));
 
   --label-red-bg: #4a1f1a;
   --label-red-fg: #ffb4a8;

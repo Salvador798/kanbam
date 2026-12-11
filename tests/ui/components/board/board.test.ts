@@ -71,7 +71,7 @@ describe('Board', () => {
     const board = buildBoard([{ title: 'Vencida', dueDate: '2026-03-01' }]);
     const { root } = mount({ boards: [board], activeBoardId: board.id });
 
-    expect(root.querySelector('.task-due')?.textContent).toBe('Vencida el 01/03/2026');
+    expect(root.querySelector('.task-due')?.textContent).toBe('Venció 1 mar');
   });
 
   it('enables the move buttons by the neighbouring columns of the custom board', () => {
@@ -154,3 +154,11 @@ describe('TaskModal', () => {
   });
 });
 
+
+describe('Board column anchors', () => {
+  it('gives every column section an id the column tabs can target', () => {
+    const { root, store } = mount();
+    const ids = Array.from(root.querySelectorAll<HTMLElement>('section.column')).map((section) => section.id);
+    expect(ids).toEqual(store.getColumns().map((column) => `column-${column.id}`));
+  });
+});

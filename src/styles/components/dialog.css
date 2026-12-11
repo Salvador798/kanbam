@@ -1,4 +1,17 @@
+/* Motion: enter and exit are CSS transitions between the open look and the exit look.
+   - enter: `@starting-style` on [open];
+   - exit: `closeDialog()` sets [data-closing] and calls close() once the transition ends, so it
+     works in every browser; the `display`/`overlay` discrete transitions below only animate the
+     rare native close (e.g. a second Escape) in engines that support them.
+   Everything is interruptible: removing [data-closing] reverses the transition mid-flight. */
 .dialog {
+  --dialog-from: translateY(8px) scale(0.97);
+  --dialog-to: scale(0.98);
+  --dialog-hidden-opacity: 0;
+  --dialog-ease: var(--ease-out);
+  --dialog-in: 220ms;
+  --dialog-out: 160ms;
+
   width: calc(100% - 2rem);
   max-width: 520px;
   max-height: 90dvh;
@@ -6,33 +19,184 @@
   overflow: hidden;
   background-color: var(--surface);
   color: var(--ink);
-  border: 1px solid var(--field-edge);
+  border: 0;
   border-radius: var(--radius-dialog);
-
-  &::backdrop {
-    background-color: var(--overlay);
-  }
+  box-shadow: var(--dialog-shadow);
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dialog-in) var(--dialog-ease),
+    transform var(--dialog-in) var(--dialog-ease);
 
   &[open] {
     display: flex;
     flex-direction: column;
-    animation: dialog-in 150ms ease-out;
+
+    @starting-style {
+      opacity: var(--dialog-hidden-opacity);
+      transform: var(--dialog-from);
+    }
+  }
+
+  /* exit look: reached through [data-closing] (helper) or by a native close */
+  &:not([open]),
+  &[data-closing] {
+    opacity: var(--dialog-hidden-opacity);
+    transform: var(--dialog-to);
+  }
+
+  &[data-closing] {
+    transition:
+      opacity var(--dialog-out) var(--dialog-ease),
+      transform var(--dialog-out) var(--dialog-ease);
+  }
+
+  &:not([open]):not([data-closing]) {
+    transition:
+      opacity var(--dialog-out) var(--dialog-ease),
+      transform var(--dialog-out) var(--dialog-ease),
+      display var(--dialog-out) allow-discrete,
+      overlay var(--dialog-out) allow-discrete;
+  }
+
+  &::backdrop {
+    background-color: var(--overlay);
+    opacity: 0;
+    transition:
+      opacity 160ms var(--ease-out),
+      display 160ms allow-discrete,
+      overlay 160ms allow-discrete;
+  }
+
+  &[open]::backdrop {
+    opacity: 1;
+    transition: opacity 220ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  &[data-closing]::backdrop {
+    opacity: 0;
+    transition: opacity 160ms var(--ease-out);
   }
 
   &.confirm-dialog {
     max-width: 420px;
   }
 
-  @media (max-width: 719px) {
+  /* phone: bottom sheet anchored to the bottom edge, slides like a drawer */
+  @media (max-width: 599px) {
+    --dialog-from: translateY(100%);
+    --dialog-to: translateY(100%);
+    --dialog-hidden-opacity: 1; /* the sheet slides; only the backdrop fades */
+    --dialog-ease: var(--ease-drawer);
+    --dialog-in: 280ms;
+    --dialog-out: 200ms;
+
+    width: 100%;
+    max-width: none;
     max-height: 94dvh;
-    margin-block-end: 0.5rem;
+    margin: auto 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+
+    &::backdrop {
+      transition:
+        opacity 200ms var(--ease-drawer),
+        display 200ms allow-discrete,
+        overlay 200ms allow-discrete;
+    }
+
+    &[open]::backdrop {
+      transition: opacity 280ms var(--ease-drawer);
+    }
+
+    &[data-closing]::backdrop {
+      transition: opacity 200ms var(--ease-drawer);
+    }
+  }
+
+  /* reduced motion: opacity only, no movement (closeDialog also closes without waiting) */
+  @media (prefers-reduced-motion: reduce) {
+    --dialog-from: none;
+    --dialog-to: none;
+    --dialog-hidden-opacity: 0;
+    --dialog-ease: ease;
+    --dialog-in: 150ms;
+    --dialog-out: 150ms;
+
+    &::backdrop,
+    &[open]::backdrop,
+    &[data-closing]::backdrop {
+      transition-duration: 150ms;
+    }
   }
 }
 
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
+/* The page behind a modal never scrolls; the stable gutter (base.css) keeps layout from shifting. */
+html {
+  background-color: var(--paper);
+  transition: background-color 160ms var(--ease-out);
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* the stable gutter sits outside the backdrop: tint it like the dimmed page so the edge stays uniform */
+html:has(dialog[open]:not([data-closing])) {
+  background-color: var(--page-dimmed);
+  transition-duration: 220ms;
+}
+
+/* Scroll regions inside dialogs hide the classic scrollbar and fade their edges instead: the fade
+   shows only on the side that still has content (data-scroll-top / data-scroll-bottom, set by
+   watchScrollEdges). Wheel, touch and keyboard scrolling are untouched. */
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.dialog-body,
+.dialog.task-detail .detail-body {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent 100%
+  );
+  transition:
+    --fade-top 160ms var(--ease-out),
+    --fade-bottom 160ms var(--ease-out);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &[data-scroll-top] {
+    --fade-top: 28px;
+  }
+
+  &[data-scroll-bottom] {
+    --fade-bottom: 28px;
   }
 }
 
@@ -41,11 +205,11 @@
   flex-direction: column;
   min-height: 0;
   flex: 1;
-  padding: 1.25rem;
-  gap: 1rem;
+  padding: var(--space-5);
+  gap: var(--space-4);
 
-  @media (max-width: 719px) {
-    padding: 1rem;
+  @media (max-width: 599px) {
+    padding: var(--space-4) var(--space-4) var(--space-5);
   }
 }
 
@@ -53,22 +217,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-2);
 
   h2 {
     margin: 0;
-    font-size: 1.375rem;
-    font-weight: 500;
+    font-size: var(--text-xl);
+    font-weight: 600;
+    line-height: 1.3;
   }
 }
 
 .dialog-body {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--space-4);
   overflow-y: auto;
   min-height: 0;
-  padding: 0.25rem;
+  /* room for the focus rings of the first/last controls inside the scroll area */
+  padding: var(--space-1);
+  margin: calc(var(--space-1) * -1);
 }
 
 .dialog-message {
@@ -80,14 +247,31 @@
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
 
-  @media (max-width: 719px) {
+  @media (max-width: 599px) {
     flex-direction: column-reverse;
 
     .btn {
       width: 100%;
-      min-height: 42px;
+      min-height: 44px;
     }
+  }
+}
+
+/* the close "×" glyph is sized as a real target, not as small button text */
+.dialog-header [data-action='close'],
+.detail-title-row [data-action='close'] {
+  flex: none;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1;
+
+  @media (pointer: coarse) {
+    width: 44px;
+    min-height: 44px;
   }
 }

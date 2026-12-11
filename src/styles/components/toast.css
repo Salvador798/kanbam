@@ -26,6 +26,32 @@
   background-color: var(--ink);
   color: var(--paper);
   font-weight: 500;
+  transition:
+    opacity 400ms ease,
+    transform 400ms ease;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    @starting-style {
+      transform: none;
+    }
+  }
+
+  /* replacing a visible toast: appear in place, no entrance */
+  &[data-swap] {
+    transition: none;
+  }
+
+  /* exit is faster than the entrance on purpose */
+  &.toast-leaving {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms var(--ease-out);
+  }
 
   &.toast-error {
     border-left: 4px solid var(--brick-on-ink);

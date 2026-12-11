@@ -15,10 +15,22 @@
   cursor: pointer;
   white-space: nowrap;
   touch-action: manipulation;
-  transition: background-color var(--dur) ease, border-color var(--dur) ease;
+  transition:
+    background-color var(--dur) ease,
+    border-color var(--dur) ease,
+    transform 160ms var(--ease-out);
 
-  &:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+    }
+  }
+
+  /* press feedback: the interface confirms it heard the click */
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:disabled) {
+      transform: scale(0.97);
+    }
   }
 
   &:disabled {
@@ -61,15 +73,24 @@
     padding: 0.2rem 0.5rem;
     font-size: 0.8125rem;
 
-    @media (max-width: 719px) {
-      min-height: 36px;
-      padding: 0.35rem 0.65rem;
-    }
   }
 
   &.btn-icon {
     width: 36px;
     padding: 0;
+  }
+
+  /* touch targets: at least 44px */
+  @media (pointer: coarse) {
+    min-height: 44px;
+
+    &.btn-sm {
+      min-height: 44px;
+    }
+
+    &.btn-icon {
+      width: 44px;
+    }
   }
 
   .icon {

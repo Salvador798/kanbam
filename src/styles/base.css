@@ -6,6 +6,9 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* reserve the vertical scrollbar's lane: content growing past the viewport (skeleton -> board,
+     dialog open/close) must not narrow the page */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -36,13 +39,4 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--cobalt);
   outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
 }

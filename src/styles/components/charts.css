@@ -30,7 +30,7 @@
   margin: 0;
   padding: 16px;
   background: var(--surface);
-  border: 1px solid var(--rule);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius-card);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -418,7 +418,7 @@
   gap: 4px;
   padding: 14px 16px;
   background: var(--surface);
-  border: 1px solid var(--rule);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius-card);
 }
 

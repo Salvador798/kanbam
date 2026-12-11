@@ -1,26 +1,31 @@
 /* loading placeholders: neutral blocks with a subtle shimmer */
 .skeleton {
+  position: relative;
+  overflow: hidden;
   display: block;
   border-radius: var(--radius-card);
-  background-color: var(--paper-deep);
-  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent);
-  background-size: 200% 100%;
-  background-repeat: no-repeat;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  background-color: color-mix(in srgb, var(--ink) 7%, var(--surface));
+
+  /* the shimmer moves with transform only, so it stays off the paint path */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent);
+    transform: translateX(-100%);
+    animation: skeleton-shimmer 1.4s linear infinite;
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    background-image: none;
+    &::after {
+      display: none;
+    }
   }
 }
 
 @keyframes skeleton-shimmer {
-  from {
-    background-position: 200% 0;
-  }
-
   to {
-    background-position: -200% 0;
+    transform: translateX(100%);
   }
 }
 
@@ -31,29 +36,207 @@
   min-width: 0;
 }
 
-.skeleton-toolbar {
-  height: 3rem;
+/* Board skeleton: the real `.toolbar`, `.board-nav`, `.board`, `.column` and `.task-card` do the
+   layout; only the fillers below are sized, always from the same tokens/units as the real parts. */
+.skeleton-board {
+  display: contents;
 }
 
-.skeleton-columns {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-}
+.skeleton-region {
+  /* the real buttons are 36px (44px on touch); fillers take the same boxes as the real controls
+     (widths measured with the self-hosted fonts, in rem so they follow the root font size) */
+  .skeleton-control {
+    height: 36px;
 
-.skeleton-column {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
+    @media (pointer: coarse) {
+      height: 44px;
+    }
+  }
 
-.skeleton-column-title {
-  width: 60%;
-  height: 1.25rem;
-}
+  /* board switcher + wordmark */
+  .skeleton-brand {
+    width: 11.65rem;
+  }
 
-.skeleton-task {
-  height: 5rem;
+  /* the search field is 40px (44px on touch) and sets the height of the desktop toolbar row */
+  .skeleton-search {
+    height: 40px;
+
+    @media (pointer: coarse) {
+      height: 44px;
+    }
+  }
+
+  .skeleton-new {
+    width: 7.5625rem;
+
+    @container app (max-width: 599px) {
+      width: 44px;
+    }
+  }
+
+  .skeleton-square {
+    width: 36px;
+
+    @media (pointer: coarse) {
+      width: 44px;
+    }
+  }
+
+  .skeleton-filters {
+    width: 4.4375rem;
+  }
+
+  .skeleton-views {
+    width: 20.4375rem;
+
+    /* the real switcher adds its 1px border to the 36px / 44px options */
+    height: 38px;
+
+    @media (pointer: coarse) {
+      height: 46px;
+    }
+
+    @container app (max-width: 599px) {
+      width: 100%;
+    }
+  }
+
+  /* the control row above the lanes: phone tabs, tablet pager, nothing on desktop */
+  &.skeleton-board .skeleton-nav {
+    gap: var(--space-2);
+
+    @container app (min-width: 1100px) {
+      display: none;
+    }
+
+    .skeleton-nav-arrow {
+      flex: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+
+      /* the real pager buttons are 44px on touch pointers and on phones */
+      @media (pointer: coarse) {
+        width: 44px;
+        height: 44px;
+      }
+
+      @container app (max-width: 599px) {
+        width: 44px;
+        height: 44px;
+      }
+    }
+
+    .skeleton-nav-tabs {
+      display: none;
+      flex: 1 1 0;
+      height: 1lh;
+      font-size: var(--text-md);
+
+      @container app (max-width: 599px) {
+        display: block;
+      }
+    }
+
+    .skeleton-nav-status {
+      width: 3.375rem;
+      height: 1lh;
+      font-size: var(--text-sm);
+
+      @container app (max-width: 599px) {
+        display: none;
+      }
+    }
+
+    .skeleton-nav-prev {
+      order: 1;
+
+      @container app (max-width: 599px) {
+        order: 0;
+      }
+    }
+
+    .skeleton-nav-next {
+      order: 3;
+
+      @container app (max-width: 599px) {
+        order: 2;
+      }
+    }
+
+    .skeleton-nav-status {
+      order: 0;
+    }
+
+    .skeleton-nav-tabs {
+      order: 1;
+    }
+  }
+
+  .column-header .skeleton-title {
+    width: 60%;
+    height: 1lh;
+    font-size: var(--text-display);
+    line-height: 1;
+  }
+
+  .column-header .skeleton-count {
+    width: var(--space-5);
+    height: 1lh;
+    font-size: var(--text-display);
+    line-height: 1;
+  }
+
+  .skeleton-card {
+    cursor: default;
+
+    .task-title .skeleton-line {
+      width: 75%;
+      height: 1lh;
+    }
+
+    /* two title lines fill the reserved two-line slot exactly (line + 2px of air above and below) */
+    .task-title.skeleton-title-2 .skeleton-line {
+      width: 92%;
+      height: calc(1lh - 4px);
+      margin-block: 2px;
+    }
+
+    .task-title.skeleton-title-2 .skeleton-line-short {
+      width: 55%;
+    }
+
+    .task-meta .skeleton-meta-line {
+      width: 55%;
+      height: 1lh;
+    }
+
+    .task-meta .skeleton-meta-short {
+      width: 35%;
+    }
+  }
+
+  /* empty lane: the dashed empty-state slot keeps its real box (min-height, padding, border) */
+  .skeleton-empty {
+    cursor: default;
+  }
+
+  /* the touch action row; on hover + fine pointer the real actions overlay the card instead */
+  .skeleton-actions {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+
+    @media (hover: hover) and (pointer: fine) {
+      display: none;
+    }
+
+    .skeleton-actions-bar {
+      width: 100%;
+      height: var(--space-5);
+    }
+  }
 }
 
 .skeleton-kpis {
@@ -74,10 +257,4 @@
 
 .skeleton-chart {
   height: 14rem;
-}
-
-@media (max-width: 719px) {
-  .skeleton-columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

@@ -1,0 +1,121 @@
+/* the board's control row: one sticky strip above the board, never over content.
+   Phone (<600):  [prev] [column tabs] [next]   Tablet: right-aligned "1-2 de 4" [prev][next]
+   Desktop (everything fits): the pager hides itself and the row takes no space. */
+.board-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  /* bleed to the screen edges so cards scroll cleanly under the row */
+  margin-inline: calc(var(--pad-x) * -1);
+  padding-inline: var(--pad-x);
+  background-color: var(--paper);
+
+  @container app (min-width: 600px) {
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  @container app (max-width: 599px) {
+    gap: var(--space-1);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  /* desktop lays the lanes in a grid: nothing to page, so the row never takes space (also before
+     the first measurement, which is what keeps the board still when it replaces the skeleton) */
+  &:has(> .board-pager[hidden]) {
+    display: none;
+  }
+
+  @container app (min-width: 1100px) {
+    display: none;
+  }
+}
+
+.board-pager {
+  display: contents;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.board-pager-btn {
+  --pager-size: 36px;
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--pager-size);
+  height: var(--pager-size);
+  padding: 0;
+  color: var(--ink);
+  background-color: transparent;
+  border: 1px solid var(--field-edge);
+  border-radius: 50%;
+  cursor: pointer;
+
+  &[data-action='pager-prev'] {
+    order: 1;
+  }
+
+  &[data-action='pager-next'] {
+    order: 3;
+  }
+
+  @media (pointer: coarse) {
+    --pager-size: 44px;
+  }
+
+  /* phone: ghost arrows flanking the tabs (tabs are order 1 there, so shift the pair around it) */
+  @container app (max-width: 599px) {
+    --pager-size: 44px;
+
+    border-color: transparent;
+
+    &[data-action='pager-prev'] {
+      order: 0;
+    }
+
+    &[data-action='pager-next'] {
+      order: 2;
+    }
+  }
+
+  /* the glyph stays small and calm; the round target carries the size */
+  .icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:not([aria-disabled='true']):hover {
+      background-color: var(--paper-deep);
+    }
+  }
+}
+
+.board-pager-status {
+  order: 0;
+  color: var(--graphite);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  @container app (max-width: 599px) {
+    display: none;
+  }
+}

@@ -16,7 +16,7 @@
   justify-content: space-between;
   gap: 0.5rem 0.75rem;
   padding: 0.625rem 0.75rem;
-  border: 1px solid var(--rule);
+  background-color: var(--paper);
   border-radius: var(--radius-card);
 }
 

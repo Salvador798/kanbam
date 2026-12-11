@@ -1,6 +1,8 @@
 import { html, on, render } from '../../lib/html.ts';
 import { requireElement } from '../../lib/utils/dom.ts';
+import { cancelClosing, closeDialog, closeOnEscape, showDialog } from '../../lib/utils/dialog.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
+import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
 
 export interface ManagerDialog {
   readonly element: HTMLDialogElement;
@@ -43,10 +45,9 @@ export function createManagerDialog(
   const error = requireElement<HTMLElement>(dialog, `[id="${id}-error"]`);
   const body = requireElement<HTMLElement>(dialog, '.dialog-body');
 
+  watchScrollEdges(body);
   let restoreFocus: (() => void) | null = null;
-  const close = () => {
-    if (dialog.open) dialog.close();
-  };
+  const close = () => closeDialog(dialog);
 
   // Only the header button closes the dialog; `data-action="close"` inside `body` belongs to the owner.
   on(dialog, { close: (actionElement) => (actionElement === closeButton ? close() : undefined) });
@@ -55,6 +56,7 @@ export function createManagerDialog(
     restoreFocus = null;
     restore?.();
   });
+  closeOnEscape(dialog);
   let pressedOnBackdrop = false;
   dialog.addEventListener('mousedown', (event) => {
     pressedOnBackdrop = event.target === dialog;
@@ -73,11 +75,11 @@ export function createManagerDialog(
     },
     isOpen: () => dialog.open,
     open: (render) => {
-      if (dialog.open) return;
-      restoreFocus = rememberFocus();
+      if (dialog.open && !cancelClosing(dialog)) return;
+      restoreFocus ??= rememberFocus();
       error.hidden = true;
       render();
-      dialog.showModal();
+      showDialog(dialog);
       const first = body.querySelector<HTMLElement>('input, button:not(:disabled), select');
       (first ?? heading).focus();
     },

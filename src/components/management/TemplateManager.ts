@@ -10,7 +10,9 @@ import {
 import type { CardTemplate, Label } from '../../domain/index.ts';
 import { html, on, render, renderFragment, type Template } from '../../lib/html.ts';
 import { requireElement } from '../../lib/utils/dom.ts';
+import { cancelClosing, closeDialog, closeOnEscape, showDialog } from '../../lib/utils/dialog.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
+import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
 import { createConfirmButton } from '../ui/ConfirmButton.ts';
 import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
@@ -190,14 +192,13 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
   const closeButton = requireElement<HTMLElement>(dialog, '.dialog-header [data-action="close"]');
   priorityInput.value = 'medium';
 
+  watchScrollEdges(requireElement<HTMLElement>(dialog, '.dialog-body'));
   let editingId: string | null = null;
   let selectedLabels = new Set<string>();
   let unsubscribe: (() => void) | null = null;
   let restoreFocus: (() => void) | null = null;
 
-  const close = (): void => {
-    if (dialog.open) dialog.close();
-  };
+  const close = (): void => closeDialog(dialog);
 
   const showFormError = (message: string | null): void => {
     formError.textContent = message ?? '';
@@ -343,6 +344,7 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
     restoreFocus = null;
     restore?.();
   });
+  closeOnEscape(dialog);
   let pressedOnBackdrop = false;
   dialog.addEventListener('mousedown', (event) => {
     pressedOnBackdrop = event.target === dialog;
@@ -355,12 +357,13 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
   return {
     element: dialog,
     open: () => {
-      if (dialog.open) return;
-      restoreFocus = rememberFocus();
+      if (dialog.open && !cancelClosing(dialog)) return;
+      restoreFocus ??= rememberFocus();
       resetForm();
       renderList();
+      unsubscribe?.();
       unsubscribe = store.subscribe(renderList);
-      dialog.showModal();
+      showDialog(dialog);
       closeButton.focus();
     },
   };
