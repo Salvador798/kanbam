@@ -78,6 +78,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     toast,
     announce: announcer.announce,
     onEditTask: (task) => taskModal.openEdit(task),
+    onDeleteTask: (task) => handleDelete(task),
   });
   const archiveDialog = createArchiveDialog({ store, toast });
   const templateManager = createTemplateManager({ store, toast });

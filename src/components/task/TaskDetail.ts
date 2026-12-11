@@ -14,7 +14,7 @@ import type { Template } from '../../lib/html.ts';
 import { parseMarkdown, renderMarkdown } from '../../lib/markdown/index.ts';
 import { requireElement, setFieldError } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
-import { formatCalendarDate } from '../../stores/selectors/view-model.ts';
+import { formatCalendarDate, getDueBadge } from '../../stores/selectors/view-model.ts';
 import { createConfirmButton } from '../ui/ConfirmButton.ts';
 import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
@@ -24,6 +24,8 @@ export interface TaskDetailProps {
   readonly announce: (message: string) => void;
   /** Optional: opens the full edit form (TaskModal) for the task. */
   readonly onEditTask?: (task: Task) => void;
+  /** Optional: starts the delete confirmation flow for the task (the detail closes first). */
+  readonly onDeleteTask?: (task: Task) => void;
 }
 
 export interface TaskDetailHandle {
@@ -90,7 +92,7 @@ function datasetOf(element: HTMLElement, selector: string, key: string): string 
 
 // ---- component ---------------------------------------------------------------------------
 
-export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDetailProps): TaskDetailHandle {
+export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteTask }: TaskDetailProps): TaskDetailHandle {
   const dialog = render<HTMLDialogElement>(html`
     <dialog class="dialog task-detail" aria-labelledby="${ID}-title">
       <div class="detail-content"></div>
@@ -161,15 +163,17 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
   const renderHeader = (task: Task): HTMLElement => {
     const columnTitle = store.getColumns().find((column) => column.id === task.columnId)?.title ?? 'Columna eliminada';
     const labels = store.getLabels().filter((label) => task.labelIds.includes(label.id));
+    const due = getDueBadge(task.dueDate, store.getReferenceDate());
     return render(html`
-      <header class="detail-header">
+      <header class="detail-header" data-priority="${task.priority}">
         <div class="detail-title-row">
           <h2 id="${ID}-title">${task.title}</h2>
           ${actionButton('×', 'close', { ariaLabel: 'Cerrar detalle' })}
         </div>
         <dl class="detail-facts">
           <dt>Columna</dt><dd>${columnTitle}</dd>
-          <dt>Prioridad</dt><dd>${PRIORITY_LABELS[task.priority]}</dd>
+          <dt>Prioridad</dt><dd><span class="detail-priority prio-${task.priority}">${PRIORITY_LABELS[task.priority]}</span></dd>
+          ${due === null ? null : html`<dt>Fecha límite</dt><dd><span class="detail-due due-${due.status}">${due.text}</span></dd>`}
         </dl>
         <ul class="chip-list detail-labels" aria-label="Etiquetas">
           ${labels.map((label) => html`<li class="label-chip label-${label.color}">${label.name}</li>`)}
@@ -421,8 +425,9 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
   const renderFooter = (): HTMLElement =>
     render(html`
       <div class="dialog-actions detail-footer">
-        ${onEditTask === undefined ? null : actionButton('Editar tarjeta', 'edit-task', { className: 'btn btn-sm' })}
-        ${actionButton('Archivar tarjeta', 'archive', { className: 'btn btn-sm' })}
+        ${onDeleteTask === undefined ? null : actionButton('Eliminar', 'delete-task', { ariaLabel: 'Eliminar tarjeta', className: 'btn btn-outline detail-delete' })}
+        ${actionButton('Archivar tarjeta', 'archive', { className: 'btn btn-outline' })}
+        ${onEditTask === undefined ? null : actionButton('Editar tarjeta', 'edit-task', { className: 'btn btn-primary' })}
       </div>
     `);
 
@@ -593,6 +598,10 @@ export function createTaskDetail({ store, toast, announce, onEditTask }: TaskDet
     'edit-task': withTask((task) => {
       close();
       onEditTask?.(task);
+    }),
+    'delete-task': withTask((task) => {
+      close();
+      onDeleteTask?.(task);
     }),
     archive: withTask(archiveTask),
   });

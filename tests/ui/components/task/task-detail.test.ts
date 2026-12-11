@@ -51,6 +51,39 @@ describe('TaskDetail', () => {
     expect(text).toContain('Bug');
   });
 
+  it('shows the full title, description, blocked reason, priority accent and due date', () => {
+    const longTitle = 'Un titulo muy largo '.repeat(5).trim();
+    const longDesc = 'Descripcion completa sin recortar. '.repeat(30).trim();
+    const longReason = 'Esperando respuesta del proveedor. '.repeat(3).trim();
+    const { detail, taskId, store } = mount([{ title: longTitle, description: longDesc, priority: 'high', dueDate: '2026-03-01' }]);
+    store.blockTask(taskId, longReason);
+    detail.open(taskId);
+    expect(q(detail.element, 'h2').textContent).toBe(longTitle);
+    expect(q(detail.element, '[data-role="description-view"]').textContent).toContain(longDesc);
+    expect(q(detail.element, '.detail-blocked').textContent).toContain(longReason);
+    expect(q(detail.element, '.detail-header').dataset.priority).toBe('high');
+    expect(q(detail.element, '.detail-due').textContent).not.toBe('');
+  });
+
+  it('offers Editar, Archivar and Eliminar in the footer and closes before delegating', () => {
+    const created = createTestStore([{ title: 'Alpha' }]);
+    const onEditTask = vi.fn();
+    const onDeleteTask = vi.fn();
+    const detail = createTaskDetail({ store: created.store, toast: { show: vi.fn() }, announce: vi.fn(), onEditTask, onDeleteTask });
+    document.body.replaceChildren(detail.element);
+    const task = created.store.getColumnTasks('todo')[0];
+    if (!task) throw new Error('missing task');
+    detail.open(task.id);
+    const footer = q(detail.element, '.detail-footer');
+    expect(footer.querySelectorAll('button')).toHaveLength(3);
+    click(footer, '[data-action="delete-task"]');
+    expect(detail.element.open).toBe(false);
+    expect(onDeleteTask).toHaveBeenCalledWith(expect.objectContaining({ id: task.id }));
+    detail.open(task.id);
+    click(detail.element, '[data-action="edit-task"]');
+    expect(onEditTask).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the description as safe Markdown', () => {
     const { detail, taskId, store } = mount();
     store.updateTask(taskId, { description: '**fuerte** <img src=x onerror="alert(1)"> [x](javascript:alert(1))' });
