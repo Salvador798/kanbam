@@ -4,28 +4,43 @@
 }
 
 .app-shell {
+  --pad-x: max(var(--space-5), env(safe-area-inset-left), env(safe-area-inset-right));
+  --content-max: 1560px;
+
   container: app / inline-size;
   width: 100%;
   min-height: 100dvh;
-  padding: max(1rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
-    max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+  padding: max(1rem, env(safe-area-inset-top)) var(--pad-x) max(1.5rem, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: var(--space-5);
 
   /* flex children must be allowed to shrink so the board scrolls instead of the page */
   & > * {
     min-width: 0;
   }
 
-  @media (max-width: 719px) {
-    padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
-      max(1rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
-    gap: 1rem;
+  /* wide screens: toolbar and page share one centered measure */
+  & > .toolbar,
+  & > .app-page {
+    width: 100%;
+    max-width: var(--content-max);
+    margin-inline: auto;
+  }
+
+  /* below this the shell content is under 600px (2 x 12px padding), the container phone range */
+  @media (max-width: 647px) {
+    --pad-x: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
+
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    gap: var(--space-4);
   }
 }
 
-/* desktop: four lanes divided by rules; narrower: lanes scroll inside the board only */
+/* desktop (>= 1100): four lanes in a grid. Tablet: exactly two lanes per view. Phone: one lane
+   at 88% with the next one peeking. Narrower than desktop the board itself scrolls (snap),
+   never the page. */
 .board {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -33,19 +48,23 @@
   align-items: stretch;
   min-width: 0;
 
-  @media (max-width: 1099px) {
+  @container app (max-width: 1099px) {
     grid-template-columns: none;
     grid-auto-flow: column;
-    grid-auto-columns: 42%;
+    grid-auto-columns: calc((100% - var(--space-5)) / 2);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
-    scroll-padding-inline: 0;
-    padding-bottom: 0.5rem;
+    padding-bottom: var(--space-2);
   }
 
-  @media (max-width: 719px) {
-    grid-auto-columns: 86vw;
+  /* phone: bleed to the screen edges so the peeking lane is not cut at the page padding */
+  @container app (max-width: 599px) {
+    grid-auto-columns: 88%;
+    gap: var(--space-4);
+    margin-inline: calc(var(--pad-x) * -1);
+    padding-inline: var(--pad-x);
+    scroll-padding-inline: var(--pad-x);
   }
 }
 

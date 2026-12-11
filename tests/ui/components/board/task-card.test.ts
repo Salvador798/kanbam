@@ -39,6 +39,19 @@ describe('TaskCard additions', () => {
     expect(card.dataset.priority).toBe(task.priority);
   });
 
+  it('keeps edit and delete named while giving them an icon and a text label', () => {
+    const { card } = render({});
+    for (const [action, label, name] of [
+      ['edit', 'Editar', 'Editar tarjeta: Alpha'],
+      ['delete', 'Eliminar', 'Eliminar tarjeta: Alpha'],
+    ] as const) {
+      const button = card.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
+      expect(button?.getAttribute('aria-label')).toBe(name);
+      expect(button?.querySelector('svg.task-action-icon')).not.toBeNull();
+      expect(button?.querySelector('.task-action-label')?.textContent).toBe(label);
+    }
+  });
+
   it('shows a Bloqueada indicator with the reason', () => {
     const { card } = render({ blocked: true });
     const badge = card.querySelector('.task-blocked');

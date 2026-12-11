@@ -139,8 +139,8 @@ export function TaskCard({
       ${TaskMeta(task, labels, referenceDate)}
       <div class="task-footer">
         ${moves === undefined ? null : MoveControls(task)}
-        <button type="button" class="btn btn-ghost btn-sm" aria-label="Editar tarjeta: ${task.title}" data-action="edit">Editar</button>
-        <button type="button" class="btn btn-ghost btn-sm" aria-label="Eliminar tarjeta: ${task.title}" data-action="delete">Eliminar</button>
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Editar tarjeta: ${task.title}" data-action="edit"><span class="task-action-label">Editar</span></button>
+        <button type="button" class="btn btn-ghost btn-sm" aria-label="Eliminar tarjeta: ${task.title}" data-action="delete"><span class="task-action-label">Eliminar</span></button>
       </div>
     </article>
   `);
@@ -157,6 +157,12 @@ export function TaskCard({
       button.append(createIcon(icon));
       button.disabled = !moves[action];
     }
+  }
+  // icons stand in for the labels on touch devices (CSS decides which one shows)
+  for (const [action, icon] of [['edit', 'pencil'], ['delete', 'trash']] as const) {
+    const glyph = createIcon(icon);
+    glyph.classList.add('task-action-icon');
+    requireElement<HTMLButtonElement>(card, `[data-action="${action}"]`).prepend(glyph);
   }
   const progress = getSubtaskProgress(task.subtasks);
   const bar = card.querySelector<HTMLElement>('.subtask-bar > span');

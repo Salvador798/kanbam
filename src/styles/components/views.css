@@ -13,9 +13,13 @@
     border-right: 1px solid var(--field-edge);
     background-color: transparent;
     color: var(--graphite);
-    font-size: 0.9375rem;
+    font-size: var(--text-md);
     font-weight: 500;
     white-space: nowrap;
+
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
     cursor: pointer;
 
     &:last-child {
@@ -36,14 +40,17 @@
       color: var(--on-cobalt);
     }
 
-    @media (max-width: 719px) {
-      flex: 1 1 0;
+    @container app (max-width: 599px) {
+      flex: 1 0 auto;
     }
   }
 
-  @media (max-width: 719px) {
+  /* phone: the segmented control fills its row and scrolls inside it when options do not fit */
+  @container app (max-width: 599px) {
     display: flex;
-    width: 100%;
+    width: max-content;
+    min-width: 100%;
+    max-width: none;
   }
 }
 

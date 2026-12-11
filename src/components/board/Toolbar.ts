@@ -68,8 +68,8 @@ export function Toolbar({
         <h1>Kanbam</h1>
       </div>
 
-      <button class="btn btn-primary toolbar-new" type="button" data-action="new-task" title="Atajo: tecla N">
-        Nueva tarjeta
+      <button class="btn btn-primary toolbar-new" type="button" data-action="new-task" aria-label="Nueva tarjeta" title="Atajo: tecla N">
+        <span class="toolbar-new-label">Nueva tarjeta</span>
       </button>
 
       <div class="disclosure toolbar-menu" data-role="menu-root">
@@ -157,6 +157,9 @@ export function Toolbar({
   const switcher = BoardSwitcher({ store, onManage: onManageBoards, onNotify });
   requireElement<HTMLElement>(header, '.toolbar-brand').append(switcher.element);
 
+  const newGlyph = createIcon('plus');
+  newGlyph.classList.add('toolbar-new-icon');
+  requireElement<HTMLButtonElement>(header, '.toolbar-new').prepend(newGlyph);
   undoBtn.append(createIcon('undo'));
   redoBtn.append(createIcon('redo'));
   menuTrigger.append(createIcon('more'));

@@ -23,9 +23,26 @@
     max-width: 420px;
   }
 
-  @media (max-width: 719px) {
+  /* phone: bottom sheet anchored to the bottom edge */
+  @media (max-width: 599px) {
+    width: 100%;
+    max-width: none;
     max-height: 94dvh;
-    margin-block-end: 0.5rem;
+    margin: auto 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+
+    &[open] {
+      animation: sheet-up 260ms var(--ease-drawer);
+    }
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
   }
 }
 
