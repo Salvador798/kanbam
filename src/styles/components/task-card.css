@@ -99,9 +99,15 @@
       flex: 0 0 auto;
     }
 
-    > .task-tag,
-    > .task-due,
-    > .subtask-progress {
+    /* labels keep their size up to a cap; the due date is what gives way first */
+    > .task-tag {
+      flex: 0 0 auto;
+      max-width: 9em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    > .task-due {
       flex: 0 1 auto;
       min-width: 0;
       overflow: hidden;

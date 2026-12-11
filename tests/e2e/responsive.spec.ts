@@ -24,4 +24,17 @@ test.describe('phone layout', () => {
     // the hash router must not have been touched
     expect(new URL(page.url()).hash).toBe('#/tablero');
   });
+
+  test('hides the board scrollbar and pages one column with the arrow button', async ({ page }) => {
+    const board = page.getByRole('main', { name: 'Tablero Kanban' });
+    const scrollbarWidth = await board.evaluate((el) => getComputedStyle(el).scrollbarWidth);
+    expect(scrollbarWidth).toBe('none');
+
+    const second = page.locator('.column').nth(1);
+    await expect(second).not.toBeInViewport({ ratio: 0.9 });
+    await expect(page.getByRole('button', { name: 'Columna anterior', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Columna siguiente', exact: true }).tap();
+    await expect(second).toBeInViewport({ ratio: 0.9 });
+    await expect(page.getByRole('button', { name: 'Columna anterior', exact: true })).toBeEnabled();
+  });
 });

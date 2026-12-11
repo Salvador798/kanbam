@@ -1,0 +1,84 @@
+/* previous/next column buttons overlaid on the scrolling board. The wrapper is a zero-height sticky
+   strip sitting just above the board (and under the phone column tabs), so the buttons stay
+   reachable while the page scrolls and never push the layout. Hidden when nothing overflows. */
+.board-pager {
+  --pager-size: 40px;
+  --pager-edge: var(--space-1);
+
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 0;
+  /* cancel the flex gap above: the strip must not add space */
+  margin-top: calc(var(--space-3) * -1);
+  pointer-events: none;
+
+  @media (pointer: coarse) {
+    --pager-size: 44px;
+  }
+
+  /* the phone tabs are sticky at the top (44px): sit right under them */
+  @container app (max-width: 599px) {
+    top: 44px;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.board-pager-btn {
+  position: absolute;
+  /* aligned with the column headers row, which starts one flex gap below the strip */
+  top: calc(var(--space-3) + 0.25rem);
+  display: grid;
+  place-items: center;
+  width: var(--pager-size);
+  height: var(--pager-size);
+  padding: 0;
+  color: var(--ink);
+  background-color: var(--surface);
+  border: 1px solid var(--field-edge);
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgb(22 26 35 / 0.16);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    opacity var(--dur) ease,
+    background-color var(--dur) ease;
+
+  &[data-action='pager-prev'] {
+    left: var(--pager-edge);
+  }
+
+  &[data-action='pager-next'] {
+    right: var(--pager-edge);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    box-shadow: none;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:not(:disabled):hover {
+      background-color: var(--paper-deep);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* while the pager shows, column headers keep a gutter so the buttons never cover a title or count */
+.board-page:has(> .board-pager:not([hidden])) .column-header {
+  /* button (40px, 44px on touch) + edge offset */
+  padding-inline: 3rem;
+}

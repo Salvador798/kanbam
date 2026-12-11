@@ -54,6 +54,13 @@
     grid-auto-columns: calc((100% - var(--space-5)) / 2);
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    /* no visible bar: touch swipe + snap keep working, the pager buttons are the pointer/keyboard path */
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
     scroll-snap-type: x mandatory;
     padding-bottom: var(--space-2);
   }

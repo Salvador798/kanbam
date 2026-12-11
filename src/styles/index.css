@@ -6,6 +6,7 @@
 @import './components/toolbar.css';
 @import './components/column.css';
 @import './components/column-tabs.css';
+@import './components/board-pager.css';
 @import './components/task-card.css';
 @import './components/dialog.css';
 @import './components/toast.css';
