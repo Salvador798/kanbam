@@ -142,13 +142,13 @@ describe('ColumnTabs', () => {
       const c = board.querySelector('#column-c');
       if (!c) throw new Error('missing column');
       observer?.callback([entry(c, 1)], {} as IntersectionObserver);
-      expect(scrollTo).toHaveBeenCalledWith({ left: 150, behavior: 'smooth' });
+      expect(scrollTo).toHaveBeenCalledWith({ left: 166, behavior: 'smooth' });
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
     it('keeps the strip still when the active tab is already visible', () => {
       const { tabs, links } = mount();
-      stub(tabs, links, 300, 450);
+      stub(tabs, links, 320, 450);
       const scrollTo = vi.fn();
       tabs.element.scrollTo = scrollTo as unknown as typeof tabs.element.scrollTo;
       links[1]?.click();

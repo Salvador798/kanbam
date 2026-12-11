@@ -18,6 +18,9 @@ export interface ColumnTabsHandle {
   dispose(): void;
 }
 
+/** Breathing room kept between the active tab and the strip edge (clear of the right-edge fade). */
+const EDGE_GAP = 16;
+
 /** Share of a column that must be inside the board for it to count as the one being read. */
 const VISIBLE_THRESHOLD = 0.6;
 
@@ -52,8 +55,8 @@ export function ColumnTabs({ columns, board }: ColumnTabsProps): ColumnTabsHandl
     const strip = nav.getBoundingClientRect();
     const tab = link.getBoundingClientRect();
     let delta = 0;
-    if (tab.right > strip.right) delta = tab.right - strip.right;
-    else if (tab.left < strip.left) delta = tab.left - strip.left;
+    if (tab.right + EDGE_GAP > strip.right) delta = tab.right + EDGE_GAP - strip.right;
+    else if (tab.left - EDGE_GAP < strip.left) delta = tab.left - EDGE_GAP - strip.left;
     if (delta === 0) return;
     const left = Math.max(0, nav.scrollLeft + delta);
     if (typeof nav.scrollTo === 'function') nav.scrollTo({ left, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
