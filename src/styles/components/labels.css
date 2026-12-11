@@ -93,3 +93,46 @@
   &.swatch-purple { background-color: var(--label-purple-fg); }
   &.swatch-gray { background-color: var(--label-gray-fg); }
 }
+
+/* label chip colors, shared by the board card, the detail and the dialogs */
+.label-chip {
+  &.label-red {
+    background-color: var(--label-red-bg);
+    color: var(--label-red-fg);
+  }
+
+  &.label-orange {
+    background-color: var(--label-orange-bg);
+    color: var(--label-orange-fg);
+  }
+
+  &.label-yellow {
+    background-color: var(--label-yellow-bg);
+    color: var(--label-yellow-fg);
+  }
+
+  &.label-green {
+    background-color: var(--label-green-bg);
+    color: var(--label-green-fg);
+  }
+
+  &.label-teal {
+    background-color: var(--label-teal-bg);
+    color: var(--label-teal-fg);
+  }
+
+  &.label-blue {
+    background-color: var(--label-blue-bg);
+    color: var(--label-blue-fg);
+  }
+
+  &.label-purple {
+    background-color: var(--label-purple-bg);
+    color: var(--label-purple-fg);
+  }
+
+  &.label-gray {
+    background-color: var(--label-gray-bg);
+    color: var(--label-gray-fg);
+  }
+}

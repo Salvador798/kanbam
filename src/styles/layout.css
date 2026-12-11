@@ -10,7 +10,7 @@
   container: app / inline-size;
   width: 100%;
   min-height: 100dvh;
-  padding: max(1rem, env(safe-area-inset-top)) var(--pad-x) max(1.5rem, env(safe-area-inset-bottom));
+  padding: max(var(--space-4), env(safe-area-inset-top)) var(--pad-x) max(var(--space-5), env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -30,10 +30,10 @@
 
   /* below this the shell content is under 600px (2 x 12px padding), the container phone range */
   @media (max-width: 647px) {
-    --pad-x: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    --pad-x: max(var(--space-3), env(safe-area-inset-left), env(safe-area-inset-right));
 
-    padding-top: max(0.75rem, env(safe-area-inset-top));
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-top: max(var(--space-3), env(safe-area-inset-top));
+    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
     gap: var(--space-4);
   }
 }
@@ -61,7 +61,7 @@
       display: none;
     }
 
-    scroll-snap-type: x mandatory;
+  scroll-snap-type: x mandatory;
     padding-bottom: var(--space-2);
   }
 

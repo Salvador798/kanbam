@@ -50,7 +50,7 @@
   .column-list {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-3);
     min-height: 120px;
     flex: 1;
   }
@@ -62,7 +62,7 @@
     min-height: 88px;
     margin: 0;
     padding: var(--space-3) var(--space-4);
-    border: 1.5px dashed var(--field-edge);
+    border: 1px dashed var(--field-edge);
     border-radius: var(--radius-card);
     color: var(--graphite);
     font-size: var(--text-md);
@@ -82,5 +82,5 @@
   height: 2px;
   background-color: var(--cobalt);
   pointer-events: none;
-  margin: 0.125rem 0;
+  margin-block: 2px;
 }
