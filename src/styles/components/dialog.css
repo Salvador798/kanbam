@@ -7,6 +7,7 @@
 .dialog {
   --dialog-from: translateY(8px) scale(0.97);
   --dialog-to: scale(0.98);
+  --dialog-hidden-opacity: 0;
   --dialog-ease: var(--ease-out);
   --dialog-in: 220ms;
   --dialog-out: 160ms;
@@ -32,7 +33,7 @@
     flex-direction: column;
 
     @starting-style {
-      opacity: 0;
+      opacity: var(--dialog-hidden-opacity);
       transform: var(--dialog-from);
     }
   }
@@ -40,7 +41,7 @@
   /* exit look: reached through [data-closing] (helper) or by a native close */
   &:not([open]),
   &[data-closing] {
-    opacity: 0;
+    opacity: var(--dialog-hidden-opacity);
     transform: var(--dialog-to);
   }
 
@@ -89,6 +90,7 @@
   @media (max-width: 599px) {
     --dialog-from: translateY(100%);
     --dialog-to: translateY(100%);
+    --dialog-hidden-opacity: 1; /* the sheet slides; only the backdrop fades */
     --dialog-ease: var(--ease-drawer);
     --dialog-in: 280ms;
     --dialog-out: 200ms;
@@ -120,7 +122,8 @@
   @media (prefers-reduced-motion: reduce) {
     --dialog-from: none;
     --dialog-to: none;
-      --dialog-ease: ease;
+    --dialog-hidden-opacity: 0;
+    --dialog-ease: ease;
     --dialog-in: 150ms;
     --dialog-out: 150ms;
 
