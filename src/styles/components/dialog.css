@@ -1,4 +1,16 @@
+/* Motion: enter and exit are CSS transitions between the open look and the exit look.
+   - enter: `@starting-style` on [open];
+   - exit: `closeDialog()` sets [data-closing] and calls close() once the transition ends, so it
+     works in every browser; the `display`/`overlay` discrete transitions below only animate the
+     rare native close (e.g. a second Escape) in engines that support them.
+   Everything is interruptible: removing [data-closing] reverses the transition mid-flight. */
 .dialog {
+  --dialog-from: translateY(8px) scale(0.97);
+  --dialog-to: scale(0.98);
+  --dialog-ease: var(--ease-out);
+  --dialog-in: 220ms;
+  --dialog-out: 160ms;
+
   width: calc(100% - 2rem);
   max-width: 520px;
   max-height: 90dvh;
@@ -9,23 +21,78 @@
   border: 0;
   border-radius: var(--radius-dialog);
   box-shadow: var(--dialog-shadow);
-
-  &::backdrop {
-    background-color: var(--overlay);
-  }
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dialog-in) var(--dialog-ease),
+    transform var(--dialog-in) var(--dialog-ease);
 
   &[open] {
     display: flex;
     flex-direction: column;
-    animation: dialog-in 200ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      transform: var(--dialog-from);
+    }
+  }
+
+  /* exit look: reached through [data-closing] (helper) or by a native close */
+  &:not([open]),
+  &[data-closing] {
+    opacity: 0;
+    transform: var(--dialog-to);
+  }
+
+  &[data-closing] {
+    transition:
+      opacity var(--dialog-out) var(--dialog-ease),
+      transform var(--dialog-out) var(--dialog-ease);
+  }
+
+  &:not([open]):not([data-closing]) {
+    transition:
+      opacity var(--dialog-out) var(--dialog-ease),
+      transform var(--dialog-out) var(--dialog-ease),
+      display var(--dialog-out) allow-discrete,
+      overlay var(--dialog-out) allow-discrete;
+  }
+
+  &::backdrop {
+    background-color: var(--overlay);
+    opacity: 0;
+    transition:
+      opacity 160ms var(--ease-out),
+      display 160ms allow-discrete,
+      overlay 160ms allow-discrete;
+  }
+
+  &[open]::backdrop {
+    opacity: 1;
+    transition: opacity 220ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  &[data-closing]::backdrop {
+    opacity: 0;
+    transition: opacity 160ms var(--ease-out);
   }
 
   &.confirm-dialog {
     max-width: 420px;
   }
 
-  /* phone: bottom sheet anchored to the bottom edge */
+  /* phone: bottom sheet anchored to the bottom edge, slides like a drawer */
   @media (max-width: 599px) {
+    --dialog-from: translateY(100%);
+    --dialog-to: translateY(100%);
+    --dialog-ease: var(--ease-drawer);
+    --dialog-in: 280ms;
+    --dialog-out: 200ms;
+
     width: 100%;
     max-width: none;
     max-height: 94dvh;
@@ -33,36 +100,35 @@
     padding-bottom: env(safe-area-inset-bottom);
     border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
 
-    &[open] {
-      animation: sheet-up 260ms var(--ease-drawer);
+    &::backdrop {
+      transition:
+        opacity 200ms var(--ease-drawer),
+        display 200ms allow-discrete,
+        overlay 200ms allow-discrete;
+    }
+
+    &[open]::backdrop {
+      transition: opacity 280ms var(--ease-drawer);
+    }
+
+    &[data-closing]::backdrop {
+      transition: opacity 200ms var(--ease-drawer);
     }
   }
-}
 
-@keyframes sheet-up {
-  from {
-    transform: translateY(24px);
-    opacity: 0;
-  }
-}
+  /* reduced motion: opacity only, no movement (closeDialog also closes without waiting) */
+  @media (prefers-reduced-motion: reduce) {
+    --dialog-from: none;
+    --dialog-to: none;
+    --dialog-ease: ease;
+    --dialog-in: 150ms;
+    --dialog-out: 150ms;
 
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
-  }
-}
-
-/* reduced motion keeps the fade and drops the movement */
-@media (prefers-reduced-motion: reduce) {
-  .dialog[open] {
-    animation: fade-in 200ms ease;
-  }
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
+    &::backdrop,
+    &[open]::backdrop,
+    &[data-closing]::backdrop {
+      transition-duration: 150ms;
+    }
   }
 }
 

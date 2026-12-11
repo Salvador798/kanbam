@@ -15,16 +15,6 @@
     padding-bottom: env(safe-area-inset-bottom);
     border-width: 0;
     border-radius: 0;
-
-    &[open] {
-      animation: sheet-up 260ms var(--ease-drawer);
-    }
-  }
-
-  @media (max-width: 599px) and (prefers-reduced-motion: reduce) {
-    &[open] {
-      animation: fade-in 200ms ease;
-    }
   }
 
   & .detail-content {

@@ -260,7 +260,7 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
     }
   };
 
-  // Escape is intentionally not bound: <dialog> closes itself and must not be preventDefault-ed
+  // Escape is intentionally not bound here: each <dialog> turns its `cancel` event into the animated close
   const unbindShortcuts = bindShortcuts(
     document,
     {

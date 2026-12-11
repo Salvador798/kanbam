@@ -13,9 +13,10 @@ import { html, on, render, renderFragment } from '../../lib/html.ts';
 import type { Template } from '../../lib/html.ts';
 import { parseMarkdown, renderMarkdown } from '../../lib/markdown/index.ts';
 import { requireElement, setFieldError } from '../../lib/utils/dom.ts';
+import { cancelClosing, closeDialog, closeOnEscape, showDialog } from '../../lib/utils/dialog.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
-import { formatCalendarDate, getDueBadge } from '../../stores/selectors/view-model.ts';
 import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
+import { formatCalendarDate, getDueBadge } from '../../stores/selectors/view-model.ts';
 import { createConfirmButton } from '../ui/ConfirmButton.ts';
 import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
@@ -103,8 +104,8 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
 
   let taskId: string | null = null;
   let unsubscribe: (() => void) | null = null;
-  let restoreFocus: (() => void) | null = null;
   let stopWatchingScroll: (() => void) | null = null;
+  let restoreFocus: (() => void) | null = null;
   let editingDescription = false;
   let blockFormOpen = false;
   let descriptionDraft = '';
@@ -153,9 +154,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
     return error !== null;
   };
 
-  const close = (): void => {
-    if (dialog.open) dialog.close();
-  };
+  const close = (): void => closeDialog(dialog);
 
   const focusIn = (selector: string): void => {
     content.querySelector<HTMLElement>(selector)?.focus();
@@ -474,9 +473,9 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
       renderComments(task),
       activity,
     );
+    content.replaceChildren(renderHeader(task), body, renderFooter());
     stopWatchingScroll?.();
     stopWatchingScroll = watchScrollEdges(body);
-    content.replaceChildren(renderHeader(task), body, renderFooter());
     if (focusedId !== '') content.querySelector<HTMLElement>(`#${CSS.escape(focusedId)}`)?.focus();
     refreshActivity(task.id);
   };
@@ -705,6 +704,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
     restore?.();
   });
 
+  closeOnEscape(dialog);
   let pressedOnBackdrop = false;
   dialog.addEventListener('mousedown', (event) => {
     pressedOnBackdrop = event.target === dialog;
@@ -715,16 +715,17 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
   });
 
   const open = (id: string): void => {
-    if (dialog.open) return;
+    if (dialog.open && !cancelClosing(dialog)) return;
     if (!store.getBoard().tasks.some((task) => task.id === id && task.archivedAt === null)) return;
     taskId = id;
-    restoreFocus = rememberFocus();
+    restoreFocus ??= rememberFocus();
     editingDescription = false;
     blockFormOpen = false;
     editingCommentId = null;
     renderDetail();
+    unsubscribe?.();
     unsubscribe = store.subscribe(() => renderDetail());
-    dialog.showModal();
+    showDialog(dialog);
     requireElement<HTMLElement>(dialog, '[data-action="close"]').focus();
   };
 
