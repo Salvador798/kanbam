@@ -20,8 +20,8 @@ export interface ColumnProps {
 
 function emptyMessage(hasActiveFilters: boolean): string {
   return hasActiveFilters
-    ? 'Sin coincidencias con los filtros.'
-    : 'Sin tarjetas. Arrastra una aquí o crea una nueva.';
+    ? 'Ninguna tarjeta coincide con los filtros.'
+    : 'Suelta una tarjeta aquí o crea una con Nueva tarjeta.';
 }
 
 export function Column({

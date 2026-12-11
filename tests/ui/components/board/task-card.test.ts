@@ -34,6 +34,11 @@ describe('TaskCard additions', () => {
     expect(onOpen).toHaveBeenCalledWith(task);
   });
 
+  it('exposes the priority on the card for the colored tab', () => {
+    const { card, task } = render({});
+    expect(card.dataset.priority).toBe(task.priority);
+  });
+
   it('shows a Bloqueada indicator with the reason', () => {
     const { card } = render({ blocked: true });
     const badge = card.querySelector('.task-blocked');
