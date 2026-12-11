@@ -29,6 +29,7 @@
 .board {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-5);
   align-items: stretch;
   min-width: 0;
 

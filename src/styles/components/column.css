@@ -1,83 +1,76 @@
-/* lanes are open columns divided by 1px rules, never boxed */
+/* a column reads like a sign: display-face name over a 2px ink rule, no vertical separators */
 .column {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
   min-height: 420px;
-  padding: 0 1rem;
-  border-left: 1px solid var(--rule);
   scroll-snap-align: start;
-  transition: background-color var(--dur) ease;
-
-  &:first-child {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  &:last-child {
-    padding-right: 0;
-  }
+  border-radius: var(--radius-card);
+  transition:
+    background-color var(--dur) ease,
+    box-shadow var(--dur) ease;
 
   &.drag-over {
     background-color: var(--paper-deep);
+    box-shadow: 0 0 0 var(--space-2) var(--paper-deep);
   }
 
   .column-header {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: var(--space-2);
+    padding-bottom: var(--space-2);
+    border-bottom: 2px solid var(--ink);
   }
 
   .column-title {
     margin: 0;
-    font-size: 1.375rem;
-    font-weight: 500;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
+    min-width: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    font-weight: 600;
+    line-height: 1;
+    overflow-wrap: anywhere;
   }
 
   .column-meta {
     display: inline-flex;
     align-items: baseline;
-    gap: 0.5rem;
     flex-shrink: 0;
     color: var(--graphite);
-    font-size: 0.9375rem;
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    font-weight: 600;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
   }
 
   .column-list {
     display: flex;
     flex-direction: column;
-    gap: 0.625rem;
+    gap: 10px;
     min-height: 120px;
     flex: 1;
   }
 
+  /* an empty slot the size of one card */
   .column-empty {
+    display: grid;
+    place-items: center;
+    min-height: 88px;
     margin: 0;
-    padding: 0.5rem 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1.5px dashed var(--field-edge);
+    border-radius: var(--radius-card);
     color: var(--graphite);
-    font-size: 0.9375rem;
-  }
-
-  @media (max-width: 1099px) {
-    padding-right: 1rem;
-
-    &:last-child {
-      padding-right: 1rem;
-    }
+    font-size: var(--text-md);
+    text-align: center;
   }
 
   @media (max-width: 719px) {
     min-height: 0;
-    padding: 0 0.75rem;
-
-    &:first-child {
-      padding-left: 0;
-    }
 
     .column-list {
       min-height: 68px;

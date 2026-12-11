@@ -4,16 +4,37 @@
   flex-direction: column;
   gap: 0.5rem;
   min-width: 0;
-  padding: 0.875rem;
+  padding: 14px 16px;
   background-color: var(--surface);
   border: 1px solid var(--rule);
   border-radius: var(--radius-card);
   cursor: grab;
-  transition: border-color var(--dur) ease, opacity var(--dur) ease;
+  transition:
+    border-color var(--dur) ease,
+    opacity var(--dur) ease;
+
+  /* index-card tab: a 3px colored left edge drawn inside, so it never shifts layout */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -1px auto -1px -1px;
+    width: 3px;
+    border-radius: var(--radius-card) 0 0 var(--radius-card);
+    background-color: var(--rule);
+    pointer-events: none;
+  }
+
+  &[data-priority='high']::before {
+    background-color: var(--brick);
+  }
+
+  &[data-priority='medium']::before {
+    background-color: var(--signal);
+  }
 
   @media (hover: hover) and (pointer: fine) {
     &:hover {
-      border-color: var(--ink);
+      border-color: var(--field-edge);
     }
   }
 
@@ -25,13 +46,14 @@
   &.dragging {
     opacity: 0.45;
     cursor: grabbing;
+    box-shadow: 0 8px 24px rgb(22 26 35 / 0.18);
   }
 
   .task-title {
     margin: 0;
     /* reserve room for the top-right selection checkbox so it never covers the title */
     padding-right: 1.75rem;
-    font-size: 1.0625rem;
+    font-size: var(--text-md);
     font-weight: 600;
     line-height: 1.3;
     overflow-wrap: anywhere;
@@ -39,6 +61,7 @@
 
   .task-desc {
     margin: 0;
+    font-size: var(--text-sm);
     color: var(--graphite);
     overflow-wrap: anywhere;
     display: -webkit-box;
@@ -53,7 +76,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.75rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-xs);
   }
 
   .task-priority {
