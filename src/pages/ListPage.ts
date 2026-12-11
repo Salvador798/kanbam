@@ -2,6 +2,7 @@ import { listRows, sortRows } from '../stores/index.ts';
 import type { BoardStore, SortKey, SortSpec, TaskRow } from '../stores/index.ts';
 import { relativeTime } from '../stores/selectors/activity.ts';
 import { PRIORITY_LABELS } from '../domain/index.ts';
+import { ListHead, LIST_COLUMNS } from '../components/list/ListHead.ts';
 import { html, on, render } from '../lib/html.ts';
 import type { Template } from '../lib/html.ts';
 import { requireElement } from '../lib/utils/dom.ts';
@@ -10,21 +11,6 @@ import { formatCalendarDate, getDueBadge, getSubtaskSummary } from '../stores/se
 export interface ListPageProps {
   readonly store: BoardStore;
 }
-
-interface Column {
-  readonly header: string;
-  readonly sortKey?: SortKey;
-}
-
-const COLUMNS: readonly Column[] = [
-  { header: 'Título', sortKey: 'title' },
-  { header: 'Columna', sortKey: 'column' },
-  { header: 'Prioridad', sortKey: 'priority' },
-  { header: 'Etiquetas' },
-  { header: 'Fecha límite', sortKey: 'dueDate' },
-  { header: 'Subtareas' },
-  { header: 'Actualizada', sortKey: 'updatedAt' },
-];
 
 /** Keys whose natural first direction is "most important / newest first". */
 const DESC_FIRST: ReadonlySet<SortKey> = new Set<SortKey>(['priority', 'updatedAt']);
@@ -35,24 +21,9 @@ function nextSort(current: SortSpec, key: SortKey): SortSpec {
 }
 
 const isSortKey = (value: string | undefined): value is SortKey =>
-  COLUMNS.some((column) => column.sortKey === value);
-
-function ariaSort(sort: SortSpec, key: SortKey): string {
-  if (sort.key !== key) return 'none';
-  return sort.direction === 'asc' ? 'ascending' : 'descending';
-}
+  LIST_COLUMNS.some((column) => column.sortKey === value);
 
 // ---- sub-templates ----------------------------------------------------------------------
-
-function HeaderCell(column: Column, sort: SortSpec): Template {
-  const { sortKey } = column;
-  if (sortKey === undefined) return html`<th scope="col" class="list-unsortable">${column.header}</th>`;
-  return html`
-    <th scope="col" data-sort-key="${sortKey}" aria-sort="${ariaSort(sort, sortKey)}">
-      <button class="list-sort" type="button" data-action="sort">${column.header}</button>
-    </th>
-  `;
-}
 
 function DueCell(row: TaskRow, referenceDate: Date): Template {
   const { dueDate } = row.task;
@@ -115,14 +86,7 @@ function ListTable(rows: readonly TaskRow[], selected: ReadonlySet<string>, sort
     <div class="list-scroll">
       <table class="list-table">
         <caption class="visually-hidden">Lista de tarjetas: ${rows.length} ${rows.length === 1 ? 'tarjeta' : 'tarjetas'}</caption>
-        <thead>
-          <tr>
-            <th class="list-select" scope="col">
-              <input type="checkbox" aria-label="Seleccionar todas las tarjetas visibles" data-action="select-all-rows" />
-            </th>
-            ${COLUMNS.map((column) => HeaderCell(column, sort))}
-          </tr>
-        </thead>
+        ${ListHead(sort)}
         <tbody>
           ${rows.map((row) => TaskRowTemplate(row, selected.has(row.task.id), referenceDate))}
         </tbody>

@@ -1,12 +1,13 @@
 import { AuthLayout } from '../layouts/AuthLayout.ts';
 import { ConfigErrorPage, LoadFailedPage, SessionFailedPage } from '../pages/StatusPages.ts';
-import { BoardSkeleton, FrameSkeleton } from '../components/board/BoardSkeleton.ts';
 import { createAuthStore } from '../stores/auth-store.ts';
 import type { AuthStore } from '../stores/auth-store.ts';
 import type { BoardStore } from '../stores/index.ts';
 import type { AuthService, AuthUser, BoardShapePersistence, ThemePersistence } from '../services/ports.ts';
 import { readBoardShape } from '../components/board/board-shape.ts';
 import { createApp } from './App.ts';
+import { resolveRoute } from './router.ts';
+import { skeletonFor } from './skeletons.ts';
 import type { AppHandle } from './App.ts';
 
 export interface BootstrapDeps {
@@ -27,7 +28,7 @@ export interface Bootstrap {
 }
 
 /**
- * Decides what the page shows: configuration error, board skeleton, session error or the board.
+ * Decides what the page shows: configuration error, the skeleton of the current view, session error or the board.
  * Every visitor gets a session without asking: an existing one is reused, otherwise an anonymous one is created.
  */
 export function bootstrap({ root, auth, openWorkspace, themes, boardShapes, win = window }: BootstrapDeps): Bootstrap {
@@ -50,10 +51,10 @@ export function bootstrap({ root, auth, openWorkspace, themes, boardShapes, win 
     mounted = null;
   };
 
-  /** Session check, anonymous sign-in and workspace load all wait behind the same board-shaped placeholder. */
+  /** Session check, anonymous sign-in and workspace load all wait behind the placeholder of the view the url points at. */
   const showSkeleton = (): void => {
     teardownApp();
-    root.replaceChildren(FrameSkeleton(BoardSkeleton(boardShapes?.load() ?? undefined)));
+    root.replaceChildren(skeletonFor(resolveRoute(win.location.hash).view, boardShapes?.load() ?? null));
   };
 
   /** Measured once the board is laid out; a burst of renders collapses into one snapshot. */

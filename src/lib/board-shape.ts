@@ -65,6 +65,15 @@ export const DEFAULT_BOARD_SHAPE: BoardShape = {
   })),
 };
 
+const LIST_ROWS_FALLBACK = 6;
+const LIST_ROWS_MAX = 10;
+
+/** How many rows the list skeleton draws: the cards the board last showed (capped), else a typical few. */
+export function listRowCount(shape: BoardShape | null): number {
+  const total = shape?.columns.reduce((sum, column) => sum + column.cards.length, 0) ?? 0;
+  return total === 0 ? LIST_ROWS_FALLBACK : Math.min(total, LIST_ROWS_MAX);
+}
+
 /** Caps what is stored: columns, cards per column and title length. */
 export function shapeFromColumns(columns: readonly ColumnShape[]): BoardShape {
   return {

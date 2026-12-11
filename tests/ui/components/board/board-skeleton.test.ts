@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BoardSkeleton, FrameSkeleton } from '../../../../src/components/board/BoardSkeleton.ts';
+import { BoardSkeleton } from '../../../../src/components/board/BoardSkeleton.ts';
 import { shapeFromColumns } from '../../../../src/lib/board-shape.ts';
 import type { CardShape } from '../../../../src/lib/board-shape.ts';
 
@@ -36,33 +36,6 @@ describe('BoardSkeleton', () => {
       'Completado',
     ]);
     for (const lane of lanes) expect(cardsOf(lane)).toHaveLength(2);
-  });
-
-  it('draws the real toolbar chrome, not placeholders: wordmark, search, filters, views, actions', () => {
-    const toolbar = BoardSkeleton().querySelector('.toolbar');
-    expect(toolbar?.querySelector('h1')?.textContent).toBe('Kanbam');
-    expect(toolbar?.querySelector('input[type="search"]')).not.toBeNull();
-    expect(toolbar?.querySelector('.toolbar-filters')?.textContent).toContain('Filtros');
-    expect(Array.from(toolbar?.querySelectorAll('.view-option') ?? []).map((option) => option.textContent?.trim())).toEqual([
-      'Tablero',
-      'Lista',
-      'Calendario',
-      'Métricas',
-    ]);
-    expect(toolbar?.querySelector('.toolbar-new')).not.toBeNull();
-    expect(toolbar?.querySelector('[data-action="undo"]')).toHaveProperty('disabled', true);
-  });
-
-  it('skeletons only the board name, inside the real switcher trigger', () => {
-    const toolbar = BoardSkeleton().querySelector('.toolbar');
-    expect(toolbar?.querySelectorAll('.skeleton')).toHaveLength(1);
-    expect(toolbar?.querySelector('.board-trigger .board-trigger-name .skeleton')).not.toBeNull();
-    expect(toolbar?.querySelector('.board-panel')).toBeNull();
-  });
-
-  it('keeps the toolbar menus closed', () => {
-    const toolbar = BoardSkeleton().querySelector('.toolbar');
-    for (const panel of toolbar?.querySelectorAll('.disclosure-panel') ?? []) expect(panel.hasAttribute('hidden')).toBe(true);
   });
 
   it('shows the real column titles and a skeleton only for the count', () => {
@@ -147,15 +120,5 @@ describe('BoardSkeleton', () => {
     expect(arrows).toHaveLength(2);
     expect(arrows.every((arrow) => arrow.getAttribute('aria-disabled') === 'true')).toBe(true);
     expect(nav?.querySelector('.board-pager-status')?.textContent).toBe('1–2 de 4');
-  });
-});
-
-describe('FrameSkeleton', () => {
-  it('wraps content in the app frame and shell, and nothing else', () => {
-    const frame = FrameSkeleton(BoardSkeleton());
-    expect(frame.classList.contains('app-frame')).toBe(true);
-    expect(frame.querySelector('.app-shell > .skeleton-region > .skeleton-content > .toolbar')).not.toBeNull();
-    expect(frame.querySelector('.app-shell > .skeleton-region > .skeleton-content > .app-page .board-page > .board')).not.toBeNull();
-    expect(frame.children).toHaveLength(1);
   });
 });

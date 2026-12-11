@@ -4,6 +4,7 @@ import {
   BOARD_SHAPE_MAX_COLUMNS,
   BOARD_SHAPE_MAX_TITLE,
   DEFAULT_BOARD_SHAPE,
+  listRowCount,
   parseBoardShape,
   serializeBoardShape,
   shapeFromColumns,
@@ -111,5 +112,22 @@ describe('serialize / parse', () => {
     ['missing flag', payload([column([{ ...goodCard, blocked: undefined }])])],
   ])('ignores corrupt data: %s', (_name, raw) => {
     expect(parseBoardShape(raw)).toBeNull();
+  });
+});
+
+describe('listRowCount', () => {
+  const column = (cards: number) => ({ title: 'A', cards: Array.from({ length: cards }, () => card()) });
+
+  it('uses 6 rows without a snapshot, or when the snapshot holds no cards', () => {
+    expect(listRowCount(null)).toBe(6);
+    expect(listRowCount({ columns: [column(0), column(0)] })).toBe(6);
+  });
+
+  it('counts the cards of every column', () => {
+    expect(listRowCount({ columns: [column(2), column(1)] })).toBe(3);
+  });
+
+  it('caps the rows at 10', () => {
+    expect(listRowCount({ columns: [column(8), column(8)] })).toBe(10);
   });
 });

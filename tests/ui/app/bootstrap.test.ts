@@ -78,7 +78,7 @@ describe('bootstrap', () => {
     const gate = new Promise<void>((resolve) => (release = resolve));
     running = bootstrap({ root, auth, openWorkspace: async () => (await gate, await open()) });
     expect(root.querySelector('.skeleton-board[aria-busy="true"]')).not.toBeNull();
-    expect(root.querySelector('.skeleton-content[inert] .toolbar')).not.toBeNull();
+    expect(root.querySelector('.app-shell > .toolbar[inert]')).not.toBeNull();
     await tick();
     expect(auth.calls).toEqual(['signInAnonymously']);
     expect(root.querySelector('.skeleton-board')).not.toBeNull();
@@ -88,6 +88,21 @@ describe('bootstrap', () => {
     expect(root.querySelector('[aria-busy="true"]')).toBeNull();
     expect(root.querySelector('[data-slot="board"]')?.getAttribute('data-view')).toBe('board');
     expect(root.querySelector('form input[type="password"]')).toBeNull();
+  });
+
+  it.each([
+    ['#/lista', '.skeleton-list', 'list'],
+    ['#/calendario', '.skeleton-calendar', 'calendar'],
+    ['#/metricas', '.skeleton-metrics', 'metrics'],
+    ['#/tablero', '.skeleton-board', 'board'],
+    ['', '.skeleton-board', 'board'],
+    ['#/desconocida', '.skeleton-board', 'board'],
+  ])('on a cold load of %j shows only the %s skeleton, with its tab checked', (hash, selector, view) => {
+    window.location.hash = hash;
+    running = bootstrap({ root, auth: demoAuth(), openWorkspace: () => new Promise(() => undefined) });
+    expect(root.querySelectorAll('.skeleton-region')).toHaveLength(1);
+    expect(root.querySelector(`.app-page > ${selector}[aria-busy="true"]`)).not.toBeNull();
+    expect(root.querySelector('.view-option[aria-checked="true"]')?.getAttribute('data-view')).toBe(view);
   });
 
   it('draws the skeleton from the saved board shape', () => {

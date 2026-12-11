@@ -3,20 +3,17 @@ import type { BoardShape, CardShape, ColumnShape, TitleSize } from '../../lib/bo
 import { html, render } from '../../lib/html.ts';
 import type { Template } from '../../lib/html.ts';
 import { requireElement } from '../../lib/utils/dom.ts';
-import { BoardSwitcherLoading } from '../management/BoardSwitcher.ts';
 import { loadingRegion, skeleton } from '../ui/Skeleton.ts';
 import { PagerControls } from './BoardPager.ts';
 import { emptyMessage } from './Column.ts';
 import { columnTabsMarkup } from './ColumnTabs.ts';
-import { ToolbarChrome } from './Toolbar.ts';
-import { ViewSwitcher } from './ViewSwitcher.ts';
 
 /**
- * Loading state of the board view. The real toolbar, nav row, lanes and cards lay everything out,
- * and what is already known is drawn for real: the toolbar chrome, the column titles and every
- * card's anatomy as last seen (`BoardShape`). Only the unknown is a skeleton: the board name, the
- * counts and the card text, each sized after the text it stands in for, and absent where the real
- * card had nothing, so the placeholder holds no more ink than the loaded page.
+ * Loading state of the board view. The real nav row, lanes and cards lay everything out, and what
+ * is already known is drawn for real: the column titles and every card's anatomy as last seen
+ * (`BoardShape`). Only the unknown is a skeleton: the counts and the card text, each sized after the
+ * text it stands in for, and absent where the real card had nothing, so the placeholder holds no
+ * more ink than the loaded page.
  */
 
 /** Width of a one-line title bar after the length class of the title it stands in for. */
@@ -61,15 +58,6 @@ function lanePlaceholder({ title, cards }: ColumnShape): Template {
   `;
 }
 
-/** The real header chrome, inert; only the board name is unknown. */
-function toolbarPlaceholder(): HTMLElement {
-  const header = ToolbarChrome({ resettable: false });
-  requireElement<HTMLElement>(header, '.toolbar-brand').append(BoardSwitcherLoading());
-  const views = ViewSwitcher({ getView: () => 'board', onSelect: () => undefined });
-  requireElement<HTMLElement>(header, '[data-slot="views"]').append(views.element);
-  return header;
-}
-
 /** Phone tabs (real titles, counts unknown) and the tablet pager (real arrows, disabled). */
 function navPlaceholder(columns: readonly ColumnShape[]): HTMLElement {
   const nav = render(html`<div class="board-nav"></div>`);
@@ -90,28 +78,13 @@ function navPlaceholder(columns: readonly ColumnShape[]): HTMLElement {
 export function BoardSkeleton(shape: BoardShape = DEFAULT_BOARD_SHAPE): HTMLElement {
   const region = loadingRegion(
     html`
-      <div data-slot="toolbar"></div>
-      <div class="app-page">
-        <div class="board-page">
-          <div data-slot="nav"></div>
-          <div class="board">${shape.columns.map(lanePlaceholder)}</div>
-        </div>
+      <div class="board-page">
+        <div data-slot="nav"></div>
+        <div class="board">${shape.columns.map(lanePlaceholder)}</div>
       </div>
     `,
     { className: 'skeleton-board', label: 'Cargando el tablero…' },
   );
-  requireElement<HTMLElement>(region, '[data-slot="toolbar"]').replaceWith(toolbarPlaceholder());
   requireElement<HTMLElement>(region, '[data-slot="nav"]').replaceWith(navPlaceholder(shape.columns));
   return region;
-}
-
-/** App frame around the board skeleton, shaped like the real one so nothing jumps when the board arrives. */
-export function FrameSkeleton(content: HTMLElement): HTMLElement {
-  const frame = render(html`
-    <div class="app-frame">
-      <div class="app-shell"></div>
-    </div>
-  `);
-  requireElement<HTMLElement>(frame, '.app-shell').append(content);
-  return frame;
 }

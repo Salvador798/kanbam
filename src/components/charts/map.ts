@@ -18,6 +18,17 @@ export const RANGE_OPTIONS: readonly { readonly value: RangeOption; readonly lab
 
 export const DEFAULT_RANGE: RangeOption = '30';
 
+/** What each chart card says under the chart, in display order (also drawn by the loading state). */
+export const CHART_HELPS = {
+  cfd: 'Muestra cuántas tarjetas hay en cada columna cada día; si una banda se ensancha, ahí se acumula trabajo.',
+  throughput: 'Cuenta las tarjetas terminadas por semana; barras parejas indican un ritmo constante.',
+  cycle:
+    'Cada punto es una tarjeta terminada y los días que tardó desde que se empezó; las líneas marcan cuánto tardó la mayoría.',
+  aging: 'Muestra cuántos días llevan en curso las tarjetas de cada columna; las más altas son las que más llevan esperando.',
+} as const;
+
+export const METRICS_NOTE = 'Las tarjetas migradas desde versiones anteriores no cuentan en los tiempos.';
+
 const DAY_MS = 86_400_000;
 const MAX_HISTORY_DAYS = 730;
 const MISSING = '—';
@@ -43,8 +54,11 @@ export function formatDays(days: number | null): string {
   return `${decimal(days)} ${rounded === 1 ? 'día' : 'días'}`;
 }
 
+/** What follows the number of the throughput tile, whatever the number is. */
+export const PER_WEEK_UNIT = 'por semana';
+
 export function formatPerWeek(perWeek: number): string {
-  return `${decimal(perWeek)} por semana`;
+  return `${decimal(perWeek)} ${PER_WEEK_UNIT}`;
 }
 
 export function rangeFor(option: RangeOption, now: Date, boardCreatedAt: string): MetricsRange {

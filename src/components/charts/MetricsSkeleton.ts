@@ -1,18 +1,20 @@
 import { html } from '../../lib/html.ts';
 import type { Template } from '../../lib/html.ts';
+import { requireElement } from '../../lib/utils/dom.ts';
 import { loadingRegion, skeleton } from '../ui/Skeleton.ts';
-import { KPI_IDS, KPI_LABELS } from './map.ts';
+import { MetricsHeader } from './MetricsHeader.ts';
+import { CHART_HELPS, DEFAULT_RANGE, KPI_IDS, KPI_LABELS, METRICS_NOTE, PER_WEEK_UNIT } from './map.ts';
 
 /**
- * Loading state of the metrics body: the real KPI tiles with their labels (static text) and a
- * skeleton only for the value, and one real chart card per help text with a skeleton for the
+ * Loading state of the metrics body: the real KPI tiles with their labels and units (static text) and a
+ * skeleton only for the number, and one real chart card per help text with a skeleton for the
  * caption and the plot. Same classes as the loaded view, so the boxes line up.
  */
 
 function kpiPlaceholder(id: (typeof KPI_IDS)[number]): Template {
   return html`
     <div class="kpi" data-kpi="${id}">
-      <span class="kpi-value">${skeleton({ width: '2ch', height: '0.7em' })}</span><span class="kpi-label">${KPI_LABELS[id]}</span>
+      <span class="kpi-value">${skeleton({ width: '2ch', height: '0.7em' })}${id === 'throughput' ? ` ${PER_WEEK_UNIT}` : null}</span><span class="kpi-label">${KPI_LABELS[id]}</span>
     </div>
   `;
 }
@@ -32,20 +34,32 @@ function chartPlaceholder(help: string): Template {
   `;
 }
 
-export interface MetricsSkeletonProps {
-  /** The chart cards' help texts, in order: one placeholder card per text. */
-  readonly helps: readonly string[];
-  /** The footnote under the grid. */
-  readonly note: string;
+/** The loaded body's boxes: KPI tiles, chart cards and footnote. */
+function bodyPlaceholder(): Template {
+  return html`
+    <div class="kpi-row">${KPI_IDS.map(kpiPlaceholder)}</div>
+    <div class="metrics-grid">${Object.values(CHART_HELPS).map(chartPlaceholder)}</div>
+    <p class="metrics-note">${METRICS_NOTE}</p>
+  `;
 }
 
-export function MetricsSkeleton({ helps, note }: MetricsSkeletonProps): HTMLElement {
-  return loadingRegion(
+/** The body alone: what the page shows while the numbers load. */
+export function MetricsBodySkeleton(): HTMLElement {
+  return loadingRegion(bodyPlaceholder(), { className: 'skeleton-metrics', label: 'Cargando métricas…' });
+}
+
+/** The whole view (real title and period picker, then the body), for the app's first load. */
+export function MetricsSkeleton(): HTMLElement {
+  const region = loadingRegion(
     html`
-      <div class="kpi-row">${KPI_IDS.map(kpiPlaceholder)}</div>
-      <div class="metrics-grid">${helps.map(chartPlaceholder)}</div>
-      <p class="metrics-note">${note}</p>
+      <section class="metrics-view">
+        ${MetricsHeader()}
+        <div class="metrics-body">${bodyPlaceholder()}</div>
+      </section>
     `,
     { className: 'skeleton-metrics', label: 'Cargando métricas…' },
   );
+  // the picker shows the period the loaded view starts on
+  requireElement<HTMLSelectElement>(region, '#metrics-range').value = DEFAULT_RANGE;
+  return region;
 }

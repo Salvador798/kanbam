@@ -283,7 +283,7 @@ type Core = Pick<
   'workspace' | 'filters' | 'theme' | 'persistence' | 'activeView' | 'sort' | 'savedViews' | 'selection'
 >;
 
-const DEFAULT_SORT: SortSpec = { key: 'column', direction: 'asc' };
+export const DEFAULT_SORT: SortSpec = { key: 'column', direction: 'asc' };
 const DEFAULT_VIEW: ViewMode = 'board';
 const VIEW_NAME_MAX = 40;
 

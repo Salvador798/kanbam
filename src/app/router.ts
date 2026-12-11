@@ -31,6 +31,14 @@ export function parseRoute(hash: string): Route | null {
   return view === undefined ? null : { kind: 'view', view };
 }
 
+/** Where the bare root and any unknown or legacy hash land. */
+export const FALLBACK_ROUTE: Route = { kind: 'view', view: 'board' };
+
+/** The route a hash will actually render, without touching the url (what the router resolves to). */
+export function resolveRoute(hash: string): Route {
+  return parseRoute(hash) ?? FALLBACK_ROUTE;
+}
+
 export function viewHash(view: ViewMode): string {
   return `#${VIEW_ROUTES[view].path}`;
 }
@@ -56,7 +64,7 @@ export function createRouter({ win = window, onRoute }: RouterOptions): Router {
     const route = parseRoute(win.location.hash);
     if (route !== null) return route;
     win.history.replaceState(null, '', viewHash('board'));
-    return { kind: 'view', view: 'board' };
+    return FALLBACK_ROUTE;
   };
 
   const apply = (route: ResolvedRoute, change: RouteChange): void => {

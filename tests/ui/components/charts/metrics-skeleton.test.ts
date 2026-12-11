@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MetricsSkeleton } from '../../../../src/components/charts/MetricsSkeleton.ts';
-import { KPI_LABELS, toKpis } from '../../../../src/components/charts/map.ts';
+import { MetricsBodySkeleton, MetricsSkeleton } from '../../../../src/components/charts/MetricsSkeleton.ts';
+import { CHART_HELPS, DEFAULT_RANGE, KPI_LABELS, METRICS_NOTE, toKpis } from '../../../../src/components/charts/map.ts';
 
-const region = (): HTMLElement => MetricsSkeleton({ helps: ['uno', 'dos', 'tres', 'cuatro'], note: 'nota' });
+const region = (): HTMLElement => MetricsBodySkeleton();
 
 describe('MetricsSkeleton', () => {
   it('is a busy region with a screen-reader status', () => {
@@ -26,7 +26,7 @@ describe('MetricsSkeleton', () => {
 
   it('draws one chart card per help text, with the real help and a skeleton plot', () => {
     const cards = Array.from(region().querySelectorAll('.metrics-grid > .metrics-card'));
-    expect(cards.map((card) => card.querySelector('.metrics-help')?.textContent)).toEqual(['uno', 'dos', 'tres', 'cuatro']);
+    expect(cards.map((card) => card.querySelector('.metrics-help')?.textContent)).toEqual(Object.values(CHART_HELPS));
     for (const card of cards) {
       expect(card.querySelector('.chart .chart__plot .skeleton-chart')).not.toBeNull();
       expect(card.querySelectorAll('.chart__caption .skeleton')).toHaveLength(2);
@@ -34,6 +34,20 @@ describe('MetricsSkeleton', () => {
   });
 
   it('ends with the real footnote', () => {
-    expect(region().querySelector('.metrics-note')?.textContent).toBe('nota');
+    expect(region().querySelector('.metrics-note')?.textContent).toBe(METRICS_NOTE);
+  });
+});
+
+describe('MetricsSkeleton (whole view)', () => {
+  const view = MetricsSkeleton();
+
+  it('is one busy region, with the real title and period picker around the same body', () => {
+    expect(view.getAttribute('aria-busy')).toBe('true');
+    expect(view.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(view.querySelector('.skeleton-content[inert] .metrics-view > .metrics-head .metrics-title')?.textContent).toBe('Métricas de flujo');
+    expect(view.querySelectorAll('#metrics-range option')).toHaveLength(4);
+    expect(view.querySelector<HTMLSelectElement>('#metrics-range')?.value).toBe(DEFAULT_RANGE);
+    expect(view.querySelectorAll('.metrics-body > .kpi-row .kpi')).toHaveLength(Object.values(KPI_LABELS).length);
+    expect(view.querySelectorAll('.metrics-body > .metrics-grid > .metrics-card')).toHaveLength(Object.values(CHART_HELPS).length);
   });
 });
