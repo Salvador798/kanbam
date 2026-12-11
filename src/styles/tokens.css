@@ -19,7 +19,7 @@
   --amber: #8a5a00;
   --brick-on-ink: #f08a7c; /* brick accent drawn over the inverted toast */
   --overlay: rgb(22 26 35 / 0.4);
-  --signal: #e8a317; /* priority tab only, never text */
+  --signal: #b9800a; /* priority tab only, never text */
 
   /* label palette (LabelColor keys); every bg/fg pair is >= 4.5:1 */
   --label-red-bg: #fde3e0;
