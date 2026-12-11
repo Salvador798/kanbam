@@ -120,7 +120,7 @@
   @media (prefers-reduced-motion: reduce) {
     --dialog-from: none;
     --dialog-to: none;
-    --dialog-ease: ease;
+      --dialog-ease: ease;
     --dialog-in: 150ms;
     --dialog-out: 150ms;
 
@@ -133,8 +133,19 @@
 }
 
 /* The page behind a modal never scrolls; the stable gutter (base.css) keeps layout from shifting. */
+html {
+  background-color: var(--paper);
+  transition: background-color 160ms var(--ease-out);
+}
+
 html:has(dialog[open]) {
   overflow: hidden;
+}
+
+/* the stable gutter sits outside the backdrop: tint it like the dimmed page so the edge stays uniform */
+html:has(dialog[open]:not([data-closing])) {
+  background-color: var(--page-dimmed);
+  transition-duration: 220ms;
 }
 
 /* Scroll regions inside dialogs hide the classic scrollbar and fade their edges instead: the fade

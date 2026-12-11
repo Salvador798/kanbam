@@ -23,6 +23,8 @@
   --amber: #8a5a00;
   --brick-on-ink: #f08a7c; /* brick accent drawn over the inverted toast */
   --overlay: rgb(22 26 35 / 0.4);
+  /* the page as seen through the overlay: paints the scrollbar gutter, which the backdrop cannot cover */
+  --page-dimmed: color-mix(in srgb, rgb(22 26 35) 40%, var(--paper));
 
   /* label palette (LabelColor keys); every bg/fg pair is >= 4.5:1 */
   --label-red-bg: #fde3e0;
@@ -85,6 +87,7 @@
   --amber: #e3b341;
   --brick-on-ink: #a8392c;
   --overlay: rgb(17 19 24 / 0.6);
+  --page-dimmed: color-mix(in srgb, rgb(17 19 24) 60%, var(--paper));
 
   --label-red-bg: #4a1f1a;
   --label-red-fg: #ffb4a8;
