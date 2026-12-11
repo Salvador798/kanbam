@@ -6,7 +6,7 @@ import { requireElement } from '../../lib/utils/dom.ts';
 import type { MoveAction } from '../../lib/interaction/index.ts';
 import { createIcon } from '../../lib/utils/icons.ts';
 import type { IconName } from '../../lib/utils/icons.ts';
-import { describeTask, getDueBadge, getSubtaskSummary, labelsOf } from '../../stores/selectors/view-model.ts';
+import { describeTask, getCardDue, getSubtaskSummary, labelsOf } from '../../stores/selectors/view-model.ts';
 
 export interface TaskCardProps {
   task: Task;
@@ -100,8 +100,9 @@ function SubtaskProgress(summary: string): Template {
 /** Labels shown on a card; the rest collapse into a "+N" chip so the meta row stays on one line. */
 const MAX_VISIBLE_LABELS = 2;
 
+/** Two fixed rows (each reserves one line) so every card keeps the same height. */
 function TaskMeta(task: Task, labels: readonly Label[], referenceDate: Date): Template {
-  const due = getDueBadge(task.dueDate, referenceDate);
+  const due = getCardDue(task.dueDate, referenceDate);
   const summary = getSubtaskSummary(task);
   const all = labelsOf(task, labels);
   const shown = all.slice(0, MAX_VISIBLE_LABELS);
@@ -110,7 +111,6 @@ function TaskMeta(task: Task, labels: readonly Label[], referenceDate: Date): Te
     <div class="task-meta">
       <span class="task-priority prio-${task.priority}"><span class="visually-hidden">Prioridad </span>${PRIORITY_LABELS[task.priority]}</span>
       ${task.blocked === null ? null : BlockedIndicator(task.blocked.reason)}
-      ${task.description.trim() === '' ? null : DESCRIPTION_GLYPH}
       ${shown.map(
         // `color` is a closed enum key (LabelColor), safe to use as a class suffix
         (label) => html`<span class="task-tag label-chip label-${label.color}" title="${label.name}">${label.name}</span>`,
@@ -118,6 +118,8 @@ function TaskMeta(task: Task, labels: readonly Label[], referenceDate: Date): Te
       ${hidden.length === 0
         ? null
         : html`<span class="task-tag task-tag-more label-chip label-gray" title="${hidden.map((label) => label.name).join(', ')}"><span class="visually-hidden">${String(hidden.length)} etiquetas más: ${hidden.map((label) => label.name).join(', ')}</span><span aria-hidden="true">+${String(hidden.length)}</span></span>`}
+    </div>
+    <div class="task-meta task-meta-detail">
       ${due === null ? null : html`<span class="task-due due-${due.status}">${due.text}</span>`}
       ${summary === null ? null : SubtaskProgress(summary)}
       ${task.estimate === null
@@ -126,6 +128,7 @@ function TaskMeta(task: Task, labels: readonly Label[], referenceDate: Date): Te
       ${task.comments.length === 0
         ? null
         : html`<span class="task-comments" title="Comentarios"><span class="visually-hidden">Comentarios </span>${task.comments.length}</span>`}
+      ${task.description.trim() === '' ? null : DESCRIPTION_GLYPH}
     </div>
   `;
 }

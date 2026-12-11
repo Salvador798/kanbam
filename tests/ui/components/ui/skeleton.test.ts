@@ -46,7 +46,7 @@ describe('Skeleton', () => {
       expect(lane.querySelectorAll('.column-header > .skeleton')).toHaveLength(2);
     }
     for (const card of board.querySelectorAll('.task-card')) {
-      expect(card.querySelectorAll(':scope > .task-title, :scope > .task-meta')).toHaveLength(2);
+      expect(card.querySelectorAll(':scope > .task-title, :scope > .task-meta')).toHaveLength(3);
       expect(card.querySelectorAll('.skeleton-actions')).toHaveLength(1);
     }
   });

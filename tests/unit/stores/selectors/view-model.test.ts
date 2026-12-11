@@ -6,6 +6,7 @@ import {
   addTagsFromText,
   describeTask,
   formatCalendarDate,
+  getCardDue,
   getDueBadge,
   getSubtaskSummary,
   removeTag,
@@ -28,6 +29,22 @@ function makeTask(
   if (!task) throw new Error('task not created');
   return task;
 }
+
+describe('getCardDue', () => {
+  it('returns null without a due date', () => {
+    expect(getCardDue(null, TODAY)).toBeNull();
+  });
+
+  it('uses a short day + month format without middle dots', () => {
+    expect(getCardDue('2026-03-09', TODAY)).toEqual({ status: 'overdue', text: 'Venció 9 mar' });
+    expect(getCardDue('2026-03-12', TODAY)).toEqual({ status: 'due_soon', text: 'Vence pronto 12 mar' });
+    expect(getCardDue('2026-12-21', TODAY)).toEqual({ status: 'on_track', text: 'Vence 21 dic' });
+  });
+
+  it('adds the year only when it differs from the reference year', () => {
+    expect(getCardDue('2027-01-05', TODAY)?.text).toBe('Vence 5 ene 2027');
+  });
+});
 
 describe('getDueBadge', () => {
   it('returns null without a due date', () => {

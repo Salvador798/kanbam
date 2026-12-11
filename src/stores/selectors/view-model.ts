@@ -39,6 +39,29 @@ export function getDueBadge(dueDate: string | null, referenceDate: Date): DueBad
   };
 }
 
+const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] as const;
+
+const CARD_DUE_PREFIX: Readonly<Record<Exclude<DueDateStatus, 'none'>, string>> = {
+  overdue: 'Venció',
+  due_soon: 'Vence pronto',
+  on_track: 'Vence',
+};
+
+/** Compact due text for board cards ("Vence 21 dic"); the year shows only outside the reference year. */
+export function getCardDue(
+  dueDate: string | null,
+  referenceDate: Date,
+): { readonly status: Exclude<DueDateStatus, 'none'>; readonly text: string } | null {
+  if (dueDate === null) return null;
+  const evaluation = getDueDateEvaluation(dueDate, referenceDate);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate);
+  if (evaluation.status === 'none' || match === null) return null;
+  const month = SHORT_MONTHS[Number(match[2]) - 1];
+  if (month === undefined) return null;
+  const year = Number(match[1]) === referenceDate.getFullYear() ? '' : ` ${match[1]}`;
+  return { status: evaluation.status, text: `${CARD_DUE_PREFIX[evaluation.status]} ${Number(match[3])} ${month}${year}` };
+}
+
 export function getSubtaskSummary(task: Pick<Task, 'subtasks'>): string | null {
   if (task.subtasks.length === 0) return null;
   const progress = getSubtaskProgress(task.subtasks);

@@ -24,6 +24,25 @@ const LONG_TITLE = 'Un titulo bastante largo que ocupa varias lineas dentro de l
 const LONG = 'Una descripcion muy larga '.repeat(20).trim();
 
 describe('uniform card anatomy', () => {
+  it('always renders two meta rows: priority, blocked and labels, then due, progress and glyph', () => {
+    const card = render({ title: 'A', description: LONG, tags: ['uno'], dueDate: '2026-03-12', subtasks: [{ title: 'x' }] }, 'Falta API');
+    const rows = card.querySelectorAll(':scope > .task-meta');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.querySelector('.task-priority')).not.toBeNull();
+    expect(rows[0]?.querySelector('.task-blocked')).not.toBeNull();
+    expect(rows[0]?.querySelector('.task-tag')).not.toBeNull();
+    expect(rows[0]?.querySelector('.task-due, .subtask-progress, .task-has-desc')).toBeNull();
+    expect(rows[1]?.querySelector('.task-due')?.textContent).toBe('Vence pronto 12 mar');
+    expect(rows[1]?.querySelector('.subtask-progress')).not.toBeNull();
+    expect(rows[1]?.lastElementChild?.classList.contains('task-has-desc')).toBe(true);
+  });
+
+  it('keeps the second row present (empty) when the task has no due date, progress or description', () => {
+    const card = render({ title: 'A' });
+    expect(card.querySelectorAll(':scope > .task-meta')).toHaveLength(2);
+    expect(card.querySelectorAll(':scope > .task-meta')[1]?.children).toHaveLength(0);
+  });
+
   it('renders no description text, only a glyph when there is a description', () => {
     const card = render({ title: 'A', description: LONG });
     expect(card.querySelector('.task-desc')).toBeNull();

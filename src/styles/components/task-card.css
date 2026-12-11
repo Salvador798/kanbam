@@ -119,11 +119,12 @@
       text-overflow: ellipsis;
     }
 
-    > .task-due {
-      flex: 0 1 auto;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
+  }
+
+  /* second row: due date (never truncated), progress, counters; the description glyph sits at the end */
+  & .task-meta-detail {
+    & .task-has-desc {
+      margin-left: auto;
     }
   }
 

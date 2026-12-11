@@ -180,6 +180,10 @@
       width: 55%;
       height: 1lh;
     }
+
+    .task-meta .skeleton-meta-short {
+      width: 35%;
+    }
   }
 
   /* the touch action row; on hover + fine pointer the real actions overlay the card instead */

@@ -26,12 +26,13 @@ function region(className: string, content: Block): HTMLElement {
 /** Cards per lane in the loading board: a believable, uneven distribution. */
 const LANE_CARDS: readonly number[] = [3, 2, 2, 1];
 
-/** Same anatomy as `.task-card`: two-line title slot, one meta row, and the touch action row. */
+/** Same anatomy as `.task-card`: two-line title slot, two meta rows, and the touch action row. */
 function cardPlaceholder(): Block {
   return html`
     <div class="task-card skeleton-card" aria-hidden="true">
       <div class="task-title">${skeletonBlock('skeleton-line')}</div>
       <div class="task-meta">${skeletonBlock('skeleton-line skeleton-meta-line')}</div>
+      <div class="task-meta task-meta-detail">${skeletonBlock('skeleton-line skeleton-meta-line skeleton-meta-short')}</div>
       <div class="skeleton-actions">${skeletonBlock('skeleton-actions-bar')}</div>
     </div>
   `;
