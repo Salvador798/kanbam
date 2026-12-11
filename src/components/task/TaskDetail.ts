@@ -161,16 +161,23 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
 
   // ---- sections --------------------------------------------------------------------------
 
-  const renderHeader = (task: Task): HTMLElement => {
-    const columnTitle = store.getColumns().find((column) => column.id === task.columnId)?.title ?? 'Columna eliminada';
-    const labels = store.getLabels().filter((label) => task.labelIds.includes(label.id));
-    const due = getDueBadge(task.dueDate, store.getReferenceDate());
-    return render(html`
+  const renderHeader = (task: Task): HTMLElement =>
+    render(html`
       <header class="detail-header" data-priority="${task.priority}">
         <div class="detail-title-row">
           <h2 id="${ID}-title">${task.title}</h2>
           ${actionButton('×', 'close', { ariaLabel: 'Cerrar detalle', className: 'btn btn-ghost btn-sm' })}
         </div>
+      </header>
+    `);
+
+  /** Facts and labels scroll with the body: only the title row stays pinned. */
+  const renderSummary = (task: Task): HTMLElement => {
+    const columnTitle = store.getColumns().find((column) => column.id === task.columnId)?.title ?? 'Columna eliminada';
+    const labels = store.getLabels().filter((label) => task.labelIds.includes(label.id));
+    const due = getDueBadge(task.dueDate, store.getReferenceDate());
+    return render(html`
+      <div class="detail-summary">
         <dl class="detail-facts">
           <dt>Columna</dt><dd>${columnTitle}</dd>
           <dt>Prioridad</dt><dd><span class="detail-priority prio-${task.priority}">${PRIORITY_LABELS[task.priority]}</span></dd>
@@ -179,7 +186,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
         <ul class="chip-list detail-labels" aria-label="Etiquetas">
           ${labels.map((label) => html`<li class="label-chip label-${label.color}">${label.name}</li>`)}
         </ul>
-      </header>
+      </div>
     `);
   };
 
@@ -457,6 +464,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
     const activity = render(activitySectionTemplate());
     fillSlots(activity, { activity: activityList });
     body.append(
+      renderSummary(task),
       renderBlock(task),
       renderDescription(task),
       renderPlan(task),
