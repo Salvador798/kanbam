@@ -233,6 +233,19 @@
     padding-inline: var(--space-4);
   }
 
+  /* phone: keep one compact row instead of the stacked dialog actions */
+  &.dialog-actions {
+    @media (max-width: 599px) {
+      flex-direction: row;
+      flex-wrap: wrap;
+
+      .btn {
+        width: auto;
+        flex: 1 1 auto;
+      }
+    }
+  }
+
   .detail-delete {
     margin-right: auto;
     color: var(--brick);
