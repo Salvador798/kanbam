@@ -120,6 +120,52 @@ describe('ColumnTabs', () => {
     expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([null, null, 'true']);
   });
 
+  describe('tab strip', () => {
+    function stub(tabs: ColumnTabsHandle, links: HTMLAnchorElement[], clientWidth: number, scrollWidth: number) {
+      const strip = tabs.element;
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: clientWidth });
+      Object.defineProperty(strip, 'scrollWidth', { configurable: true, value: scrollWidth });
+      strip.getBoundingClientRect = () => ({ left: 0, right: clientWidth, width: clientWidth }) as DOMRect;
+      links.forEach((link, index) => {
+        // tabs are 150px wide, laid out left to right, shifted by the strip's scroll
+        link.getBoundingClientRect = () =>
+          ({ left: index * 150 - strip.scrollLeft, right: index * 150 + 150 - strip.scrollLeft, width: 150 }) as DOMRect;
+      });
+    }
+
+    it('scrolls the strip, not the page, so the active tab is fully visible', () => {
+      const { tabs, board, links } = mount();
+      stub(tabs, links, 300, 450);
+      const scrollTo = vi.fn();
+      tabs.element.scrollTo = scrollTo as unknown as typeof tabs.element.scrollTo;
+      const [observer] = observers;
+      const c = board.querySelector('#column-c');
+      if (!c) throw new Error('missing column');
+      observer?.callback([entry(c, 1)], {} as IntersectionObserver);
+      expect(scrollTo).toHaveBeenCalledWith({ left: 150, behavior: 'smooth' });
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('keeps the strip still when the active tab is already visible', () => {
+      const { tabs, links } = mount();
+      stub(tabs, links, 300, 450);
+      const scrollTo = vi.fn();
+      tabs.element.scrollTo = scrollTo as unknown as typeof tabs.element.scrollTo;
+      links[1]?.click();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('fades the right edge only while the strip can scroll further right', () => {
+      const { tabs, links } = mount();
+      stub(tabs, links, 300, 450);
+      tabs.element.dispatchEvent(new Event('scroll'));
+      expect(tabs.element.classList.contains('has-more')).toBe(true);
+      tabs.element.scrollLeft = 150;
+      tabs.element.dispatchEvent(new Event('scroll'));
+      expect(tabs.element.classList.contains('has-more')).toBe(false);
+    });
+  });
+
   it('disconnects the observer on dispose', () => {
     const { tabs } = mount();
     tabs.dispose();

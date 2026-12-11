@@ -39,13 +39,39 @@ export function ColumnTabs({ columns, board }: ColumnTabsProps): ColumnTabsHandl
   `);
   const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>('.column-tab'));
 
-  const setCurrent = (columnId: string | undefined): void => {
+  const prefersReducedMotion = (): boolean =>
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+  /** Right-edge fade hint, shown only while the strip can still scroll further right. */
+  const syncFade = (): void => {
+    nav.classList.toggle('has-more', nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1);
+  };
+
+  /** Scrolls the strip itself (never the page) just enough to show the whole tab. */
+  const revealTab = (link: HTMLElement): void => {
+    const strip = nav.getBoundingClientRect();
+    const tab = link.getBoundingClientRect();
+    let delta = 0;
+    if (tab.right > strip.right) delta = tab.right - strip.right;
+    else if (tab.left < strip.left) delta = tab.left - strip.left;
+    if (delta === 0) return;
+    const left = Math.max(0, nav.scrollLeft + delta);
+    if (typeof nav.scrollTo === 'function') nav.scrollTo({ left, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    else nav.scrollLeft = left;
+  };
+
+  const setCurrent = (columnId: string | undefined, reveal = false): void => {
     for (const link of links) {
-      if (link.dataset.columnId === columnId) link.setAttribute('aria-current', 'true');
-      else link.removeAttribute('aria-current');
+      if (link.dataset.columnId === columnId) {
+        link.setAttribute('aria-current', 'true');
+        if (reveal) revealTab(link);
+      } else link.removeAttribute('aria-current');
     }
   };
   setCurrent(columns[0]?.id);
+  nav.addEventListener('scroll', syncFade, { passive: true });
+  window.addEventListener('resize', syncFade);
+  const firstFrame = requestAnimationFrame(syncFade);
 
   const columnElement = (columnId: string): HTMLElement | undefined =>
     Array.from(board.querySelectorAll<HTMLElement>('.column')).find((el) => el.id === `column-${columnId}`);
@@ -55,13 +81,12 @@ export function ColumnTabs({ columns, board }: ColumnTabsProps): ColumnTabsHandl
       event.preventDefault();
       const columnId = link.dataset.columnId;
       if (columnId === undefined) return;
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       columnElement(columnId)?.scrollIntoView({
         inline: 'start',
         block: 'nearest',
-        behavior: reduced ? 'auto' : 'smooth',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       });
-      setCurrent(columnId);
+      setCurrent(columnId, true);
     },
   });
 
@@ -81,7 +106,7 @@ export function ColumnTabs({ columns, board }: ColumnTabsProps): ColumnTabsHandl
             bestRatio = ratio;
           }
         }
-        if (best !== undefined) setCurrent(best.id.slice('column-'.length));
+        if (best !== undefined) setCurrent(best.id.slice('column-'.length), true);
       },
       { root: board, threshold: VISIBLE_THRESHOLD },
     );
@@ -93,6 +118,8 @@ export function ColumnTabs({ columns, board }: ColumnTabsProps): ColumnTabsHandl
     dispose() {
       observer?.disconnect();
       observer = null;
+      cancelAnimationFrame(firstFrame);
+      window.removeEventListener('resize', syncFade);
     },
   };
 }
