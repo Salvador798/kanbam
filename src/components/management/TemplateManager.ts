@@ -12,6 +12,7 @@ import { html, on, render, renderFragment, type Template } from '../../lib/html.
 import { requireElement } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
 import { createConfirmButton } from '../ui/ConfirmButton.ts';
+import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
 import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
 export interface TemplateManagerProps {
@@ -191,6 +192,7 @@ export function createTemplateManager({ store, toast }: TemplateManagerProps): T
   priorityInput.value = 'medium';
 
   let editingId: string | null = null;
+  watchScrollEdges(requireElement<HTMLElement>(dialog, '.dialog-body'));
   let selectedLabels = new Set<string>();
   let unsubscribe: (() => void) | null = null;
   let restoreFocus: (() => void) | null = null;

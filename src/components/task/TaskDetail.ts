@@ -15,6 +15,7 @@ import { parseMarkdown, renderMarkdown } from '../../lib/markdown/index.ts';
 import { requireElement, setFieldError } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
 import { formatCalendarDate, getDueBadge } from '../../stores/selectors/view-model.ts';
+import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
 import { createConfirmButton } from '../ui/ConfirmButton.ts';
 import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
@@ -103,6 +104,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
   let taskId: string | null = null;
   let unsubscribe: (() => void) | null = null;
   let restoreFocus: (() => void) | null = null;
+  let stopWatchingScroll: (() => void) | null = null;
   let editingDescription = false;
   let blockFormOpen = false;
   let descriptionDraft = '';
@@ -472,6 +474,8 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
       renderComments(task),
       activity,
     );
+    stopWatchingScroll?.();
+    stopWatchingScroll = watchScrollEdges(body);
     content.replaceChildren(renderHeader(task), body, renderFooter());
     if (focusedId !== '') content.querySelector<HTMLElement>(`#${CSS.escape(focusedId)}`)?.focus();
     refreshActivity(task.id);

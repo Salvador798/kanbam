@@ -20,6 +20,7 @@ import type { Template } from '../../lib/html.ts';
 import { requireElement, setFieldError } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
 import { addTagsFromText, labelsOf, removeTag } from '../../stores/selectors/view-model.ts';
+import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
 
 export interface TaskModalHandle {
   element: HTMLDialogElement;
@@ -196,6 +197,7 @@ export function createTaskModal({ store, onSaved }: TaskModalProps): TaskModalHa
   const query = <T extends Element>(selector: string): T => requireElement<T>(dialog, selector);
 
   const heading = query<HTMLHeadingElement>('#task-dialog-title');
+  watchScrollEdges(query<HTMLElement>('.dialog-body'));
   const form = query<HTMLFormElement>('form');
   const formError = query<HTMLParagraphElement>('#task-form-error');
   const templateField = query<HTMLDivElement>('[data-role="template-field"]');

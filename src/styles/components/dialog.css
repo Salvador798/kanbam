@@ -66,6 +66,60 @@
   }
 }
 
+/* The page behind a modal never scrolls; the stable gutter (base.css) keeps layout from shifting. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Scroll regions inside dialogs hide the classic scrollbar and fade their edges instead: the fade
+   shows only on the side that still has content (data-scroll-top / data-scroll-bottom, set by
+   watchScrollEdges). Wheel, touch and keyboard scrolling are untouched. */
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.dialog-body,
+.dialog.task-detail .detail-body {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent 100%
+  );
+  transition:
+    --fade-top 160ms var(--ease-out),
+    --fade-bottom 160ms var(--ease-out);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &[data-scroll-top] {
+    --fade-top: 28px;
+  }
+
+  &[data-scroll-bottom] {
+    --fade-bottom: 28px;
+  }
+}
+
 .dialog-form {
   display: flex;
   flex-direction: column;

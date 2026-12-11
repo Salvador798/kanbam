@@ -2,6 +2,7 @@ import { html, on, render } from '../../lib/html.ts';
 import { requireElement } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
 
+import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
 export interface ManagerDialog {
   readonly element: HTMLDialogElement;
   /** Container the owner re-renders into. */
@@ -44,6 +45,7 @@ export function createManagerDialog(
   const body = requireElement<HTMLElement>(dialog, '.dialog-body');
 
   let restoreFocus: (() => void) | null = null;
+  watchScrollEdges(body);
   const close = () => {
     if (dialog.open) dialog.close();
   };

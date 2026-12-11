@@ -4,6 +4,7 @@ import { html, on, render, type Template } from '../../lib/html.ts';
 import { requireElement } from '../../lib/utils/dom.ts';
 import { rememberFocus } from '../../lib/utils/focus.ts';
 import { createConfirmButton } from '../ui/ConfirmButton.ts';
+import { watchScrollEdges } from '../../lib/utils/scroll-edges.ts';
 import type { ToastOptions, ToastType } from '../ui/Toast.ts';
 
 export interface ArchiveDialogProps {
@@ -64,6 +65,7 @@ export function createArchiveDialog({ store, toast }: ArchiveDialogProps): Archi
   const closeButton = requireElement<HTMLElement>(dialog, '.dialog-header [data-action="close"]');
 
   let unsubscribe: (() => void) | null = null;
+  watchScrollEdges(requireElement<HTMLElement>(dialog, '.dialog-body'));
   let restoreFocus: (() => void) | null = null;
 
   const close = (): void => {
