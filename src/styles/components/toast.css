@@ -49,6 +49,7 @@
   /* exit is faster than the entrance on purpose */
   &.toast-leaving {
     opacity: 0;
+    pointer-events: none;
     transition: opacity 200ms var(--ease-out);
   }
 
