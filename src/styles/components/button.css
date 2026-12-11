@@ -15,10 +15,20 @@
   cursor: pointer;
   white-space: nowrap;
   touch-action: manipulation;
-  transition: background-color var(--dur) ease, border-color var(--dur) ease;
+  transition:
+    background-color var(--dur) ease,
+    border-color var(--dur) ease,
+    transform 160ms var(--ease-out);
 
-  &:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+    }
+  }
+
+  /* press feedback: the interface confirms it heard the click */
+  &:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
   &:disabled {

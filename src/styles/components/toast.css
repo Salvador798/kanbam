@@ -26,6 +26,20 @@
   background-color: var(--ink);
   color: var(--paper);
   font-weight: 500;
+  transition:
+    opacity 400ms ease,
+    transform 400ms ease;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    @starting-style {
+      transform: none;
+    }
+  }
 
   &.toast-error {
     border-left: 4px solid var(--brick-on-ink);

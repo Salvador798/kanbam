@@ -9,7 +9,7 @@
   border-width: 0 0 0 1px;
 
   &[open] {
-    animation: sheet-in 160ms ease-out;
+    animation: sheet-in 240ms var(--ease-drawer);
   }
 
   @media (max-width: 719px) {

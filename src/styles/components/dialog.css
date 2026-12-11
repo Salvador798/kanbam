@@ -16,7 +16,7 @@
   &[open] {
     display: flex;
     flex-direction: column;
-    animation: dialog-in 150ms ease-out;
+    animation: dialog-in 200ms var(--ease-out);
   }
 
   &.confirm-dialog {
@@ -32,7 +32,7 @@
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(6px) scale(0.98);
   }
 }
 

@@ -11,9 +11,10 @@
   cursor: grab;
   transition: border-color var(--dur) ease, opacity var(--dur) ease;
 
-  &:hover,
-  &:focus-visible {
-    border-color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      border-color: var(--ink);
+    }
   }
 
   &:focus-visible {
