@@ -38,6 +38,8 @@ export interface AppOptions {
    * progress. Omit it and the toolbar offers no such action.
    */
   readonly onResetData?: () => Promise<void>;
+  /** Called after every board render with the live `.board` (used to remember its shape for the skeleton). */
+  readonly onBoardRendered?: (board: HTMLElement) => void;
 }
 
 export interface AppHandle {
@@ -221,7 +223,10 @@ export function createApp(store: BoardStore, options: AppOptions = {}): AppHandl
       disposeBoardPage = page.dispose;
       boardContainer.replaceChildren(page.element);
       const rebuilt = page.element.querySelector<HTMLElement>('.board');
-      if (rebuilt !== null) rebuilt.scrollLeft = scrolled;
+      if (rebuilt !== null) {
+        rebuilt.scrollLeft = scrolled;
+        options.onBoardRendered?.(rebuilt);
+      }
     }
     restoreFocus?.();
   };

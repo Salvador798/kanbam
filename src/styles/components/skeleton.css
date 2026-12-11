@@ -116,6 +116,12 @@
       height: 36px;
       border-radius: 50%;
 
+      /* the real pager buttons are 44px on touch pointers and on phones */
+      @media (pointer: coarse) {
+        width: 44px;
+        height: 44px;
+      }
+
       @container app (max-width: 599px) {
         width: 44px;
         height: 44px;
@@ -134,7 +140,7 @@
     }
 
     .skeleton-nav-status {
-      width: 4rem;
+      width: 3.375rem;
       height: 1lh;
       font-size: var(--text-sm);
 
@@ -190,6 +196,17 @@
       height: 1lh;
     }
 
+    /* two title lines fill the reserved two-line slot exactly (line + 2px of air above and below) */
+    .task-title.skeleton-title-2 .skeleton-line {
+      width: 92%;
+      height: calc(1lh - 4px);
+      margin-block: 2px;
+    }
+
+    .task-title.skeleton-title-2 .skeleton-line-short {
+      width: 55%;
+    }
+
     .task-meta .skeleton-meta-line {
       width: 55%;
       height: 1lh;
@@ -198,6 +215,11 @@
     .task-meta .skeleton-meta-short {
       width: 35%;
     }
+  }
+
+  /* empty lane: the dashed empty-state slot keeps its real box (min-height, padding, border) */
+  .skeleton-empty {
+    cursor: default;
   }
 
   /* the touch action row; on hover + fine pointer the real actions overlay the card instead */

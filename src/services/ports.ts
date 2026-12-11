@@ -1,6 +1,7 @@
 import type { BoardEvent } from '../domain/events.ts';
 import type { Board, Ctx, LabelColor, Priority, Result, Workspace } from '../domain/model.ts';
 import type { DueDateStatus } from '../domain/index.ts';
+import type { BoardShape } from '../lib/board-shape.ts';
 
 /** Filter criteria of a board view; persisted inside saved views and preferences. */
 export interface BoardFilters {
@@ -25,6 +26,13 @@ export interface PortError {
 export interface ThemePersistence {
   load(): Theme;
   save(theme: Theme): void;
+}
+
+/** Snapshot of the board's shape (cards per column), used to draw a faithful loading skeleton. */
+export interface BoardShapePersistence {
+  /** `null` when nothing valid is stored. */
+  load(): BoardShape | null;
+  save(shape: BoardShape): void;
 }
 
 /** One atomic write-behind commit (coalesced by the store's serial queue). */

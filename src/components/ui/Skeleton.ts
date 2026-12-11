@@ -1,3 +1,5 @@
+import { DEFAULT_BOARD_SHAPE } from '../../lib/board-shape.ts';
+import type { BoardShape, ColumnShape, TitleLines } from '../../lib/board-shape.ts';
 import { html, render, type Template } from '../../lib/html.ts';
 
 type Block = Template;
@@ -23,14 +25,17 @@ function region(className: string, content: Block): HTMLElement {
   `);
 }
 
-/** Cards per lane in the loading board: a believable, uneven distribution. */
-const LANE_CARDS: readonly number[] = [3, 2, 2, 1];
-
-/** Same anatomy as `.task-card`: two-line title slot, two meta rows, and the touch action row. */
-function cardPlaceholder(): Block {
+/**
+ * Same anatomy as `.task-card`: title slot (always two lines tall, filled with one or two lines),
+ * two meta rows, and the touch action row.
+ */
+function cardPlaceholder(titleLines: TitleLines): Block {
+  const twoLines = titleLines === 2;
   return html`
     <div class="task-card skeleton-card" aria-hidden="true">
-      <div class="task-title">${skeletonBlock('skeleton-line')}</div>
+      <div class="task-title ${twoLines ? 'skeleton-title-2' : ''}">
+        ${skeletonBlock('skeleton-line')}${twoLines ? skeletonBlock('skeleton-line skeleton-line-short') : null}
+      </div>
       <div class="task-meta">${skeletonBlock('skeleton-line skeleton-meta-line')}</div>
       <div class="task-meta task-meta-detail">${skeletonBlock('skeleton-line skeleton-meta-line skeleton-meta-short')}</div>
       <div class="skeleton-actions">${skeletonBlock('skeleton-actions-bar')}</div>
@@ -38,14 +43,19 @@ function cardPlaceholder(): Block {
   `;
 }
 
-function lanePlaceholder(cards: number): Block {
+/** An empty lane keeps the real empty-state slot (`.column-empty`), same box, no text. */
+const EMPTY_LANE: Block = html`<div class="column-empty skeleton-empty" aria-hidden="true"></div>`;
+
+function lanePlaceholder({ cards, titleLines }: ColumnShape): Block {
   return html`
     <section class="column" aria-hidden="true">
       <div class="column-header">
         ${skeletonBlock('skeleton-title')}
         ${skeletonBlock('skeleton-count')}
       </div>
-      <div class="column-list">${repeat(cards, cardPlaceholder)}</div>
+      <div class="column-list">
+        ${cards === 0 ? EMPTY_LANE : titleLines.slice(0, cards).map(cardPlaceholder)}
+      </div>
     </section>
   `;
 }
@@ -54,8 +64,9 @@ function lanePlaceholder(cards: number): Block {
  * Board view shape, built from the real layout primitives (`.toolbar`, `.app-page`, `.board-nav`,
  * `.board`, `.column`, `.task-card`) so every box lands where the loaded UI will put it.
  * The region itself is `display: contents`, so toolbar and page are direct children of the shell.
+ * `shape` is the last board the visitor saw (cards per lane, title lines), so lane heights match.
  */
-export function BoardSkeleton(): HTMLElement {
+export function BoardSkeleton(shape: BoardShape = DEFAULT_BOARD_SHAPE): HTMLElement {
   return region(
     'skeleton-board',
     html`
@@ -81,7 +92,7 @@ export function BoardSkeleton(): HTMLElement {
             ${skeletonBlock('skeleton-nav-status')}
             ${skeletonBlock('skeleton-nav-arrow skeleton-nav-next')}
           </div>
-          <div class="board">${LANE_CARDS.map(lanePlaceholder)}</div>
+          <div class="board">${shape.columns.map(lanePlaceholder)}</div>
         </div>
       </div>
     `,

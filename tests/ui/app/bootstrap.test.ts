@@ -95,6 +95,36 @@ describe('bootstrap', () => {
     expect(root.querySelector('form input[type="password"]')).toBeNull();
   });
 
+  it('draws the skeleton from the saved board shape', () => {
+    const auth = demoAuth();
+    running = bootstrap({
+      root,
+      auth,
+      boardShapes: {
+        load: () => ({ columns: [{ cards: 3, titleLines: [1, 2, 1] }, { cards: 0, titleLines: [] }] }),
+        save: () => undefined,
+      },
+      openWorkspace: () => new Promise(() => undefined),
+    });
+    const lanes = Array.from(root.querySelectorAll('.skeleton-board .column'));
+    expect(lanes.map((lane) => lane.querySelectorAll('.task-card').length)).toEqual([3, 0]);
+  });
+
+  it('saves the board shape after the board renders', async () => {
+    const saved: unknown[] = [];
+    running = bootstrap({
+      root,
+      auth: demoAuth(),
+      boardShapes: { load: () => null, save: (shape) => void saved.push(shape) },
+      openWorkspace: open,
+    });
+    await tick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(saved.length).toBeGreaterThan(0);
+    const last = saved.at(-1) as { columns: { cards: number }[] };
+    expect(last.columns.reduce((sum, column) => sum + column.cards, 0)).toBe(1);
+  });
+
   it('reuses an existing session instead of signing in again', async () => {
     const auth = demoAuth();
     auth.next.session = { ok: true, value: RETURNING };

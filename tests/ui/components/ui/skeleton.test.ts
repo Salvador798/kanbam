@@ -14,6 +14,34 @@ describe('Skeleton', () => {
     expect(skeletonBlock).toBeTypeOf('function');
   });
 
+  it('falls back to 4 lanes of 2 cards without a saved shape', () => {
+    const region = BoardSkeleton();
+    const lanes = Array.from(region.querySelectorAll('.column'));
+    expect(lanes).toHaveLength(4);
+    for (const lane of lanes) expect(lane.querySelectorAll('.task-card')).toHaveLength(2);
+  });
+
+  it('reproduces the saved shape: lane count, cards per lane and title lines', () => {
+    const region = BoardSkeleton({
+      columns: [
+        { cards: 3, titleLines: [1, 2, 1] },
+        { cards: 0, titleLines: [] },
+        { cards: 1, titleLines: [2] },
+      ],
+    });
+    const lanes = Array.from(region.querySelectorAll('.column'));
+    expect(lanes.map((lane) => lane.querySelectorAll('.task-card').length)).toEqual([3, 0, 1]);
+    const titles = Array.from(lanes[0]?.querySelectorAll('.task-title') ?? []);
+    expect(titles.map((title) => title.querySelectorAll('.skeleton-line').length)).toEqual([1, 2, 1]);
+    expect(titles.map((title) => title.classList.contains('skeleton-title-2'))).toEqual([false, true, false]);
+  });
+
+  it('draws the empty-state slot for an empty lane, and no cards', () => {
+    const region = BoardSkeleton({ columns: [{ cards: 0, titleLines: [] }] });
+    expect(region.querySelectorAll('.column .column-empty')).toHaveLength(1);
+    expect(region.querySelectorAll('.task-card')).toHaveLength(0);
+  });
+
   it.each([
     ['board', BoardSkeleton, '.column'],
     ['metrics', MetricsSkeleton, '.skeleton-chart'],
@@ -47,7 +75,7 @@ describe('Skeleton', () => {
     }
     expect(board.querySelectorAll('.board-nav')).toHaveLength(1);
     const lanes = [...board.querySelectorAll('.board > .column')];
-    expect(lanes.map((lane) => lane.querySelectorAll('.column-list > .task-card').length)).toEqual([3, 2, 2, 1]);
+    expect(lanes.map((lane) => lane.querySelectorAll('.column-list > .task-card').length)).toEqual([2, 2, 2, 2]);
     for (const lane of lanes) {
       expect(lane.querySelectorAll('.column-header > .skeleton')).toHaveLength(2);
     }

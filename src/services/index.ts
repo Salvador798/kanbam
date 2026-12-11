@@ -4,6 +4,7 @@ export { createLocalStorageThemeRepository } from './theme.ts';
 export type { ThemeRepository } from './theme.ts';
 
 
+export { BOARD_SHAPE_KEY, createLocalStorageBoardShape } from './board-shape.ts';
 export { PREFERENCES_KEY_PREFIX, createLocalStoragePreferences } from './preferences.ts';
 
 export { createSupabaseClient } from './supabase/client.ts';

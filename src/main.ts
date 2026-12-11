@@ -6,6 +6,7 @@ import {
   labelColorForName,
 } from './domain/index.ts';
 import {
+  createLocalStorageBoardShape,
   createLocalStoragePreferences,
   createLocalStorageThemeRepository,
   createSupabaseAuthService,
@@ -35,6 +36,7 @@ const client = createSupabaseClient();
 bootstrap({
   root,
   themes: createLocalStorageThemeRepository(),
+  boardShapes: createLocalStorageBoardShape(),
   auth: client === null ? null : createSupabaseAuthService(client),
   openWorkspace: async (user) => {
     if (client === null) throw new Error('Falta la configuración de Supabase.');

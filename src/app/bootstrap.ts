@@ -4,7 +4,8 @@ import { BoardSkeleton, FrameSkeleton } from '../components/ui/Skeleton.ts';
 import { createAuthStore } from '../stores/auth-store.ts';
 import type { AuthStore } from '../stores/auth-store.ts';
 import type { BoardStore } from '../stores/index.ts';
-import type { AuthService, AuthUser, ThemePersistence } from '../services/ports.ts';
+import type { AuthService, AuthUser, BoardShapePersistence, ThemePersistence } from '../services/ports.ts';
+import { readBoardShape } from '../components/board/board-shape.ts';
 import { createApp } from './App.ts';
 import type { AppHandle } from './App.ts';
 
@@ -16,6 +17,8 @@ export interface BootstrapDeps {
   readonly openWorkspace: (user: AuthUser) => Promise<BoardStore>;
   /** Saved light/dark preference, applied before anything renders so the first screen follows it. */
   readonly themes?: ThemePersistence;
+  /** Remembers how the board looked, so the next load's skeleton has the same lanes and cards. */
+  readonly boardShapes?: BoardShapePersistence;
   readonly win?: Window;
 }
 
@@ -27,7 +30,7 @@ export interface Bootstrap {
  * Decides what the page shows: configuration error, board skeleton, session error or the board.
  * Every visitor gets a session without asking: an existing one is reused, otherwise an anonymous one is created.
  */
-export function bootstrap({ root, auth, openWorkspace, themes, win = window }: BootstrapDeps): Bootstrap {
+export function bootstrap({ root, auth, openWorkspace, themes, boardShapes, win = window }: BootstrapDeps): Bootstrap {
   if (themes !== undefined) win.document.documentElement.dataset.theme = themes.load();
   if (auth === null) {
     root.replaceChildren(wrapStatus(ConfigErrorPage()));
@@ -50,7 +53,18 @@ export function bootstrap({ root, auth, openWorkspace, themes, win = window }: B
   /** Session check, anonymous sign-in and workspace load all wait behind the same board-shaped placeholder. */
   const showSkeleton = (): void => {
     teardownApp();
-    root.replaceChildren(FrameSkeleton(BoardSkeleton()));
+    root.replaceChildren(FrameSkeleton(BoardSkeleton(boardShapes?.load() ?? undefined)));
+  };
+
+  /** Measured once the board is laid out; a burst of renders collapses into one snapshot. */
+  let shapeFrame: number | null = null;
+  const rememberBoardShape = (board: HTMLElement): void => {
+    if (boardShapes === undefined) return;
+    if (shapeFrame !== null) win.cancelAnimationFrame(shapeFrame);
+    shapeFrame = win.requestAnimationFrame(() => {
+      shapeFrame = null;
+      if (!disposed && board.isConnected) boardShapes.save(readBoardShape(board));
+    });
   };
 
   const showSessionFailed = (): void => {
@@ -101,7 +115,10 @@ export function bootstrap({ root, auth, openWorkspace, themes, win = window }: B
       return;
     }
     if (mine !== generation || disposed) return;
-    const app = createApp(store, { onResetData: restart });
+    const app = createApp(store, {
+      onResetData: restart,
+      onBoardRendered: (board) => rememberBoardShape(board),
+    });
     mounted = { app, userId: user.id };
     root.replaceChildren(app.element);
   };
@@ -135,6 +152,7 @@ export function bootstrap({ root, auth, openWorkspace, themes, win = window }: B
     dispose() {
       disposed = true;
       generation += 1;
+      if (shapeFrame !== null) win.cancelAnimationFrame(shapeFrame);
       unsubscribe();
       authStore.dispose();
       teardownApp();
