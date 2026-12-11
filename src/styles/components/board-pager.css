@@ -1,26 +1,36 @@
-/* previous/next column buttons overlaid on the scrolling board. The wrapper is a zero-height sticky
-   strip sitting just above the board (and under the phone column tabs), so the buttons stay
-   reachable while the page scrolls and never push the layout. Hidden when nothing overflows. */
-.board-pager {
-  --pager-size: 40px;
-  --pager-edge: var(--space-1);
-
+/* the board's control row: one sticky strip above the board, never over content.
+   Phone (<600):  [prev] [column tabs] [next]   Tablet: right-aligned "1-2 de 4" [prev][next]
+   Desktop (everything fits): the pager hides itself and the row takes no space. */
+.board-nav {
   position: sticky;
   top: 0;
-  z-index: 4;
-  height: 0;
-  /* cancel the flex gap above: the strip must not add space */
-  margin-top: calc(var(--space-3) * -1);
-  pointer-events: none;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  /* bleed to the screen edges so cards scroll cleanly under the row */
+  margin-inline: calc(var(--pad-x) * -1);
+  padding-inline: var(--pad-x);
+  background-color: var(--paper);
 
-  @media (pointer: coarse) {
-    --pager-size: 44px;
+  @container app (min-width: 600px) {
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
   }
 
-  /* the phone tabs are sticky at the top (44px): sit right under them */
   @container app (max-width: 599px) {
-    top: 44px;
+    gap: var(--space-1);
+    border-bottom: 1px solid var(--rule);
   }
+
+  &:has(> .board-pager[hidden]) {
+    display: none;
+  }
+}
+
+.board-pager {
+  display: contents;
 
   &[hidden] {
     display: none;
@@ -28,36 +38,49 @@
 }
 
 .board-pager-btn {
-  position: absolute;
-  /* aligned with the column headers row, which starts one flex gap below the strip */
-  top: calc(var(--space-3) + 0.25rem);
+  --pager-size: 36px;
+
   display: grid;
+  flex: none;
   place-items: center;
   width: var(--pager-size);
   height: var(--pager-size);
   padding: 0;
   color: var(--ink);
-  background-color: var(--surface);
+  background-color: transparent;
   border: 1px solid var(--field-edge);
   border-radius: 50%;
-  box-shadow: 0 4px 12px rgb(22 26 35 / 0.16);
   cursor: pointer;
-  pointer-events: auto;
-  transition:
-    opacity var(--dur) ease,
-    background-color var(--dur) ease;
 
   &[data-action='pager-prev'] {
-    left: var(--pager-edge);
+    order: 1;
   }
 
   &[data-action='pager-next'] {
-    right: var(--pager-edge);
+    order: 3;
   }
 
-  &:disabled {
+  @media (pointer: coarse) {
+    --pager-size: 44px;
+  }
+
+  /* phone: ghost arrows flanking the tabs (tabs are order 1 there, so shift the pair around it) */
+  @container app (max-width: 599px) {
+    --pager-size: 44px;
+
+    border-color: transparent;
+
+    &[data-action='pager-prev'] {
+      order: 0;
+    }
+
+    &[data-action='pager-next'] {
+      order: 2;
+    }
+  }
+
+  &[aria-disabled='true'] {
     opacity: 0.35;
-    box-shadow: none;
     cursor: default;
   }
 
@@ -67,18 +90,20 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    &:not(:disabled):hover {
+    &:not([aria-disabled='true']):hover {
       background-color: var(--paper-deep);
     }
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
 }
 
-/* while the pager shows, column headers keep a gutter so the buttons never cover a title or count */
-.board-page:has(> .board-pager:not([hidden])) .column-header {
-  /* button (40px, 44px on touch) + edge offset */
-  padding-inline: 3rem;
+.board-pager-status {
+  order: 0;
+  color: var(--graphite);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  @container app (max-width: 599px) {
+    display: none;
+  }
 }

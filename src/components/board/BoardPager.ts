@@ -39,6 +39,7 @@ export function BoardPager({ board }: BoardPagerProps): BoardPagerHandle {
           ></button>
         `,
       )}
+      <span class="board-pager-status" aria-live="polite"></span>
     </div>
   `);
   const buttons = new Map<string, HTMLButtonElement>();
@@ -48,6 +49,8 @@ export function BoardPager({ board }: BoardPagerProps): BoardPagerHandle {
     button.append(createIcon(icon));
     buttons.set(action, button);
   }
+
+  const status = element.querySelector<HTMLElement>('.board-pager-status');
 
   const prefersReducedMotion = (): boolean =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -67,8 +70,27 @@ export function BoardPager({ board }: BoardPagerProps): BoardPagerHandle {
     const atEnd = board.scrollLeft + board.clientWidth >= board.scrollWidth - EDGE_TOLERANCE;
     const prev = buttons.get('pager-prev');
     const next = buttons.get('pager-next');
-    if (prev !== undefined) prev.disabled = atStart;
-    if (next !== undefined) next.disabled = atEnd;
+    // aria-disabled (not `disabled`) so a focused button keeps focus when it reaches an edge
+    for (const [button, off] of [[prev, atStart], [next, atEnd]] as const) {
+      if (off) button?.setAttribute('aria-disabled', 'true');
+      else button?.removeAttribute('aria-disabled');
+    }
+    if (status !== null) status.textContent = describeVisible();
+  };
+
+  /** "1–2 de 4": the columns showing at least half of their width inside the board. */
+  const describeVisible = (): string => {
+    const columns = Array.from(board.querySelectorAll<HTMLElement>('.column'));
+    const origin = columns[0]?.offsetLeft ?? 0;
+    const visible = columns.flatMap((column, index) => {
+      const start = column.offsetLeft - origin - board.scrollLeft;
+      const overlap = Math.min(start + column.offsetWidth, board.clientWidth) - Math.max(start, 0);
+      return overlap >= column.offsetWidth / 2 ? [index + 1] : [];
+    });
+    const first = visible[0];
+    const last = visible[visible.length - 1];
+    if (first === undefined || last === undefined) return '';
+    return first === last ? `${first} de ${columns.length}` : `${first}–${last} de ${columns.length}`;
   };
 
   let frame = 0;
@@ -84,7 +106,8 @@ export function BoardPager({ board }: BoardPagerProps): BoardPagerHandle {
 
   const handlers: Record<string, (control: HTMLElement) => void> = {};
   for (const { action, direction } of BUTTONS) {
-    handlers[action] = () => {
+    handlers[action] = (control) => {
+      if (control.getAttribute('aria-disabled') === 'true') return;
       const left = direction * laneWidth();
       const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
       if (typeof board.scrollBy === 'function') board.scrollBy({ left, behavior });

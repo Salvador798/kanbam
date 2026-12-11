@@ -32,9 +32,9 @@ test.describe('phone layout', () => {
 
     const second = page.locator('.column').nth(1);
     await expect(second).not.toBeInViewport({ ratio: 0.9 });
-    await expect(page.getByRole('button', { name: 'Columna anterior', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Columna anterior', exact: true })).toHaveAttribute('aria-disabled', 'true');
     await page.getByRole('button', { name: 'Columna siguiente', exact: true }).tap();
     await expect(second).toBeInViewport({ ratio: 0.9 });
-    await expect(page.getByRole('button', { name: 'Columna anterior', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Columna anterior', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
   });
 });

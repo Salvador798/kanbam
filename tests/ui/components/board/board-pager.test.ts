@@ -64,6 +64,25 @@ afterEach(() => {
 });
 
 describe('BoardPager', () => {
+  it('ignores clicks while aria-disabled and keeps focus on the button', () => {
+    const { prev } = mount({ scrollLeft: 0, clientWidth: 600, scrollWidth: 1200 });
+    prev.focus();
+    prev.click();
+    expect(scrollBy).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(prev);
+  });
+
+  it('announces which columns are in view, politely', () => {
+    const { pager, board } = mount({ scrollLeft: 0, clientWidth: 600, scrollWidth: 1200 });
+    const status = pager.element.querySelector('.board-pager-status');
+    expect(status?.getAttribute('aria-live')).toBe('polite');
+    expect(status?.textContent).toBe('1–2 de 4');
+    define(board, 'scrollLeft', 600);
+    board.dispatchEvent(new Event('scroll'));
+    flush();
+    expect(status?.textContent).toBe('3–4 de 4');
+  });
+
   it('renders labelled previous/next buttons controlling the board', () => {
     const { prev, next } = mount({ scrollLeft: 0, clientWidth: 600, scrollWidth: 1200 });
     expect(prev.getAttribute('aria-label')).toBe('Columna anterior');
@@ -92,11 +111,12 @@ describe('BoardPager', () => {
 
   it('disables previous at the start and next at the end', () => {
     const start = mount({ scrollLeft: 0, clientWidth: 600, scrollWidth: 1200 });
-    expect(start.prev.disabled).toBe(true);
-    expect(start.next.disabled).toBe(false);
+    expect(start.prev.getAttribute('aria-disabled')).toBe('true');
+    expect(start.next.hasAttribute('aria-disabled')).toBe(false);
+    expect(start.prev.disabled).toBe(false);
     const end = mount({ scrollLeft: 600, clientWidth: 600, scrollWidth: 1200 });
-    expect(end.prev.disabled).toBe(false);
-    expect(end.next.disabled).toBe(true);
+    expect(end.prev.hasAttribute('aria-disabled')).toBe(false);
+    expect(end.next.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('updates the disabled state on scroll, throttled to one frame', () => {
@@ -106,8 +126,8 @@ describe('BoardPager', () => {
     board.dispatchEvent(new Event('scroll'));
     expect(frames).toHaveLength(1);
     flush();
-    expect(prev.disabled).toBe(false);
-    expect(next.disabled).toBe(true);
+    expect(prev.hasAttribute('aria-disabled')).toBe(false);
+    expect(next.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('is hidden when everything fits and shows again after a resize', () => {

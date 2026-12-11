@@ -24,7 +24,10 @@ export function BoardPage(props: BoardProps): BoardPageHandle {
   });
   const page = render(html`<div class="board-page"></div>`);
   const pager = BoardPager({ board });
-  page.append(tabs.element, pager.element, board);
+  // one sticky control row: phone [prev][tabs][next], tablet [position][prev][next], desktop none
+  const nav = render(html`<div class="board-nav"></div>`);
+  nav.append(tabs.element, pager.element);
+  page.append(nav, board);
   return {
     element: page,
     dispose() {

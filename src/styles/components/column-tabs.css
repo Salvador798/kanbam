@@ -11,19 +11,15 @@
 .column-tabs {
   display: none;
 
+  /* sits in the sticky `.board-nav` row, between the pager arrows */
   @container app (max-width: 599px) {
-    position: sticky;
-    top: 0;
-    z-index: 5;
     display: flex;
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
     gap: var(--space-1);
-    /* bleed to the screen edges like the board, so cards never show beside the strip */
-    margin-inline: calc(var(--pad-x) * -1);
-    padding-inline: var(--pad-x);
     overflow-x: auto;
     scrollbar-width: none;
-    background-color: var(--paper);
-    border-bottom: 1px solid var(--rule);
 
     /* hint that more tabs wait on the right; dropped once the strip reaches its end */
     &.has-more {
@@ -45,7 +41,6 @@
     text-decoration: none;
     white-space: nowrap;
     border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
 
     &[aria-current='true'] {
       color: var(--ink);
