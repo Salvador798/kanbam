@@ -12,16 +12,23 @@
     text-align: center;
   }
 
+  /* Fixed layout: the widths below (by `data-col`, shared with the loading state) are the columns,
+     the title takes the rest, and no row depends on its content: every row is as tall as a
+     two-line title. Text that does not fit is cut with an ellipsis, never wrapped. */
   .list-table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: 0.9375rem;
 
     th,
     td {
       padding: 0.6rem 0.75rem;
+      overflow: hidden;
       text-align: left;
-      vertical-align: top;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
       border-bottom: 1px solid var(--rule);
     }
 
@@ -29,15 +36,15 @@
       font-size: 0.8125rem;
       font-weight: 600;
       color: var(--graphite);
-      white-space: nowrap;
     }
 
     tbody tr.is-selected {
       background-color: color-mix(in srgb, var(--cobalt) 9%, transparent);
     }
 
-    .list-select {
-      width: 2.25rem;
+    th.list-select,
+    td.list-select {
+      text-overflow: clip;
     }
 
     input[type='checkbox'] {
@@ -45,6 +52,111 @@
       height: 1.125rem;
       accent-color: var(--cobalt);
     }
+
+    col[data-col='select'] {
+      width: 2.75rem;
+    }
+
+    col[data-col='column'] {
+      width: 8rem;
+    }
+
+    col[data-col='priority'] {
+      width: 6rem;
+    }
+
+    col[data-col='labels'] {
+      width: 11rem;
+    }
+
+    col[data-col='due'] {
+      width: 15rem;
+    }
+
+    col[data-col='subtasks'] {
+      width: 5.5rem;
+    }
+
+    col[data-col='updated'] {
+      width: 10.5rem;
+    }
+
+    /* below desktop the least useful columns go, and the title keeps at least 40% */
+    @container app (max-width: 1099px) {
+      [data-col='subtasks'],
+      [data-col='updated'] {
+        display: none;
+      }
+
+      col[data-col='due'] {
+        width: 7.5rem;
+      }
+
+      /* the status badge stays for screen readers; sighted users read it from the date's colour */
+      .list-due-status {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      td[data-status='overdue'] .list-due {
+        color: var(--brick);
+      }
+
+      td[data-status='due_soon'] .list-due {
+        color: var(--amber);
+      }
+    }
+
+    @container app (max-width: 899px) {
+      [data-col='labels'] {
+        display: none;
+      }
+    }
+  }
+
+  /* title: up to two lines, cut with an ellipsis, whole words only; one line sits in the middle of the two */
+  .list-title-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2lh;
+  }
+
+  .list-title {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    hyphens: auto;
+    overflow-wrap: normal;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--cobalt);
+      outline-offset: 2px;
+    }
+  }
+
+  .list-title-text {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
 
   .list-sort {
@@ -83,30 +195,10 @@
     color: var(--ink);
   }
 
-  .list-title {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-    overflow-wrap: anywhere;
-
-    &:hover {
-      text-decoration: underline;
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--cobalt);
-      outline-offset: 2px;
-    }
-  }
-
   .list-flag,
   .list-due-status {
     display: inline-block;
+    flex: none;
     margin-left: 0.5rem;
     padding: 0 0.4rem;
     border: 1px solid currentColor;
@@ -137,25 +229,34 @@
 
   .chip-list {
     display: flex;
-    flex-wrap: wrap;
     gap: 0.25rem;
+    min-width: 0;
     margin: 0;
     padding: 0;
+    overflow: hidden;
     list-style: none;
   }
 
-  @media (max-width: 719px) {
+  .list-more {
+    background-color: var(--paper-deep);
+    color: var(--graphite);
+  }
+
+  /* phone: each row is a card of "label: value" lines (the table keeps its semantics) */
+  @container app (max-width: 599px) {
     .list-scroll {
       overflow-x: visible;
     }
 
     .list-table,
-    .list-table tbody {
+    .list-table colgroup,
+    .list-table tbody,
+    .list-table thead {
       display: block;
     }
 
-    .list-table thead {
-      display: block;
+    .list-table colgroup {
+      display: none;
     }
 
     .list-table thead tr {
@@ -167,6 +268,7 @@
     }
 
     .list-table thead th {
+      width: auto;
       padding: 0;
       border: 0;
     }
@@ -184,6 +286,7 @@
     }
 
     .list-table tbody td {
+      width: auto;
       padding: 0;
       border: 0;
       grid-column: 2;
@@ -198,6 +301,17 @@
       content: attr(data-label) ': ';
       color: var(--graphite);
       font-size: 0.8125rem;
+    }
+
+    /* the labels a tablet drops still fit a card line, after their name */
+    .list-table [data-col='labels'] {
+      display: block;
+    }
+
+    .list-table .chip-list {
+      display: inline-flex;
+      max-width: 100%;
+      vertical-align: top;
     }
   }
 }

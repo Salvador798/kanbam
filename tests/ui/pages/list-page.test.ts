@@ -25,6 +25,23 @@ const titles = (root: HTMLElement): (string | null)[] =>
 beforeEach(() => document.body.replaceChildren());
 
 describe('ListPage', () => {
+  it('names every column once in the column group, and every cell by its column', () => {
+    const { render } = mount();
+    const root = render();
+    const cols = Array.from(root.querySelectorAll('colgroup col'), (col) => col.getAttribute('data-col'));
+    expect(cols).toEqual(['select', 'title', 'column', 'priority', 'labels', 'due', 'subtasks', 'updated']);
+    for (const row of [root.querySelector('thead tr'), ...root.querySelectorAll('tbody tr')]) {
+      expect(Array.from(row?.children ?? [], (cell) => cell.getAttribute('data-col'))).toEqual(cols);
+    }
+  });
+
+  it('shows at most two label chips and counts the rest in a "+N" chip', () => {
+    const { render } = mount([{ title: 'Alfa', tags: ['Bug', 'UI', 'Docs', 'Infra'] }]);
+    const chips = Array.from(render().querySelectorAll('tbody .chip-list .label-chip'), (chip) => chip.textContent?.trim());
+    expect(chips).toHaveLength(3);
+    expect(chips[2]).toBe('+2');
+  });
+
   it('renders an accessible table with caption, headers and one row per visible card', () => {
     const { render } = mount();
     const root = render();

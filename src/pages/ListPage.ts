@@ -32,20 +32,25 @@ function DueCell(row: TaskRow, referenceDate: Date): Template {
     dueDate === null
       ? html`<span class="list-muted">Sin fecha</span>`
       : html`<span class="list-due">${formatCalendarDate(dueDate)}</span>`;
-  if (badge === null) return html`<td data-label="Fecha límite">${due}</td>`;
+  if (badge === null) return html`<td data-col="due" data-label="Fecha límite">${due}</td>`;
   return html`
-    <td data-label="Fecha límite" data-status="${badge.status}">
+    <td data-col="due" data-label="Fecha límite" data-status="${badge.status}">
       ${due}<span class="list-due-status">${badge.label}</span>
     </td>
   `;
 }
 
+/** At most this many chips fit the cell; the rest are counted in a "+N" chip. */
+const MAX_CHIPS = 2;
+
 function LabelsCell(row: TaskRow): Template {
-  if (row.labels.length === 0) return html`<td data-label="Etiquetas"><span class="list-muted">—</span></td>`;
+  if (row.labels.length === 0) return html`<td data-col="labels" data-label="Etiquetas"><span class="list-muted">—</span></td>`;
+  const hidden = row.labels.length - MAX_CHIPS;
   return html`
-    <td data-label="Etiquetas">
+    <td data-col="labels" data-label="Etiquetas">
       <ul class="chip-list" aria-label="Etiquetas">
-        ${row.labels.map((label) => html`<li class="label-chip label-${label.color}">${label.name}</li>`)}
+        ${row.labels.slice(0, MAX_CHIPS).map((label) => html`<li class="label-chip label-${label.color}">${label.name}</li>`)}
+        ${hidden > 0 && html`<li class="label-chip list-more" title="${row.labels.slice(MAX_CHIPS).map((label) => label.name).join(', ')}">+${hidden}</li>`}
       </ul>
     </td>
   `;
@@ -56,19 +61,21 @@ function TaskRowTemplate(row: TaskRow, isSelected: boolean, referenceDate: Date)
   const updated = relativeTime(task.updatedAt, referenceDate);
   return html`
     <tr class="${isSelected ? 'is-selected' : ''}" data-task-id="${task.id}" aria-selected="${String(isSelected)}">
-      <td class="list-select">
+      <td class="list-select" data-col="select">
         <input type="checkbox" aria-label="Seleccionar tarjeta: ${task.title}" data-action="select-row" />
       </td>
-      <td data-label="Título">
-        <button class="list-title" type="button" data-action="open-detail">${task.title}</button>
-        ${row.blocked && html`<span class="list-flag">Bloqueada</span>`}
+      <td data-col="title" data-label="Título">
+        <div class="list-title-cell">
+          <button class="list-title" type="button" data-action="open-detail"><span class="list-title-text">${task.title}</span></button>
+          ${row.blocked && html`<span class="list-flag">Bloqueada</span>`}
+        </div>
       </td>
-      <td data-label="Columna">${row.columnTitle}</td>
-      <td data-label="Prioridad">${PRIORITY_LABELS[task.priority]}</td>
+      <td data-col="column" data-label="Columna">${row.columnTitle}</td>
+      <td data-col="priority" data-label="Prioridad">${PRIORITY_LABELS[task.priority]}</td>
       ${LabelsCell(row)}
       ${DueCell(row, referenceDate)}
-      <td data-label="Subtareas">${getSubtaskSummary(task) ?? '—'}</td>
-      <td data-label="Actualizada"><time datetime="${task.updatedAt}">${updated === '' ? '—' : updated}</time></td>
+      <td data-col="subtasks" data-label="Subtareas">${getSubtaskSummary(task) ?? '—'}</td>
+      <td data-col="updated" data-label="Actualizada"><time datetime="${task.updatedAt}">${updated === '' ? '—' : updated}</time></td>
     </tr>
   `;
 }

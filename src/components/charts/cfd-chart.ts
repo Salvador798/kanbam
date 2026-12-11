@@ -17,10 +17,11 @@ import {
 } from './scales.ts';
 import { svgEl, svgText, truncate } from './svg.ts';
 import type { CfdData, Chart } from './types.ts';
+import { CHART_META } from './chart-meta.ts';
 
 /** Ordered stages take a one-hue ordinal ramp; past this many bands neighbours blur, so columns are folded. */
 const CFD_MAX_BANDS = 6;
-const HEIGHT = 300;
+const HEIGHT = CHART_META.cfd.plotHeight;
 const DIRECT_LABEL_MAX = 4;
 
 interface Band {
@@ -143,8 +144,8 @@ function build(data: CfdData, width: number): FrameView | null {
 export function createCfdChart(initial?: CfdData): Chart<CfdData> {
   const chart = makeChart<CfdData>(
     {
-      title: 'Flujo acumulado',
-      caption: 'Tarjetas en cada columna, día a día. Bandas anchas son cuellos de botella.',
+      title: CHART_META.cfd.title,
+      caption: CHART_META.cfd.caption,
       modifier: 'cfd',
     },
     build,

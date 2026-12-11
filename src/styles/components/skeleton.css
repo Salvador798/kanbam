@@ -112,29 +112,14 @@
   vertical-align: top;
 }
 
-/* Metrics loading state: the plot slot stands for plot + legend + footer of a typical chart, so
-   the cards take about the height the loaded ones will (it varies a little with each chart's data).
-   A real plot is mostly empty, so the slot is lighter than text placeholders. */
+/* Metrics loading state: the plot slot takes the loaded plot's height (see charts/sizes.ts) and,
+   as a real plot is mostly empty, is lighter than text placeholders. */
 .skeleton-metrics .skeleton-chart {
-  --sk-h: auto;
   --sk-tone: color-mix(in srgb, var(--ink) 3.5%, var(--surface));
-
-  aspect-ratio: 1.9;
-
-  @container app (max-width: 599px) {
-    aspect-ratio: 1.3;
-  }
 }
 
-/* List loading state: on narrow screens each cell reads "Label: value" on one line, so a bar
-   follows its label instead of wrapping under it. Where the table is tight, a bar never forces its
-   column wider than the room there is, as text wraps instead. */
-.skeleton-list td .skeleton {
-  @container app (max-width: 1299px) {
-    width: min(var(--sk-w, 100%), 100%);
-  }
-}
-
+/* List loading state: where a cell reads "Label: value" on one line (phone), a bar follows its label
+   instead of wrapping under it. */
 .skeleton-list td > .skeleton {
   display: inline-block;
   vertical-align: top;

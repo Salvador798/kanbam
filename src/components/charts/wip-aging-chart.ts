@@ -5,8 +5,9 @@ import type { Explorer, FrameView, LegendItem } from './frame.ts';
 import { bandScale, formatDays, formatNumber, labelStride, linearScale, niceTicks, spreadOffsets } from './scales.ts';
 import { svgEl, svgText, truncate } from './svg.ts';
 import type { Chart, WipAgingData } from './types.ts';
+import { CHART_META } from './chart-meta.ts';
 
-const HEIGHT = 300;
+const HEIGHT = CHART_META.aging.plotHeight;
 const HIT_RADIUS = 28;
 const DOT_GAP = 13;
 const ACTIVE: LegendItem = { label: 'Activa', color: 'var(--chart-series-1)', shape: 'circle' };
@@ -139,8 +140,8 @@ function build(data: WipAgingData, width: number): FrameView | null {
 export function createWipAgingChart(initial?: WipAgingData): Chart<WipAgingData> {
   const chart = makeChart<WipAgingData>(
     {
-      title: 'Antigüedad del trabajo en curso',
-      caption: 'Días que lleva cada tarjeta abierta, por columna. Las bloqueadas se marcan con un rombo.',
+      title: CHART_META.aging.title,
+      caption: CHART_META.aging.caption,
       modifier: 'wip-aging',
     },
     build,

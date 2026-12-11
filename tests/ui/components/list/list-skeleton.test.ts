@@ -34,4 +34,17 @@ describe('ListSkeleton', () => {
     const pills = Array.from(ListSkeleton(5).querySelectorAll('tbody tr'), (row) => row.querySelectorAll('td[data-label="Etiquetas"] .skeleton--pill').length);
     expect(new Set(pills)).toEqual(new Set([0, 1, 2]));
   });
+
+  it('lays out with the same column group as the list, and names every cell by column', () => {
+    const table = ListSkeleton(2);
+    const cols = Array.from(table.querySelectorAll('colgroup col'), (col) => col.getAttribute('data-col'));
+    expect(cols).toEqual(['select', ...LIST_COLUMNS.map((column) => column.id)]);
+    for (const row of table.querySelectorAll('tbody tr')) {
+      expect(Array.from(row.children, (cell) => cell.getAttribute('data-col'))).toEqual(cols);
+    }
+  });
+
+  it('keeps the title in a cell that reserves two lines, like the loaded row', () => {
+    expect(ListSkeleton(1).querySelector('tbody td[data-col="title"] > .list-title-cell .skeleton')).not.toBeNull();
+  });
 });

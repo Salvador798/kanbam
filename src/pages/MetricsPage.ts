@@ -99,7 +99,6 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
     const throughput = createThroughputChart(toThroughputData(metrics));
     const cycle = createCycleTimeChart(toCycleTimeData(metrics, board));
     const aging = createWipAgingChart(toWipAgingData(metrics, board));
-    charts = [cfd, throughput, cycle, aging];
     const grid = render(html`<div class="metrics-grid"></div>`);
     grid.append(card(cfd, CHART_HELPS.cfd), card(throughput, CHART_HELPS.throughput), card(cycle, CHART_HELPS.cycle), card(aging, CHART_HELPS.aging));
     show(
@@ -107,6 +106,8 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
       grid,
       render(html`<p class="metrics-note">${METRICS_NOTE}</p>`),
     );
+    // after `show`, which forgets the previous charts: now that they are laid out, draw them at their real width
+    charts = [cfd, throughput, cycle, aging];
     for (const chart of charts) chart.resize();
   };
 
