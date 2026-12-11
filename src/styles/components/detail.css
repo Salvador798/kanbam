@@ -28,7 +28,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dialog.task-detail[open] {
-    animation: none;
+    animation: fade-in 200ms ease;
   }
 }
 

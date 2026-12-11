@@ -27,8 +27,10 @@
   }
 
   /* press feedback: the interface confirms it heard the click */
-  &:active:not(:disabled) {
-    transform: scale(0.97);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:disabled) {
+      transform: scale(0.97);
+    }
   }
 
   &:disabled {

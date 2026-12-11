@@ -36,6 +36,19 @@
   }
 }
 
+/* reduced motion keeps the fade and drops the movement */
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open] {
+    animation: fade-in 200ms ease;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .dialog-form {
   display: flex;
   flex-direction: column;
