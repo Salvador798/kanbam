@@ -5,8 +5,9 @@ import type { Explorer, FrameView, LegendItem } from './frame.ts';
 import { bandScale, formatDay, formatDayYear, formatNumber, formatWeek, labelStride, linearScale, niceTicks, parseIsoDay } from './scales.ts';
 import { roundedTopBar, svgEl, svgText } from './svg.ts';
 import type { Chart, ThroughputData } from './types.ts';
+import { CHART_META } from './chart-meta.ts';
 
-const HEIGHT = 260;
+const HEIGHT = CHART_META.throughput.plotHeight;
 const BAR_MAX = 24;
 const KEY: LegendItem = { label: 'Tarjetas completadas', color: 'var(--chart-series-1)', shape: 'swatch' };
 
@@ -83,8 +84,8 @@ function build(data: ThroughputData, width: number): FrameView | null {
 export function createThroughputChart(initial?: ThroughputData): Chart<ThroughputData> {
   const chart = makeChart<ThroughputData>(
     {
-      title: 'Rendimiento semanal',
-      caption: 'Tarjetas terminadas cada semana, de lunes a domingo.',
+      title: CHART_META.throughput.title,
+      caption: CHART_META.throughput.caption,
       modifier: 'throughput',
     },
     build,

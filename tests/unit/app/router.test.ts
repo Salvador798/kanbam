@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VIEW_ROUTES, parseRoute, viewHash } from '../../../src/app/router.ts';
+import { VIEW_ROUTES, parseRoute, resolveRoute, viewHash } from '../../../src/app/router.ts';
 
 describe('parseRoute', () => {
   it.each([
@@ -38,5 +38,15 @@ describe('viewHash', () => {
       expect(viewHash(view)).toBe(`#${VIEW_ROUTES[view].path}`);
       expect(parseRoute(viewHash(view))).toEqual({ kind: 'view', view });
     }
+  });
+});
+
+describe('resolveRoute', () => {
+  it('returns the view the hash points at', () => {
+    expect(resolveRoute('#/lista')).toEqual({ kind: 'view', view: 'list' });
+  });
+
+  it.each(['', '#/', '#/nada', '#/board'])('falls back to the board for %j, like the router does', (hash) => {
+    expect(resolveRoute(hash)).toEqual({ kind: 'view', view: 'board' });
   });
 });

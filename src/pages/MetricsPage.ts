@@ -6,7 +6,9 @@ import {
   createWipAgingChart,
 } from '../components/charts/index.ts';
 import {
+  CHART_HELPS,
   DEFAULT_RANGE,
+  METRICS_NOTE,
   RANGE_OPTIONS,
   rangeFor,
   toCfdData,
@@ -16,7 +18,8 @@ import {
   toWipAgingData,
 } from '../components/charts/map.ts';
 import type { RangeOption } from '../components/charts/map.ts';
-import { MetricsSkeleton } from '../components/ui/Skeleton.ts';
+import { MetricsHeader } from '../components/charts/MetricsHeader.ts';
+import { MetricsBodySkeleton } from '../components/charts/MetricsSkeleton.ts';
 import { html, on, render } from '../lib/html.ts';
 import type { Template } from '../lib/html.ts';
 import { requireElement } from '../lib/utils/dom.ts';
@@ -35,14 +38,6 @@ export interface MetricsPageHandle {
 
 const RESIZE_DEBOUNCE_MS = 150;
 
-const HELP = {
-  cfd: 'Muestra cuántas tarjetas hay en cada columna cada día; si una banda se ensancha, ahí se acumula trabajo.',
-  throughput: 'Cuenta las tarjetas terminadas por semana; barras parejas indican un ritmo constante.',
-  cycle:
-    'Cada punto es una tarjeta terminada y los días que tardó desde que se empezó; las líneas marcan cuánto tardó la mayoría.',
-  aging: 'Muestra cuántos días llevan en curso las tarjetas de cada columna; las más altas son las que más llevan esperando.',
-} as const;
-
 const isRangeOption = (value: string): value is RangeOption =>
   RANGE_OPTIONS.some((option) => option.value === value);
 
@@ -52,22 +47,6 @@ interface Mounted {
 }
 
 // ---- sub-templates ----------------------------------------------------------------------
-
-function MetricsHeader(): Template {
-  return html`
-    <div class="metrics-head">
-      <h2 class="metrics-title">Métricas de flujo</h2>
-      <label class="metrics-range" for="metrics-range">
-        <span>Periodo</span>
-        <select name="range" id="metrics-range" data-action="change-range">
-          ${RANGE_OPTIONS.map(
-            (option) => html`<option value="${option.value}">${option.label}</option>`,
-          )}
-        </select>
-      </label>
-    </div>
-  `;
-}
 
 function KpiRow(metrics: FlowMetrics): Template {
   return html`
@@ -120,16 +99,15 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
     const throughput = createThroughputChart(toThroughputData(metrics));
     const cycle = createCycleTimeChart(toCycleTimeData(metrics, board));
     const aging = createWipAgingChart(toWipAgingData(metrics, board));
-    charts = [cfd, throughput, cycle, aging];
     const grid = render(html`<div class="metrics-grid"></div>`);
-    grid.append(card(cfd, HELP.cfd), card(throughput, HELP.throughput), card(cycle, HELP.cycle), card(aging, HELP.aging));
+    grid.append(card(cfd, CHART_HELPS.cfd), card(throughput, CHART_HELPS.throughput), card(cycle, CHART_HELPS.cycle), card(aging, CHART_HELPS.aging));
     show(
       render(KpiRow(metrics)),
       grid,
-      render(html`
-        <p class="metrics-note">Las tarjetas migradas desde versiones anteriores no cuentan en los tiempos.</p>
-      `),
+      render(html`<p class="metrics-note">${METRICS_NOTE}</p>`),
     );
+    // after `show`, which forgets the previous charts: now that they are laid out, draw them at their real width
+    charts = [cfd, throughput, cycle, aging];
     for (const chart of charts) chart.resize();
   };
 
@@ -147,7 +125,7 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
       );
       return;
     }
-    const loading = MetricsSkeleton();
+    const loading = MetricsBodySkeleton();
     loading.dataset.state = 'loading';
     show(loading);
     const result = await store.loadMetrics(rangeFor(range, store.getReferenceDate(), board.createdAt));

@@ -16,8 +16,9 @@ import {
 } from './scales.ts';
 import { svgEl, svgText } from './svg.ts';
 import type { Chart, CycleTimeData, CycleTimePercentiles } from './types.ts';
+import { CHART_META } from './chart-meta.ts';
 
-const HEIGHT = 300;
+const HEIGHT = CHART_META.cycle.plotHeight;
 const HIT_RADIUS = 28;
 const KEY: LegendItem = { label: 'Tarjeta completada', color: 'var(--chart-series-1)', shape: 'circle' };
 
@@ -131,8 +132,8 @@ function build(data: CycleTimeData, width: number): FrameView | null {
 export function createCycleTimeChart(initial?: CycleTimeData): Chart<CycleTimeData> {
   const chart = makeChart<CycleTimeData>(
     {
-      title: 'Tiempo de ciclo',
-      caption: 'Días que tardó cada tarjeta completada; las líneas marcan los percentiles 50, 85 y 95.',
+      title: CHART_META.cycle.title,
+      caption: CHART_META.cycle.caption,
       modifier: 'cycle-time',
     },
     build,

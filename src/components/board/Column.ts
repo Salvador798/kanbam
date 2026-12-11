@@ -18,7 +18,8 @@ export interface ColumnProps {
   onSelectTask?: ((task: Task, extend: boolean) => void) | undefined;
 }
 
-function emptyMessage(hasActiveFilters: boolean): string {
+/** Text of an empty lane (also drawn, as it is, by the loading state). */
+export function emptyMessage(hasActiveFilters: boolean): string {
   return hasActiveFilters
     ? 'Ninguna tarjeta coincide con los filtros.'
     : 'Suelta una tarjeta aquí o crea una con Nueva tarjeta.';

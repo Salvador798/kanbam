@@ -5,6 +5,7 @@ import { html, on, render, renderFragment, type Template } from '../../lib/html.
 import { requireElement, setFieldError } from '../../lib/utils/dom.ts';
 import { createIcon } from '../../lib/utils/icons.ts';
 import type { ToastType } from '../ui/Toast.ts';
+import { skeleton } from '../ui/Skeleton.ts';
 
 export interface BoardSwitcherProps {
   store: BoardStore;
@@ -59,6 +60,18 @@ const SWITCHER_TEMPLATE = html`
     </div>
   </div>
 `;
+
+/** The closed switcher while the board name is still unknown: same trigger box, a skeleton line for the name. */
+export function BoardSwitcherLoading(): HTMLElement {
+  const root = render(SWITCHER_TEMPLATE);
+  root.querySelector('.board-panel')?.remove();
+  const trigger = requireElement<HTMLButtonElement>(root, '[data-role="board-trigger"]');
+  requireElement<HTMLElement>(root, '.board-trigger-name').replaceChildren(
+    renderFragment(skeleton({ width: '4.5rem' })),
+  );
+  trigger.append(createIcon('chevron-down'));
+  return root;
+}
 
 /** Header control: active board name; panel with the board list, an inline "new board" form and the manager. */
 export function BoardSwitcher({ store, onManage, onNotify }: BoardSwitcherProps): BoardSwitcherHandle {

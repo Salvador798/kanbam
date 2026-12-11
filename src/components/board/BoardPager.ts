@@ -21,11 +21,8 @@ const BUTTONS: ReadonlyArray<{ action: 'pager-prev' | 'pager-next'; icon: IconNa
   { action: 'pager-next', icon: 'arrow-right', label: 'Columna siguiente', direction: 1 },
 ];
 
-/**
- * Previous/next column buttons overlaid on a horizontally scrolling board. They scroll by exactly
- * one lane (the snap points follow), disable at the ends and hide entirely when nothing overflows.
- */
-export function BoardPager({ board }: BoardPagerProps): BoardPagerHandle {
+/** The buttons and position label, without behavior (the loading state shows them disabled). */
+export function PagerControls(boardId: string): HTMLElement {
   const element = render(html`
     <div class="board-pager">
       ${BUTTONS.map(
@@ -34,7 +31,7 @@ export function BoardPager({ board }: BoardPagerProps): BoardPagerHandle {
             type="button"
             class="board-pager-btn"
             aria-label="${label}"
-            aria-controls="${board.id}"
+            aria-controls="${boardId}"
             data-action="${action}"
           ></button>
         `,
@@ -42,11 +39,22 @@ export function BoardPager({ board }: BoardPagerProps): BoardPagerHandle {
       <span class="board-pager-status" aria-live="polite"></span>
     </div>
   `);
-  const buttons = new Map<string, HTMLButtonElement>();
   for (const { action, icon } of BUTTONS) {
+    element.querySelector(`[data-action="${action}"]`)?.append(createIcon(icon));
+  }
+  return element;
+}
+
+/**
+ * Previous/next column buttons overlaid on a horizontally scrolling board. They scroll by exactly
+ * one lane (the snap points follow), disable at the ends and hide entirely when nothing overflows.
+ */
+export function BoardPager({ board }: BoardPagerProps): BoardPagerHandle {
+  const element = PagerControls(board.id);
+  const buttons = new Map<string, HTMLButtonElement>();
+  for (const { action } of BUTTONS) {
     const button = element.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
     if (button === null) throw new Error(`BoardPager: missing ${action}`);
-    button.append(createIcon(icon));
     buttons.set(action, button);
   }
 

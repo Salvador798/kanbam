@@ -33,12 +33,29 @@ afterEach(() => {
 });
 
 describe('MetricsPage', () => {
+  it('draws the charts at the width they are laid out in, not at the pre-layout default', async () => {
+    // only attached elements have a width, as in a browser: the charts are built before they are attached
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.isConnected ? 500 : 0;
+    });
+    try {
+      const { root } = mount();
+      await settle(root);
+      const boxes = Array.from(root.querySelectorAll('svg.chart__svg'), (svg) => svg.getAttribute('viewBox'));
+      expect(boxes.length).toBeGreaterThan(0);
+      expect(boxes.every((box) => box?.startsWith('0 0 500 '))).toBe(true);
+    } finally {
+      width.mockRestore();
+    }
+  });
+
   it('shows a loading state, then the KPI tiles and the four charts', async () => {
     const { root, spy } = mount();
     const loading = root.querySelector('[data-state="loading"]');
     expect(loading?.getAttribute('aria-busy')).toBe('true');
     expect(loading?.querySelector('.skeleton-chart')).not.toBeNull();
-    expect(root.textContent).not.toContain('Cargando métricas');
+    // the only loading text is the screen-reader status
+    expect(loading?.querySelector('[role="status"]')?.classList.contains('visually-hidden')).toBe(true);
     expect(root.hasAttribute('data-shortcut-collection')).toBe(false);
     await settle(root);
 

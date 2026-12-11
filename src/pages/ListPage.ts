@@ -2,6 +2,7 @@ import { listRows, sortRows } from '../stores/index.ts';
 import type { BoardStore, SortKey, SortSpec, TaskRow } from '../stores/index.ts';
 import { relativeTime } from '../stores/selectors/activity.ts';
 import { PRIORITY_LABELS } from '../domain/index.ts';
+import { ListHead, LIST_COLUMNS } from '../components/list/ListHead.ts';
 import { html, on, render } from '../lib/html.ts';
 import type { Template } from '../lib/html.ts';
 import { requireElement } from '../lib/utils/dom.ts';
@@ -10,21 +11,6 @@ import { formatCalendarDate, getDueBadge, getSubtaskSummary } from '../stores/se
 export interface ListPageProps {
   readonly store: BoardStore;
 }
-
-interface Column {
-  readonly header: string;
-  readonly sortKey?: SortKey;
-}
-
-const COLUMNS: readonly Column[] = [
-  { header: 'Título', sortKey: 'title' },
-  { header: 'Columna', sortKey: 'column' },
-  { header: 'Prioridad', sortKey: 'priority' },
-  { header: 'Etiquetas' },
-  { header: 'Fecha límite', sortKey: 'dueDate' },
-  { header: 'Subtareas' },
-  { header: 'Actualizada', sortKey: 'updatedAt' },
-];
 
 /** Keys whose natural first direction is "most important / newest first". */
 const DESC_FIRST: ReadonlySet<SortKey> = new Set<SortKey>(['priority', 'updatedAt']);
@@ -35,24 +21,9 @@ function nextSort(current: SortSpec, key: SortKey): SortSpec {
 }
 
 const isSortKey = (value: string | undefined): value is SortKey =>
-  COLUMNS.some((column) => column.sortKey === value);
-
-function ariaSort(sort: SortSpec, key: SortKey): string {
-  if (sort.key !== key) return 'none';
-  return sort.direction === 'asc' ? 'ascending' : 'descending';
-}
+  LIST_COLUMNS.some((column) => column.sortKey === value);
 
 // ---- sub-templates ----------------------------------------------------------------------
-
-function HeaderCell(column: Column, sort: SortSpec): Template {
-  const { sortKey } = column;
-  if (sortKey === undefined) return html`<th scope="col" class="list-unsortable">${column.header}</th>`;
-  return html`
-    <th scope="col" data-sort-key="${sortKey}" aria-sort="${ariaSort(sort, sortKey)}">
-      <button class="list-sort" type="button" data-action="sort">${column.header}</button>
-    </th>
-  `;
-}
 
 function DueCell(row: TaskRow, referenceDate: Date): Template {
   const { dueDate } = row.task;
@@ -61,20 +32,25 @@ function DueCell(row: TaskRow, referenceDate: Date): Template {
     dueDate === null
       ? html`<span class="list-muted">Sin fecha</span>`
       : html`<span class="list-due">${formatCalendarDate(dueDate)}</span>`;
-  if (badge === null) return html`<td data-label="Fecha límite">${due}</td>`;
+  if (badge === null) return html`<td data-col="due" data-label="Fecha límite">${due}</td>`;
   return html`
-    <td data-label="Fecha límite" data-status="${badge.status}">
+    <td data-col="due" data-label="Fecha límite" data-status="${badge.status}">
       ${due}<span class="list-due-status">${badge.label}</span>
     </td>
   `;
 }
 
+/** At most this many chips fit the cell; the rest are counted in a "+N" chip. */
+const MAX_CHIPS = 2;
+
 function LabelsCell(row: TaskRow): Template {
-  if (row.labels.length === 0) return html`<td data-label="Etiquetas"><span class="list-muted">—</span></td>`;
+  if (row.labels.length === 0) return html`<td data-col="labels" data-label="Etiquetas"><span class="list-muted">—</span></td>`;
+  const hidden = row.labels.length - MAX_CHIPS;
   return html`
-    <td data-label="Etiquetas">
+    <td data-col="labels" data-label="Etiquetas">
       <ul class="chip-list" aria-label="Etiquetas">
-        ${row.labels.map((label) => html`<li class="label-chip label-${label.color}">${label.name}</li>`)}
+        ${row.labels.slice(0, MAX_CHIPS).map((label) => html`<li class="label-chip label-${label.color}">${label.name}</li>`)}
+        ${hidden > 0 && html`<li class="label-chip list-more" title="${row.labels.slice(MAX_CHIPS).map((label) => label.name).join(', ')}">+${hidden}</li>`}
       </ul>
     </td>
   `;
@@ -85,19 +61,21 @@ function TaskRowTemplate(row: TaskRow, isSelected: boolean, referenceDate: Date)
   const updated = relativeTime(task.updatedAt, referenceDate);
   return html`
     <tr class="${isSelected ? 'is-selected' : ''}" data-task-id="${task.id}" aria-selected="${String(isSelected)}">
-      <td class="list-select">
+      <td class="list-select" data-col="select">
         <input type="checkbox" aria-label="Seleccionar tarjeta: ${task.title}" data-action="select-row" />
       </td>
-      <td data-label="Título">
-        <button class="list-title" type="button" data-action="open-detail">${task.title}</button>
-        ${row.blocked && html`<span class="list-flag">Bloqueada</span>`}
+      <td data-col="title" data-label="Título">
+        <div class="list-title-cell">
+          <button class="list-title" type="button" data-action="open-detail"><span class="list-title-text">${task.title}</span></button>
+          ${row.blocked && html`<span class="list-flag">Bloqueada</span>`}
+        </div>
       </td>
-      <td data-label="Columna">${row.columnTitle}</td>
-      <td data-label="Prioridad">${PRIORITY_LABELS[task.priority]}</td>
+      <td data-col="column" data-label="Columna">${row.columnTitle}</td>
+      <td data-col="priority" data-label="Prioridad">${PRIORITY_LABELS[task.priority]}</td>
       ${LabelsCell(row)}
       ${DueCell(row, referenceDate)}
-      <td data-label="Subtareas">${getSubtaskSummary(task) ?? '—'}</td>
-      <td data-label="Actualizada"><time datetime="${task.updatedAt}">${updated === '' ? '—' : updated}</time></td>
+      <td data-col="subtasks" data-label="Subtareas">${getSubtaskSummary(task) ?? '—'}</td>
+      <td data-col="updated" data-label="Actualizada"><time datetime="${task.updatedAt}">${updated === '' ? '—' : updated}</time></td>
     </tr>
   `;
 }
@@ -115,14 +93,7 @@ function ListTable(rows: readonly TaskRow[], selected: ReadonlySet<string>, sort
     <div class="list-scroll">
       <table class="list-table">
         <caption class="visually-hidden">Lista de tarjetas: ${rows.length} ${rows.length === 1 ? 'tarjeta' : 'tarjetas'}</caption>
-        <thead>
-          <tr>
-            <th class="list-select" scope="col">
-              <input type="checkbox" aria-label="Seleccionar todas las tarjetas visibles" data-action="select-all-rows" />
-            </th>
-            ${COLUMNS.map((column) => HeaderCell(column, sort))}
-          </tr>
-        </thead>
+        ${ListHead(sort)}
         <tbody>
           ${rows.map((row) => TaskRowTemplate(row, selected.has(row.task.id), referenceDate))}
         </tbody>

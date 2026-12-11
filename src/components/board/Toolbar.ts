@@ -49,19 +49,16 @@ function isDueFilterStatus(value: string): value is (typeof DUE_FILTER_STATUSES)
   return (DUE_FILTER_STATUSES as readonly string[]).includes(value);
 }
 
-export function Toolbar({
-  store,
-  onNewTask,
-  onRequestResetData,
-  onNotify,
-  getView,
-  onSelectView,
-  onManageBoards,
-  onOpenColumns,
-  onOpenLabels,
-  onOpenArchive,
-  onOpenTemplates,
-}: ToolbarProps): ToolbarHandle {
+export interface ToolbarChromeOptions {
+  /** Keep the "restablecer datos" action in the menu. */
+  readonly resettable: boolean;
+}
+
+/**
+ * The header's static chrome (wordmark, actions, search, filters, history, empty switcher slots)
+ * with its icons, and no behavior. `Toolbar` wires it; the loading state shows it as it is.
+ */
+export function ToolbarChrome({ resettable }: ToolbarChromeOptions): HTMLElement {
   const header = render(html`
     <header class="toolbar">
       <div class="toolbar-brand">
@@ -75,7 +72,7 @@ export function Toolbar({
 
         <div class="disclosure toolbar-menu" data-role="menu-root">
           <button class="btn btn-ghost btn-icon" type="button" data-role="menu-trigger" aria-label="Más opciones" title="Más opciones"></button>
-          <div class="disclosure-panel menu-panel" id="more-menu" role="menu" aria-label="Más opciones">
+          <div class="disclosure-panel menu-panel" id="more-menu" role="menu" hidden aria-label="Más opciones">
             <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-columns">Columnas</button>
             <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-labels">Etiquetas</button>
             <button class="btn btn-ghost menu-item" role="menuitem" type="button" data-action="open-templates">Plantillas</button>
@@ -105,7 +102,7 @@ export function Toolbar({
           <span>Filtros</span>
           <span class="filter-count" data-role="filter-count" aria-hidden="true" hidden></span>
         </button>
-        <div class="disclosure-panel filters-panel" id="filters-panel" role="group" aria-label="Filtros">
+        <div class="disclosure-panel filters-panel" id="filters-panel" role="group" hidden aria-label="Filtros">
           <select class="select" data-role="priority" data-action="filter-priority" aria-label="Filtrar por prioridad">
             <option value="all">Prioridad: todas</option>
             ${optionsMarkup(PRIORITIES.map((value) => ({ value, label: PRIORITY_LABELS[value] })))}
@@ -132,6 +129,30 @@ export function Toolbar({
       <div class="toolbar-views" data-slot="views"></div>
     </header>
   `);
+  if (!resettable) header.querySelector('[data-action="reset-data"]')?.remove();
+  const newGlyph = createIcon('plus');
+  newGlyph.classList.add('toolbar-new-icon');
+  requireElement<HTMLButtonElement>(header, '.toolbar-new').prepend(newGlyph);
+  requireElement<HTMLButtonElement>(header, '[data-action="undo"]').append(createIcon('undo'));
+  requireElement<HTMLButtonElement>(header, '[data-action="redo"]').append(createIcon('redo'));
+  requireElement<HTMLButtonElement>(header, '[data-role="menu-trigger"]').append(createIcon('more'));
+  return header;
+}
+
+export function Toolbar({
+  store,
+  onNewTask,
+  onRequestResetData,
+  onNotify,
+  getView,
+  onSelectView,
+  onManageBoards,
+  onOpenColumns,
+  onOpenLabels,
+  onOpenArchive,
+  onOpenTemplates,
+}: ToolbarProps): ToolbarHandle {
+  const header = ToolbarChrome({ resettable: onRequestResetData !== undefined });
 
   const searchInput = requireElement<HTMLInputElement>(header, '[data-role="search"]');
   const prioritySelect = requireElement<HTMLSelectElement>(header, '[data-role="priority"]');
@@ -142,7 +163,6 @@ export function Toolbar({
   const filtersTrigger = requireElement<HTMLButtonElement>(header, '[data-role="filters-trigger"]');
   const filtersPanel = requireElement<HTMLElement>(header, '#filters-panel');
   const filterCount = requireElement<HTMLElement>(header, '[data-role="filter-count"]');
-  if (onRequestResetData === undefined) header.querySelector('[data-action="reset-data"]')?.remove();
   const menuRoot = requireElement<HTMLElement>(header, '[data-role="menu-root"]');
   const menuTrigger = requireElement<HTMLButtonElement>(header, '[data-role="menu-trigger"]');
   const menuPanel = requireElement<HTMLElement>(header, '#more-menu');
@@ -158,13 +178,6 @@ export function Toolbar({
 
   const switcher = BoardSwitcher({ store, onManage: onManageBoards, onNotify });
   requireElement<HTMLElement>(header, '.toolbar-brand').append(switcher.element);
-
-  const newGlyph = createIcon('plus');
-  newGlyph.classList.add('toolbar-new-icon');
-  requireElement<HTMLButtonElement>(header, '.toolbar-new').prepend(newGlyph);
-  undoBtn.append(createIcon('undo'));
-  redoBtn.append(createIcon('redo'));
-  menuTrigger.append(createIcon('more'));
 
   createDisclosure(filtersRoot, filtersTrigger, filtersPanel);
   const menu = createDisclosure(menuRoot, menuTrigger, menuPanel);

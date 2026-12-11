@@ -2,6 +2,7 @@ import { monthGrid, tasksByDueDate, undatedCount } from '../stores/index.ts';
 import type { BoardStore } from '../stores/index.ts';
 import { getDueDateEvaluation } from '../domain/index.ts';
 import type { Task } from '../domain/index.ts';
+import { CalendarHeader, DayHeading, WeekdayHeader, isoDay, monthTitle } from '../components/calendar/calendar-parts.ts';
 import { html, on, render, renderFragment } from '../lib/html.ts';
 import type { Template } from '../lib/html.ts';
 
@@ -23,20 +24,6 @@ export interface CalendarPageProps {
 
 const MAX_VISIBLE = 3;
 const DAY_MS = 86_400_000;
-const WEEKDAYS: readonly { readonly short: string; readonly full: string }[] = [
-  { short: 'L', full: 'lunes' },
-  { short: 'M', full: 'martes' },
-  { short: 'X', full: 'miércoles' },
-  { short: 'J', full: 'jueves' },
-  { short: 'V', full: 'viernes' },
-  { short: 'S', full: 'sábado' },
-  { short: 'D', full: 'domingo' },
-];
-
-const monthFormat = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const dayFormat = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-
-const isoDay = (referenceDate: Date): string => referenceDate.toISOString().slice(0, 10);
 
 export function createCalendarCursor(referenceDate: Date): CalendarCursor {
   const today = isoDay(referenceDate);
@@ -59,33 +46,6 @@ function plural(count: number, one: string, many: string): string {
 }
 
 // ---- sub-templates ----------------------------------------------------------------------
-
-function CalendarHeader(cursor: CalendarCursor): Template {
-  return html`
-    <div class="cal-header">
-      <h2 class="cal-title" aria-live="polite">${monthFormat.format(Date.UTC(cursor.year, cursor.month - 1, 1))}</h2>
-      <div class="cal-controls" role="group" aria-label="Navegar por meses">
-        <button class="btn btn-outline btn-sm" type="button" data-action="prev-month" aria-label="Mes anterior">‹</button>
-        <button class="btn btn-outline btn-sm" type="button" data-action="today" aria-label="Ir a hoy">Hoy</button>
-        <button class="btn btn-outline btn-sm" type="button" data-action="next-month" aria-label="Mes siguiente">›</button>
-      </div>
-    </div>
-  `;
-}
-
-function WeekdayHeader(): Template {
-  return html`
-    <div class="cal-row" role="row">
-      ${WEEKDAYS.map(
-        (weekday) => html`
-          <div class="cal-weekday" role="columnheader">
-            <span aria-hidden="true">${weekday.short}</span><span class="visually-hidden">${weekday.full}</span>
-          </div>
-        `,
-      )}
-    </div>
-  `;
-}
 
 function TaskButton(task: Task, referenceDate: Date): Template {
   const overdue = getDueDateEvaluation(task.dueDate, referenceDate).status === 'overdue';
@@ -112,12 +72,7 @@ function DayCell({ date, inMonth, today, focusDate, tasks, expanded, referenceDa
   const shown = expanded ? tasks : tasks.slice(0, MAX_VISIBLE);
   return html`
     <div class="cal-cell${inMonth ? '' : ' is-outside'}${date === today ? ' is-today' : ''}" role="gridcell" tabindex="${date === focusDate ? '0' : '-1'}" data-date="${date}">
-      <div class="cal-day">
-        <span class="cal-num" aria-hidden="true">${String(Number(date.slice(8, 10)))}</span>
-        <span class="visually-hidden">${dayFormat.format(Date.parse(`${date}T00:00:00Z`))}</span>
-        ${date === today && html`<span class="cal-today-mark">Hoy</span>`}
-        ${overdueCount > 0 && html`<span class="cal-overdue-mark">${overdueCount === 1 ? '1 vencida' : `${overdueCount} vencidas`}</span>`}
-      </div>
+      ${DayHeading(date, today, overdueCount > 0 && html`<span class="cal-overdue-mark">${overdueCount === 1 ? '1 vencida' : `${overdueCount} vencidas`}</span>`)}
       ${shown.length > 0 && html`<div class="cal-tasks">${shown.map((task) => TaskButton(task, referenceDate))}</div>`}
       ${tasks.length > MAX_VISIBLE &&
       html`<button class="cal-more" type="button" aria-expanded="${String(expanded)}" data-action="toggle-more">${expanded ? 'Mostrar menos' : `+${tasks.length - MAX_VISIBLE} más`}</button>`}
@@ -161,9 +116,9 @@ export function CalendarPage({ store, cursor: given }: CalendarPageProps): HTMLE
 
     root.replaceChildren(
       renderFragment(html`
-        ${CalendarHeader(cursor)}
+        ${CalendarHeader(cursor.year, cursor.month)}
         <div class="cal-scroll">
-          <div class="cal-grid" role="grid" aria-label="${monthFormat.format(Date.UTC(cursor.year, cursor.month - 1, 1))}">
+          <div class="cal-grid" role="grid" aria-label="${monthTitle(cursor.year, cursor.month)}">
             ${WeekdayHeader()}
             ${weeks.map(
               (week) => html`

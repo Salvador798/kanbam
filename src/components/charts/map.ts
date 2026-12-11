@@ -18,13 +18,26 @@ export const RANGE_OPTIONS: readonly { readonly value: RangeOption; readonly lab
 
 export const DEFAULT_RANGE: RangeOption = '30';
 
+/** What each chart card says under the chart, in display order (also drawn by the loading state). */
+export const CHART_HELPS = {
+  cfd: 'Muestra cuántas tarjetas hay en cada columna cada día; si una banda se ensancha, ahí se acumula trabajo.',
+  throughput: 'Cuenta las tarjetas terminadas por semana; barras parejas indican un ritmo constante.',
+  cycle:
+    'Cada punto es una tarjeta terminada y los días que tardó desde que se empezó; las líneas marcan cuánto tardó la mayoría.',
+  aging: 'Muestra cuántos días llevan en curso las tarjetas de cada columna; las más altas son las que más llevan esperando.',
+} as const;
+
+export const METRICS_NOTE = 'Las tarjetas migradas desde versiones anteriores no cuentan en los tiempos.';
+
 const DAY_MS = 86_400_000;
 const MAX_HISTORY_DAYS = 730;
 const MISSING = '—';
 const DELETED_TITLE = 'Tarjeta eliminada';
 
+export const KPI_IDS = ['completed', 'cycle', 'throughput', 'wip', 'blocked'] as const;
+
 export interface Kpi {
-  readonly id: 'completed' | 'cycle' | 'throughput' | 'wip' | 'blocked';
+  readonly id: (typeof KPI_IDS)[number];
   readonly label: string;
   readonly value: string;
 }
@@ -41,8 +54,11 @@ export function formatDays(days: number | null): string {
   return `${decimal(days)} ${rounded === 1 ? 'día' : 'días'}`;
 }
 
+/** What follows the number of the throughput tile, whatever the number is. */
+export const PER_WEEK_UNIT = 'por semana';
+
 export function formatPerWeek(perWeek: number): string {
-  return `${decimal(perWeek)} por semana`;
+  return `${decimal(perWeek)} ${PER_WEEK_UNIT}`;
 }
 
 export function rangeFor(option: RangeOption, now: Date, boardCreatedAt: string): MetricsRange {
@@ -106,16 +122,22 @@ export function toWipAgingData(metrics: FlowMetrics, board: Board): WipAgingData
   return p85 === null ? { columns, cards } : { columns, cards, p85 };
 }
 
+/** Tile labels, in display order: static text, so the loading state can draw them before any value exists. */
+export const KPI_LABELS: Readonly<Record<Kpi['id'], string>> = {
+  completed: 'Terminadas',
+  cycle: 'Tiempo de ciclo mediano',
+  throughput: 'Terminadas por semana (últimas 4)',
+  wip: 'Trabajo en curso',
+  blocked: 'Bloqueadas',
+};
+
 export function toKpis(summary: MetricsSummary): readonly Kpi[] {
-  return [
-    { id: 'completed', label: 'Terminadas', value: String(summary.completed) },
-    { id: 'cycle', label: 'Tiempo de ciclo mediano', value: formatDays(summary.medianCycleDays) },
-    {
-      id: 'throughput',
-      label: 'Terminadas por semana (últimas 4)',
-      value: formatPerWeek(summary.throughputLast4Weeks / 4),
-    },
-    { id: 'wip', label: 'Trabajo en curso', value: String(summary.wip) },
-    { id: 'blocked', label: 'Bloqueadas', value: String(summary.blocked) },
-  ];
+  const values: Readonly<Record<Kpi['id'], string>> = {
+    completed: String(summary.completed),
+    cycle: formatDays(summary.medianCycleDays),
+    throughput: formatPerWeek(summary.throughputLast4Weeks / 4),
+    wip: String(summary.wip),
+    blocked: String(summary.blocked),
+  };
+  return KPI_IDS.map((id) => ({ id, label: KPI_LABELS[id], value: values[id] }));
 }
