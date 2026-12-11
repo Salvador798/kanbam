@@ -365,6 +365,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
     const remove = createConfirmButton({
       label: 'Eliminar',
       ariaLabel: 'Eliminar comentario',
+      className: 'btn btn-outline btn-sm',
       action: 'delete-comment',
       confirmLabel: 'Sí, eliminar',
       onConfirm: () => {
