@@ -59,7 +59,7 @@ interface ButtonOptions {
 }
 
 function actionButton(label: string, action: string, options: ButtonOptions = {}): Template {
-  const className = options.className ?? 'btn btn-ghost btn-sm';
+  const className = options.className ?? 'btn btn-outline btn-sm';
   return options.ariaLabel === undefined
     ? html`<button type="button" class="${className}" data-action="${action}">${label}</button>`
     : html`<button type="button" class="${className}" aria-label="${options.ariaLabel}" data-action="${action}">${label}</button>`;
@@ -104,6 +104,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
   let unsubscribe: (() => void) | null = null;
   let restoreFocus: (() => void) | null = null;
   let editingDescription = false;
+  let blockFormOpen = false;
   let descriptionDraft = '';
   let editingCommentId: string | null = null;
   let commentEditDraft = '';
@@ -168,7 +169,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
       <header class="detail-header" data-priority="${task.priority}">
         <div class="detail-title-row">
           <h2 id="${ID}-title">${task.title}</h2>
-          ${actionButton('×', 'close', { ariaLabel: 'Cerrar detalle' })}
+          ${actionButton('×', 'close', { ariaLabel: 'Cerrar detalle', className: 'btn btn-ghost btn-sm' })}
         </div>
         <dl class="detail-facts">
           <dt>Columna</dt><dd>${columnTitle}</dd>
@@ -184,19 +185,29 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
 
   const blockedTemplate = (reason: string): Template => html`
     <p class="detail-blocked" role="status"><strong>Bloqueada</strong>: ${reason}</p>
-    ${actionButton('Desbloquear', 'unblock', { className: 'btn btn-sm' })}
+    ${actionButton('Desbloquear', 'unblock', { className: 'btn btn-outline btn-sm' })}
   `;
+
+  const blockPromptTemplate = (): Template => actionButton('Marcar como bloqueada', 'start-block');
 
   const blockFormTemplate = (): Template => html`
     ${field(`${ID}-block-input`, 'Motivo del bloqueo (obligatorio)', slot('block-input'))}
     ${slot('block-error')}
-    ${actionButton('Bloquear', 'block', { className: 'btn btn-sm' })}
+    <div class="detail-actions">
+      ${actionButton('Bloquear', 'block', { className: 'btn btn-primary btn-sm' })}
+      ${actionButton('Cancelar', 'cancel-block', { className: 'btn btn-ghost btn-sm' })}
+    </div>
   `;
 
   const renderBlock = (task: Task): HTMLElement => {
-    const body = task.blocked === null ? blockFormTemplate() : blockedTemplate(task.blocked.reason);
+    const body =
+      task.blocked !== null
+        ? blockedTemplate(task.blocked.reason)
+        : blockFormOpen
+          ? blockFormTemplate()
+          : blockPromptTemplate();
     const block = render(section('Bloqueo', `${ID}-block-h`, body));
-    if (task.blocked === null) fillSlots(block, { 'block-input': blockInput, 'block-error': blockError });
+    if (task.blocked === null && blockFormOpen) fillSlots(block, { 'block-input': blockInput, 'block-error': blockError });
     return block;
   };
 
@@ -224,7 +235,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
           </div>
           ${planHint(task)}
           ${slot('plan-error')}
-          ${actionButton('Guardar fechas', 'save-plan', { className: 'btn btn-sm' })}
+          ${actionButton('Guardar fechas', 'save-plan', { className: 'btn btn-outline btn-sm' })}
         `,
       ),
     );
@@ -248,7 +259,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
           ${errorLineTemplate(`${ID}-desc-error`, 'description-error')}
           <div class="detail-actions">
             ${actionButton('Guardar', 'save-description', { className: 'btn btn-primary btn-sm' })}
-            ${actionButton('Cancelar', 'cancel-description')}
+            ${actionButton('Cancelar', 'cancel-description', { className: 'btn btn-ghost btn-sm' })}
           </div>
         `,
       ),
@@ -284,7 +295,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
       <li class="${rowClass}" data-subtask-id="${subtask.id}">
         <input type="checkbox" aria-label="Completar subtarea: ${subtask.title}" data-action="toggle-subtask" />
         <span class="subtask-title-text">${subtask.title}</span>
-        ${actionButton('Quitar', 'remove-subtask', { ariaLabel: `Quitar subtarea: ${subtask.title}` })}
+        ${actionButton('Quitar', 'remove-subtask', { ariaLabel: `Quitar subtarea: ${subtask.title}`, className: 'btn btn-ghost btn-sm' })}
       </li>
     `;
   };
@@ -300,7 +311,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
           <ul class="subtask-list">${task.subtasks.map(subtaskRowTemplate)}</ul>
           <div class="tag-entry">
             ${slot('subtask-input')}
-            ${actionButton('Añadir', 'add-subtask', { className: 'btn btn-sm' })}
+            ${actionButton('Añadir', 'add-subtask', { className: 'btn btn-outline btn-sm' })}
           </div>
           ${slot('subtask-error')}
         `,
@@ -332,7 +343,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
         ${errorLineTemplate(`${ID}-comment-edit-error-${comment.id}`, 'comment-edit-error')}
         <div class="detail-actions">
           ${actionButton('Guardar', 'save-comment', { className: 'btn btn-primary btn-sm' })}
-          ${actionButton('Cancelar', 'cancel-comment')}
+          ${actionButton('Cancelar', 'cancel-comment', { className: 'btn btn-ghost btn-sm' })}
         </div>
       </li>
     `);
@@ -379,7 +390,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
           ${hasComments ? html`<ul class="comment-list"></ul>` : emptyNote('Aún no hay comentarios.')}
           ${field(`${ID}-comment-input`, 'Nuevo comentario (admite Markdown)', slot('comment-input'))}
           ${slot('comment-error')}
-          ${actionButton('Comentar', 'add-comment', { className: 'btn btn-sm' })}
+          ${actionButton('Comentar', 'add-comment', { className: 'btn btn-outline btn-sm' })}
         `,
       ),
     );
@@ -532,7 +543,22 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
     }
     blockInput.value = '';
     hideError(blockInput, blockError);
+    blockFormOpen = false;
     announce('Tarjeta bloqueada.');
+  };
+
+  const startBlock = (): void => {
+    blockFormOpen = true;
+    renderDetail();
+    blockInput.focus();
+  };
+
+  const cancelBlock = (): void => {
+    blockFormOpen = false;
+    blockInput.value = '';
+    hideError(blockInput, blockError);
+    renderDetail();
+    focusIn('[data-action="start-block"]');
   };
 
   const savePlan = (task: Task, saveButton: HTMLElement): void => {
@@ -579,6 +605,8 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
       if (toastFailure(store.unblockTask(task.id))) return;
       announce('Tarjeta desbloqueada.');
     }),
+    'start-block': startBlock,
+    'cancel-block': cancelBlock,
     block: withTask(blockTask),
     'save-plan': withTask(savePlan),
     'edit-description': withTask(editDescription),
@@ -649,6 +677,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
     taskId = null;
     activitySeq += 1;
     editingDescription = false;
+    blockFormOpen = false;
     editingCommentId = null;
     for (const [control, error] of [
       [blockInput, blockError],
@@ -678,6 +707,7 @@ export function createTaskDetail({ store, toast, announce, onEditTask, onDeleteT
     taskId = id;
     restoreFocus = rememberFocus();
     editingDescription = false;
+    blockFormOpen = false;
     editingCommentId = null;
     renderDetail();
     unsubscribe = store.subscribe(() => renderDetail());

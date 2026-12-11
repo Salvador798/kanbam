@@ -26,10 +26,11 @@ test('a comment added in the detail survives a reload', async ({ page }) => {
 test('a blocked card shows "Bloqueada" on the board', async ({ page }) => {
   const title = await openFirstCard(page);
   const detail = page.locator('dialog.task-detail');
-  await detail.getByRole('button', { name: 'Bloquear' }).click();
+  await detail.getByRole('button', { name: 'Marcar como bloqueada' }).click();
+  await detail.getByRole('button', { name: 'Bloquear', exact: true }).click();
   await expect(detail.locator('[data-role="block-error"]')).toBeVisible();
   await detail.getByLabel('Motivo del bloqueo (obligatorio)').fill('Esperando revisión');
-  await detail.getByRole('button', { name: 'Bloquear' }).click();
+  await detail.getByRole('button', { name: 'Bloquear', exact: true }).click();
   await detail.getByRole('button', { name: 'Cerrar detalle' }).click();
 
   const card = page.locator('.task-card', { hasText: title }).first();

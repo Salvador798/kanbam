@@ -65,6 +65,15 @@ describe('TaskDetail', () => {
     expect(q(detail.element, '.detail-due').textContent).not.toBe('');
   });
 
+  it('renders inline actions as real buttons with a visible affordance', () => {
+    const { detail, taskId, store } = mount();
+    store.addComment(taskId, 'hola');
+    detail.open(taskId);
+    for (const selector of ['[data-action="start-block"]', '[data-action="edit-description"]', '[data-action="edit-comment"]', '[data-action="add-comment"]', '[data-action="add-subtask"]']) {
+      expect(q(detail.element, selector).className).toContain('btn-outline');
+    }
+  });
+
   it('offers Editar, Archivar and Eliminar in the footer and closes before delegating', () => {
     const created = createTestStore([{ title: 'Alpha' }]);
     const onEditTask = vi.fn();
@@ -115,9 +124,32 @@ describe('TaskDetail', () => {
     expect(store.getColumnTasks('todo')[0]?.description).toBe('Hola **mundo**');
   });
 
+  it('shows only "Marcar como bloqueada" on open, with no field and no error', () => {
+    const { detail, taskId } = mount();
+    detail.open(taskId);
+    expect(q(detail.element, '[data-action="start-block"]').textContent).toBe('Marcar como bloqueada');
+    expect(detail.element.querySelector('[data-role="block-reason"]')).toBeNull();
+    expect(detail.element.querySelector('[data-action="block"]')).toBeNull();
+    expect(detail.element.querySelector('[aria-invalid="true"]')).toBeNull();
+  });
+
+  it('reveals the reason field on demand, focuses it, and cancel hides it again', () => {
+    const { detail, taskId } = mount();
+    detail.open(taskId);
+    click(detail.element, '[data-action="start-block"]');
+    const input = q<HTMLInputElement>(detail.element, '[data-role="block-reason"]');
+    expect(document.activeElement).toBe(input);
+    expect(q(detail.element, '[data-role="block-error"]').hidden).toBe(true);
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    click(detail.element, '[data-action="cancel-block"]');
+    expect(detail.element.querySelector('[data-role="block-reason"]')).toBeNull();
+    expect(detail.element.querySelector('[data-action="start-block"]')).not.toBeNull();
+  });
+
   it('requires a reason to block, then blocks and unblocks', () => {
     const { detail, taskId, store, announce } = mount();
     detail.open(taskId);
+    click(detail.element, '[data-action="start-block"]');
     click(detail.element, '[data-action="block"]');
     expect(store.getColumnTasks('todo')[0]?.blocked).toBeNull();
     const error = q(detail.element, '[data-role="block-error"]');
