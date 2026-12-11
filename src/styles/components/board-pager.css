@@ -79,6 +79,12 @@
     }
   }
 
+  /* the glyph stays small and calm; the round target carries the size */
+  .icon {
+    width: 18px;
+    height: 18px;
+  }
+
   &[aria-disabled='true'] {
     opacity: 0.35;
     cursor: default;
