@@ -20,9 +20,11 @@
     min-width: 0;
   }
 
-  /* wide screens: toolbar and page share one centered measure */
+  /* wide screens: toolbar and page share one centered measure (the loading state nests them in
+     display: contents wrappers, which must not change that) */
   & > .toolbar,
-  & > .app-page {
+  & > .app-page,
+  & > .skeleton-region > .skeleton-content > :is(.toolbar, .app-page) {
     width: 100%;
     max-width: var(--content-max);
     margin-inline: auto;

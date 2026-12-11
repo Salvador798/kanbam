@@ -1,122 +1,69 @@
-import { DEFAULT_BOARD_SHAPE } from '../../lib/board-shape.ts';
-import type { BoardShape, ColumnShape, TitleLines } from '../../lib/board-shape.ts';
-import { html, render, type Template } from '../../lib/html.ts';
-
-type Block = Template;
-
-/** One shimmering placeholder block; purely decorative. */
-export function skeletonBlock(className = ''): Block {
-  return html`<span class="skeleton ${className}" aria-hidden="true"></span>`;
-}
-
-const repeat = (count: number, make: (index: number) => Block): Block[] =>
-  Array.from({ length: count }, (_, index) => make(index));
+import { html, render } from '../../lib/html.ts';
+import type { Template } from '../../lib/html.ts';
 
 /**
- * Wraps placeholder content in a busy region: screen readers get a hidden "Cargando…" status,
- * sighted users see only the blocks.
+ * Loading placeholders, usable anywhere. A placeholder stands in for content that is NOT known yet:
+ * render what is known for real, skeleton the rest, and size every placeholder after the text or
+ * control it replaces (em / lh / ch) so it takes the same box and about the same ink.
+ *
+ * ```ts
+ * loadingRegion(html`<h2>${title}</h2>${skeletonText(2, ['100%', '60%'])}`, { label: 'Cargando notas…' });
+ * ```
  */
-function region(className: string, content: Block): HTMLElement {
+
+export type SkeletonShape = 'text' | 'pill' | 'circle' | 'block';
+
+export interface SkeletonOptions {
+  /** `text` (default): one line of text; `pill`: chip or badge; `circle`: avatar, dot; `block`: panel, tile. */
+  readonly shape?: SkeletonShape;
+  /** A CSS length (`60%`, `6em`, `120px`); default: the full width. */
+  readonly width?: string;
+  /** A CSS length; default: the shape's own (text and pill follow the line height, block is 4rem). */
+  readonly height?: string;
+  readonly className?: string;
+}
+
+/** Only plain lengths reach the style attribute: a size can never smuggle in other CSS. */
+const LENGTH = /^\d*\.?\d+(?:%|px|em|rem|ch|lh)$/;
+
+function sizeVar(name: '--sk-w' | '--sk-h', value: string | undefined): string {
+  if (value === undefined) return '';
+  if (!LENGTH.test(value)) throw new RangeError(`skeleton: "${value}" is not a CSS length (e.g. 60%, 6em).`);
+  return `${name}: ${value};`;
+}
+
+/** One shimmering placeholder; purely decorative, so it is hidden from assistive tech. */
+export function skeleton({ shape = 'text', width, height, className = '' }: SkeletonOptions = {}): Template {
+  const size = sizeVar('--sk-w', width) + sizeVar('--sk-h', height);
+  return html`<span class="skeleton skeleton--${shape} ${className}" style="${size}" aria-hidden="true"></span>`;
+}
+
+/**
+ * `lines` text lines stacked in a block, each as tall as a line of the surrounding text.
+ * `widths[i]` sizes line `i` (the last one repeats); by default every line is full and the last is shorter.
+ */
+export function skeletonText(lines: number, widths: readonly string[] = []): Template {
+  const width = (index: number): string =>
+    widths[index] ?? widths[widths.length - 1] ?? (lines > 1 && index === lines - 1 ? '60%' : '100%');
+  return html`${Array.from({ length: lines }, (_, index) => skeleton({ width: width(index) }))}`;
+}
+
+export interface LoadingRegionOptions {
+  /** Announced to screen readers; sighted users only see the placeholders. */
+  readonly label?: string;
+  readonly className?: string;
+}
+
+/**
+ * Busy wrapper: `aria-busy`, a hidden "Cargando…" status, and the content `inert` so nothing in it
+ * can be focused or clicked while it is only a preview. The wrappers take no box of their own
+ * (`display: contents`), so the content lays out exactly where the loaded content will.
+ */
+export function loadingRegion(content: Template, { label = 'Cargando…', className = '' }: LoadingRegionOptions = {}): HTMLElement {
   return render(html`
     <div class="skeleton-region ${className}" aria-busy="true">
-      <span class="visually-hidden" role="status">Cargando…</span>
-      ${content}
+      <span class="visually-hidden" role="status">${label}</span>
+      <div class="skeleton-content" inert>${content}</div>
     </div>
   `);
-}
-
-/**
- * Same anatomy as `.task-card`: title slot (always two lines tall, filled with one or two lines),
- * two meta rows, and the touch action row.
- */
-function cardPlaceholder(titleLines: TitleLines): Block {
-  const twoLines = titleLines === 2;
-  return html`
-    <div class="task-card skeleton-card" aria-hidden="true">
-      <div class="task-title ${twoLines ? 'skeleton-title-2' : ''}">
-        ${skeletonBlock('skeleton-line')}${twoLines ? skeletonBlock('skeleton-line skeleton-line-short') : null}
-      </div>
-      <div class="task-meta">${skeletonBlock('skeleton-line skeleton-meta-line')}</div>
-      <div class="task-meta task-meta-detail">${skeletonBlock('skeleton-line skeleton-meta-line skeleton-meta-short')}</div>
-      <div class="skeleton-actions">${skeletonBlock('skeleton-actions-bar')}</div>
-    </div>
-  `;
-}
-
-/** An empty lane keeps the real empty-state slot (`.column-empty`), same box, no text. */
-const EMPTY_LANE: Block = html`<div class="column-empty skeleton-empty" aria-hidden="true"></div>`;
-
-function lanePlaceholder({ cards, titleLines }: ColumnShape): Block {
-  return html`
-    <section class="column" aria-hidden="true">
-      <div class="column-header">
-        ${skeletonBlock('skeleton-title')}
-        ${skeletonBlock('skeleton-count')}
-      </div>
-      <div class="column-list">
-        ${cards === 0 ? EMPTY_LANE : titleLines.slice(0, cards).map(cardPlaceholder)}
-      </div>
-    </section>
-  `;
-}
-
-/**
- * Board view shape, built from the real layout primitives (`.toolbar`, `.app-page`, `.board-nav`,
- * `.board`, `.column`, `.task-card`) so every box lands where the loaded UI will put it.
- * The region itself is `display: contents`, so toolbar and page are direct children of the shell.
- * `shape` is the last board the visitor saw (cards per lane, title lines), so lane heights match.
- */
-export function BoardSkeleton(shape: BoardShape = DEFAULT_BOARD_SHAPE): HTMLElement {
-  return region(
-    'skeleton-board',
-    html`
-      <header class="toolbar" aria-hidden="true">
-        <div class="toolbar-brand">${skeletonBlock('skeleton-control skeleton-brand')}</div>
-        <div class="toolbar-actions">
-          ${skeletonBlock('skeleton-control skeleton-new')}
-          ${skeletonBlock('skeleton-control skeleton-square')}
-        </div>
-        <div class="toolbar-search">${skeletonBlock('skeleton-control skeleton-search')}</div>
-        <div class="toolbar-filters">${skeletonBlock('skeleton-control skeleton-filters')}</div>
-        <div class="toolbar-history">
-          ${skeletonBlock('skeleton-control skeleton-square')}
-          ${skeletonBlock('skeleton-control skeleton-square')}
-        </div>
-        <div class="toolbar-views">${skeletonBlock('skeleton-control skeleton-views')}</div>
-      </header>
-      <div class="app-page">
-        <div class="board-page">
-          <div class="board-nav skeleton-nav" aria-hidden="true">
-            ${skeletonBlock('skeleton-nav-arrow skeleton-nav-prev')}
-            ${skeletonBlock('skeleton-nav-tabs')}
-            ${skeletonBlock('skeleton-nav-status')}
-            ${skeletonBlock('skeleton-nav-arrow skeleton-nav-next')}
-          </div>
-          <div class="board">${shape.columns.map(lanePlaceholder)}</div>
-        </div>
-      </div>
-    `,
-  );
-}
-
-/** Metrics shape: KPI tiles and chart panels. */
-export function MetricsSkeleton(): HTMLElement {
-  return region(
-    'skeleton-metrics',
-    html`
-      <div class="skeleton-kpis">${repeat(4, () => skeletonBlock('skeleton-kpi'))}</div>
-      <div class="skeleton-charts">${repeat(4, () => skeletonBlock('skeleton-chart'))}</div>
-    `,
-  );
-}
-
-/** App frame around the board skeleton, shaped like the real one so nothing jumps when the board arrives. */
-export function FrameSkeleton(content: HTMLElement): HTMLElement {
-  const frame = render(html`
-    <div class="app-frame">
-      <div class="app-shell"></div>
-    </div>
-  `);
-  frame.querySelector('.app-shell')?.append(content);
-  return frame;
 }

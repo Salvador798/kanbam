@@ -1,4 +1,5 @@
 import { html, on, render } from '../../lib/html.ts';
+import type { Template } from '../../lib/html.ts';
 
 export interface ColumnTab {
   readonly id: string;
@@ -24,22 +25,34 @@ const EDGE_GAP = 16;
 /** Share of a column that must be inside the board for it to count as the one being read. */
 const VISIBLE_THRESHOLD = 0.6;
 
+/** One tab of the strip; `count` may be a placeholder while the real number is not known yet. */
+export interface ColumnTabMarkup {
+  readonly id: string;
+  readonly title: string;
+  readonly count: string | Template;
+}
+
+/** The tab strip's markup, shared with the loading state (which fills `count` with a skeleton). */
+export function columnTabsMarkup(tabs: readonly ColumnTabMarkup[]): Template {
+  return html`
+    <nav class="column-tabs" aria-label="Columnas">
+      ${tabs.map(
+        ({ id, title, count }) => html`
+          <a class="column-tab" href="#column-${id}" data-action="goto-column" data-column-id="${id}">
+            ${title} <span class="column-tab-count">${count}</span>
+          </a>
+        `,
+      )}
+    </nav>
+  `;
+}
+
 /**
  * Phone-only navigation over the board's columns (CSS hides it from 600px up). Links are real anchors
  * (`#column-<id>`) but the click is intercepted: the app's hash router must not see them.
  */
 export function ColumnTabs({ columns, board }: ColumnTabsProps): ColumnTabsHandle {
-  const nav = render(html`
-    <nav class="column-tabs" aria-label="Columnas">
-      ${columns.map(
-        ({ id, title, count }) => html`
-          <a class="column-tab" href="#column-${id}" data-action="goto-column" data-column-id="${id}">
-            ${title} <span class="column-tab-count">${String(count)}</span>
-          </a>
-        `,
-      )}
-    </nav>
-  `);
+  const nav = render(columnTabsMarkup(columns.map(({ id, title, count }) => ({ id, title, count: String(count) }))));
   const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>('.column-tab'));
 
   const prefersReducedMotion = (): boolean =>

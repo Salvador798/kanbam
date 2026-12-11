@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bootstrap } from '../../../src/app/bootstrap.ts';
 import type { Bootstrap } from '../../../src/app/bootstrap.ts';
+import type { CardShape } from '../../../src/lib/board-shape.ts';
 import { NEWCOMER, RETURNING, createFakeAuth } from '../../support/fake-auth.ts';
 import { createTestStore } from '../../support/store.ts';
 import type { TestStore } from '../../support/store.ts';
 
+const card: CardShape = { lines: 1, size: 'short', labels: 0, due: false, subtasks: false, description: false, blocked: false };
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 let running: Bootstrap | null = null;
 let root: HTMLDivElement;
@@ -21,12 +23,6 @@ afterEach(() => {
   document.body.replaceChildren();
   window.location.hash = '';
 });
-
-const visibleText = (el: HTMLElement): string =>
-  Array.from(el.querySelectorAll('.visually-hidden')).reduce(
-    (text, hidden) => text.replace(hidden.textContent ?? '', ''),
-    el.textContent ?? '',
-  ).trim();
 
 // like Supabase: a successful sign-in notifies the session listeners
 const demoAuth = () => {
@@ -82,11 +78,10 @@ describe('bootstrap', () => {
     const gate = new Promise<void>((resolve) => (release = resolve));
     running = bootstrap({ root, auth, openWorkspace: async () => (await gate, await open()) });
     expect(root.querySelector('.skeleton-board[aria-busy="true"]')).not.toBeNull();
-    expect(visibleText(root)).toBe('');
+    expect(root.querySelector('.skeleton-content[inert] .toolbar')).not.toBeNull();
     await tick();
     expect(auth.calls).toEqual(['signInAnonymously']);
     expect(root.querySelector('.skeleton-board')).not.toBeNull();
-    expect(visibleText(root)).toBe('');
     release();
     await tick();
     expect(window.location.hash).toBe('#/tablero');
@@ -101,13 +96,19 @@ describe('bootstrap', () => {
       root,
       auth,
       boardShapes: {
-        load: () => ({ columns: [{ cards: 3, titleLines: [1, 2, 1] }, { cards: 0, titleLines: [] }] }),
+        load: () => ({
+          columns: [
+            { title: 'Pendiente', cards: [card, card, card] },
+            { title: 'Hecho', cards: [] },
+          ],
+        }),
         save: () => undefined,
       },
       openWorkspace: () => new Promise(() => undefined),
     });
     const lanes = Array.from(root.querySelectorAll('.skeleton-board .column'));
     expect(lanes.map((lane) => lane.querySelectorAll('.task-card').length)).toEqual([3, 0]);
+    expect(lanes.map((lane) => lane.querySelector('.column-title')?.textContent)).toEqual(['Pendiente', 'Hecho']);
   });
 
   it('saves the board shape after the board renders', async () => {
@@ -121,8 +122,8 @@ describe('bootstrap', () => {
     await tick();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(saved.length).toBeGreaterThan(0);
-    const last = saved.at(-1) as { columns: { cards: number }[] };
-    expect(last.columns.reduce((sum, column) => sum + column.cards, 0)).toBe(1);
+    const last = saved.at(-1) as { columns: { cards: unknown[] }[] };
+    expect(last.columns.reduce((sum, column) => sum + column.cards.length, 0)).toBe(1);
   });
 
   it('reuses an existing session instead of signing in again', async () => {

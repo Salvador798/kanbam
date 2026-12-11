@@ -38,7 +38,8 @@ describe('MetricsPage', () => {
     const loading = root.querySelector('[data-state="loading"]');
     expect(loading?.getAttribute('aria-busy')).toBe('true');
     expect(loading?.querySelector('.skeleton-chart')).not.toBeNull();
-    expect(root.textContent).not.toContain('Cargando métricas');
+    // the only loading text is the screen-reader status
+    expect(loading?.querySelector('[role="status"]')?.classList.contains('visually-hidden')).toBe(true);
     expect(root.hasAttribute('data-shortcut-collection')).toBe(false);
     await settle(root);
 

@@ -1,6 +1,6 @@
 import { AuthLayout } from '../layouts/AuthLayout.ts';
 import { ConfigErrorPage, LoadFailedPage, SessionFailedPage } from '../pages/StatusPages.ts';
-import { BoardSkeleton, FrameSkeleton } from '../components/ui/Skeleton.ts';
+import { BoardSkeleton, FrameSkeleton } from '../components/board/BoardSkeleton.ts';
 import { createAuthStore } from '../stores/auth-store.ts';
 import type { AuthStore } from '../stores/auth-store.ts';
 import type { BoardStore } from '../stores/index.ts';

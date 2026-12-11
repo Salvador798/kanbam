@@ -1,87 +1,77 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BoardSkeleton,
-  FrameSkeleton,
-  MetricsSkeleton,
-  skeletonBlock,
-} from '../../../../src/components/ui/Skeleton.ts';
+import { loadingRegion, skeleton, skeletonText } from '../../../../src/components/ui/Skeleton.ts';
+import { html, render } from '../../../../src/lib/html.ts';
 
-describe('Skeleton', () => {
-  it('renders decorative blocks', () => {
-    const el = document.createElement('div');
-    el.append(BoardSkeleton());
-    expect(el.querySelectorAll('.skeleton[aria-hidden="true"]').length).toBeGreaterThan(5);
-    expect(skeletonBlock).toBeTypeOf('function');
+const make = (template: ReturnType<typeof skeleton>): HTMLElement => render(template);
+
+describe('skeleton', () => {
+  it('is a decorative text placeholder by default', () => {
+    const element = make(skeleton());
+    expect(element.classList.contains('skeleton')).toBe(true);
+    expect(element.classList.contains('skeleton--text')).toBe(true);
+    expect(element.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('falls back to 4 lanes of 2 cards without a saved shape', () => {
-    const region = BoardSkeleton();
-    const lanes = Array.from(region.querySelectorAll('.column'));
-    expect(lanes).toHaveLength(4);
-    for (const lane of lanes) expect(lane.querySelectorAll('.task-card')).toHaveLength(2);
+  it.each(['text', 'pill', 'circle', 'block'] as const)('applies the %s shape modifier', (shape) => {
+    expect(make(skeleton({ shape })).classList.contains(`skeleton--${shape}`)).toBe(true);
   });
 
-  it('reproduces the saved shape: lane count, cards per lane and title lines', () => {
-    const region = BoardSkeleton({
-      columns: [
-        { cards: 3, titleLines: [1, 2, 1] },
-        { cards: 0, titleLines: [] },
-        { cards: 1, titleLines: [2] },
-      ],
-    });
-    const lanes = Array.from(region.querySelectorAll('.column'));
-    expect(lanes.map((lane) => lane.querySelectorAll('.task-card').length)).toEqual([3, 0, 1]);
-    const titles = Array.from(lanes[0]?.querySelectorAll('.task-title') ?? []);
-    expect(titles.map((title) => title.querySelectorAll('.skeleton-line').length)).toEqual([1, 2, 1]);
-    expect(titles.map((title) => title.classList.contains('skeleton-title-2'))).toEqual([false, true, false]);
+  it('sizes through custom properties, and sets none without a size', () => {
+    const sized = make(skeleton({ width: '60%', height: '1.5em' }));
+    expect(sized.style.getPropertyValue('--sk-w')).toBe('60%');
+    expect(sized.style.getPropertyValue('--sk-h')).toBe('1.5em');
+    const bare = make(skeleton());
+    expect(bare.style.getPropertyValue('--sk-w')).toBe('');
+    expect(bare.style.getPropertyValue('--sk-h')).toBe('');
   });
 
-  it('draws the empty-state slot for an empty lane, and no cards', () => {
-    const region = BoardSkeleton({ columns: [{ cards: 0, titleLines: [] }] });
-    expect(region.querySelectorAll('.column .column-empty')).toHaveLength(1);
-    expect(region.querySelectorAll('.task-card')).toHaveLength(0);
+  it('adds extra classes', () => {
+    expect(make(skeleton({ className: 'extra' })).classList.contains('extra')).toBe(true);
   });
 
-  it.each([
-    ['board', BoardSkeleton, '.column'],
-    ['metrics', MetricsSkeleton, '.skeleton-chart'],
-  ])('%s is a busy region with a screen-reader-only status', (_name, make, shape) => {
-    const region = make();
+  it.each(['60', 'auto', '10px; color: red', 'calc(1px + 2px)', ''])('rejects "%s" as a size', (width) => {
+    expect(() => skeleton({ width })).toThrow(RangeError);
+  });
+});
+
+describe('skeletonText', () => {
+  const lines = (template: ReturnType<typeof skeletonText>): HTMLElement[] => {
+    const host = document.createElement('div');
+    host.append(render(html`<div>${template}</div>`));
+    return Array.from(host.querySelectorAll<HTMLElement>('.skeleton--text'));
+  };
+  const widths = (template: ReturnType<typeof skeletonText>): string[] =>
+    lines(template).map((line) => line.style.getPropertyValue('--sk-w'));
+
+  it('renders one line per count, the last one shorter by default', () => {
+    expect(widths(skeletonText(3))).toEqual(['100%', '100%', '60%']);
+    expect(widths(skeletonText(1))).toEqual(['100%']);
+  });
+
+  it('takes explicit widths per line and repeats the last one', () => {
+    expect(widths(skeletonText(3, ['90%', '50%']))).toEqual(['90%', '50%', '50%']);
+  });
+});
+
+describe('loadingRegion', () => {
+  it('is a busy region with a screen-reader-only status', () => {
+    const region = loadingRegion(html`<p>hola</p>`);
     expect(region.getAttribute('aria-busy')).toBe('true');
     const status = region.querySelector('.visually-hidden[role="status"]');
     expect(status?.textContent).toBe('Cargando…');
-    expect(region.querySelector(shape)).not.toBeNull();
   });
 
-  it('wraps content in a frame with the board shell and nothing else around it', () => {
-    const frame = FrameSkeleton(BoardSkeleton());
-    expect(frame.classList.contains('app-frame')).toBe(true);
-    expect(frame.querySelector('.app-shell .skeleton-board')).not.toBeNull();
-    expect(frame.querySelector('.app-shell .skeleton-board > .toolbar')).not.toBeNull();
-    expect(frame.querySelector('.app-shell .skeleton-board > .app-page .board-page > .board')).not.toBeNull();
-    expect(frame.children).toHaveLength(1);
+  it('announces a custom label and keeps the class', () => {
+    const region = loadingRegion(html`<p>hola</p>`, { label: 'Cargando notas…', className: 'mine' });
+    expect(region.querySelector('[role="status"]')?.textContent).toBe('Cargando notas…');
+    expect(region.classList.contains('mine')).toBe(true);
   });
 
-  it('sizes the search placeholder like the real field, taller than the button-sized fillers', () => {
-    const board = BoardSkeleton();
-    expect(board.querySelectorAll('.toolbar-search > .skeleton-control.skeleton-search')).toHaveLength(1);
-    expect(board.querySelectorAll('.skeleton-search')).toHaveLength(1);
-  });
-
-  it('mirrors the loaded board structure: toolbar areas, nav row, four lanes and uniform cards', () => {
-    const board = BoardSkeleton();
-    for (const area of ['brand', 'actions', 'search', 'filters', 'history', 'views']) {
-      expect(board.querySelectorAll(`.toolbar > .toolbar-${area}`)).toHaveLength(1);
-    }
-    expect(board.querySelectorAll('.board-nav')).toHaveLength(1);
-    const lanes = [...board.querySelectorAll('.board > .column')];
-    expect(lanes.map((lane) => lane.querySelectorAll('.column-list > .task-card').length)).toEqual([2, 2, 2, 2]);
-    for (const lane of lanes) {
-      expect(lane.querySelectorAll('.column-header > .skeleton')).toHaveLength(2);
-    }
-    for (const card of board.querySelectorAll('.task-card')) {
-      expect(card.querySelectorAll(':scope > .task-title, :scope > .task-meta')).toHaveLength(3);
-      expect(card.querySelectorAll('.skeleton-actions')).toHaveLength(1);
-    }
+  it('makes the content inert but keeps the status reachable by assistive tech', () => {
+    const region = loadingRegion(html`<button type="button">x</button>`);
+    const content = region.querySelector('.skeleton-content');
+    expect(content?.hasAttribute('inert')).toBe(true);
+    expect(content?.querySelector('button')).not.toBeNull();
+    expect(content?.contains(region.querySelector('[role="status"]'))).toBe(false);
   });
 });

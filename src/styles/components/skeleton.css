@@ -1,10 +1,18 @@
-/* loading placeholders: neutral blocks with a subtle shimmer */
+/* Loading placeholders, a global primitive: `.skeleton` plus a shape modifier, sized with custom
+   properties so a component can match whatever text or control it stands in for.
+
+     <span class="skeleton skeleton--text" style="--sk-w: 60%"></span>
+
+   --sk-w  width  (default 100%)        --sk-h  height (default: the shape's own)
+   --sk-tone  fill colour (default: a light ink tint); lighten it for large, mostly empty areas
+   Use em / lh / ch so placeholders follow the font of the text they replace. */
 .skeleton {
   position: relative;
-  overflow: hidden;
   display: block;
-  border-radius: var(--radius-card);
-  background-color: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  flex: none;
+  width: var(--sk-w, 100%);
+  overflow: hidden;
+  background-color: var(--sk-tone, color-mix(in srgb, var(--ink) 7%, var(--surface)));
 
   /* the shimmer moves with transform only, so it stays off the paint path */
   &::after {
@@ -16,7 +24,19 @@
     animation: skeleton-shimmer 1.4s linear infinite;
   }
 
+  /* reduced motion: the same static tone, no sweep */
   @media (prefers-reduced-motion: reduce) {
+    &::after {
+      display: none;
+    }
+  }
+
+  /* forced colors repaint backgrounds: keep a visible, non-animated tone */
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    background-color: GrayText;
+    opacity: 0.35;
+
     &::after {
       display: none;
     }
@@ -29,232 +49,73 @@
   }
 }
 
-.skeleton-region {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  min-width: 0;
+/* a line of text: 0.75em bar centred in the line box, so it takes exactly the height of the line it replaces */
+.skeleton--text {
+  --sk-h: 0.75em;
+
+  height: var(--sk-h);
+  margin-block: calc((1lh - var(--sk-h)) / 2);
+  border-radius: 999px;
 }
 
-/* Board skeleton: the real `.toolbar`, `.board-nav`, `.board`, `.column` and `.task-card` do the
-   layout; only the fillers below are sized, always from the same tokens/units as the real parts. */
-.skeleton-board {
+/* a chip or badge: as tall as one line */
+.skeleton--pill {
+  height: var(--sk-h, 1lh);
+  border-radius: 999px;
+}
+
+.skeleton--circle {
+  width: var(--sk-w, 1em);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+/* a panel: tile, chart, image */
+.skeleton--block {
+  height: var(--sk-h, 4rem);
+  border-radius: var(--radius-card);
+}
+
+/* a busy region keeps no box of its own: the layout sees its content as if the wrappers were absent */
+.skeleton-region,
+.skeleton-content {
   display: contents;
 }
 
-.skeleton-region {
-  /* the real buttons are 36px (44px on touch); fillers take the same boxes as the real controls
-     (widths measured with the self-hosted fonts, in rem so they follow the root font size) */
-  .skeleton-control {
-    height: 36px;
-
-    @media (pointer: coarse) {
-      height: 44px;
-    }
+/* Board loading state: the real toolbar, nav row, lanes and cards do the layout and draw what is
+   already known (titles, labels, icons); only unknown content is a `.skeleton`. */
+.skeleton-board {
+  /* last-known text, muted so it reads as "not refreshed yet" */
+  .column-title {
+    color: var(--graphite);
   }
 
-  /* board switcher + wordmark */
-  .skeleton-brand {
-    width: 11.65rem;
-  }
-
-  /* the search field is 40px (44px on touch) and sets the height of the desktop toolbar row */
-  .skeleton-search {
-    height: 40px;
-
-    @media (pointer: coarse) {
-      height: 44px;
-    }
-  }
-
-  .skeleton-new {
-    width: 7.5625rem;
-
-    @container app (max-width: 599px) {
-      width: 44px;
-    }
-  }
-
-  .skeleton-square {
-    width: 36px;
-
-    @media (pointer: coarse) {
-      width: 44px;
-    }
-  }
-
-  .skeleton-filters {
-    width: 4.4375rem;
-  }
-
-  .skeleton-views {
-    width: 20.4375rem;
-
-    /* the real switcher adds its 1px border to the 36px / 44px options */
-    height: 38px;
-
-    @media (pointer: coarse) {
-      height: 46px;
-    }
-
-    @container app (max-width: 599px) {
-      width: 100%;
-    }
-  }
-
-  /* the control row above the lanes: phone tabs, tablet pager, nothing on desktop */
-  &.skeleton-board .skeleton-nav {
-    gap: var(--space-2);
-
-    @container app (min-width: 1100px) {
-      display: none;
-    }
-
-    .skeleton-nav-arrow {
-      flex: none;
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-
-      /* the real pager buttons are 44px on touch pointers and on phones */
-      @media (pointer: coarse) {
-        width: 44px;
-        height: 44px;
-      }
-
-      @container app (max-width: 599px) {
-        width: 44px;
-        height: 44px;
-      }
-    }
-
-    .skeleton-nav-tabs {
-      display: none;
-      flex: 1 1 0;
-      height: 1lh;
-      font-size: var(--text-md);
-
-      @container app (max-width: 599px) {
-        display: block;
-      }
-    }
-
-    .skeleton-nav-status {
-      width: 3.375rem;
-      height: 1lh;
-      font-size: var(--text-sm);
-
-      @container app (max-width: 599px) {
-        display: none;
-      }
-    }
-
-    .skeleton-nav-prev {
-      order: 1;
-
-      @container app (max-width: 599px) {
-        order: 0;
-      }
-    }
-
-    .skeleton-nav-next {
-      order: 3;
-
-      @container app (max-width: 599px) {
-        order: 2;
-      }
-    }
-
-    .skeleton-nav-status {
-      order: 0;
-    }
-
-    .skeleton-nav-tabs {
-      order: 1;
-    }
-  }
-
-  .column-header .skeleton-title {
-    width: 60%;
-    height: 1lh;
-    font-size: var(--text-display);
-    line-height: 1;
-  }
-
-  .column-header .skeleton-count {
-    width: var(--space-5);
-    height: 1lh;
-    font-size: var(--text-display);
-    line-height: 1;
-  }
-
-  .skeleton-card {
-    cursor: default;
-
-    .task-title .skeleton-line {
-      width: 75%;
-      height: 1lh;
-    }
-
-    /* two title lines fill the reserved two-line slot exactly (line + 2px of air above and below) */
-    .task-title.skeleton-title-2 .skeleton-line {
-      width: 92%;
-      height: calc(1lh - 4px);
-      margin-block: 2px;
-    }
-
-    .task-title.skeleton-title-2 .skeleton-line-short {
-      width: 55%;
-    }
-
-    .task-meta .skeleton-meta-line {
-      width: 55%;
-      height: 1lh;
-    }
-
-    .task-meta .skeleton-meta-short {
-      width: 35%;
-    }
-  }
-
-  /* empty lane: the dashed empty-state slot keeps its real box (min-height, padding, border) */
-  .skeleton-empty {
-    cursor: default;
-  }
-
-  /* the touch action row; on hover + fine pointer the real actions overlay the card instead */
-  .skeleton-actions {
-    display: flex;
+  /* the count is a bar with no text baseline: centre it so the header keeps the height of the title */
+  .column-header {
     align-items: center;
+  }
+
+  /* the touch action row of a card keeps its box; hover + fine pointers overlay the actions instead */
+  .skeleton-actions {
     min-height: 44px;
 
     @media (hover: hover) and (pointer: fine) {
       display: none;
     }
-
-    .skeleton-actions-bar {
-      width: 100%;
-      height: var(--space-5);
-    }
   }
 }
 
-.skeleton-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 1rem;
-}
+/* Metrics loading state: the plot slot stands for plot + legend + footer of a typical chart, so
+   the cards take about the height the loaded ones will (it varies a little with each chart's data).
+   A real plot is mostly empty, so the slot is lighter than text placeholders. */
+.skeleton-metrics .skeleton-chart {
+  --sk-h: auto;
+  --sk-tone: color-mix(in srgb, var(--ink) 3.5%, var(--surface));
 
-.skeleton-kpi {
-  height: 4.5rem;
-}
+  aspect-ratio: 1.9;
 
-.skeleton-charts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: 1rem;
-}
-
-.skeleton-chart {
-  height: 14rem;
+  @container app (max-width: 599px) {
+    aspect-ratio: 1.3;
+  }
 }

@@ -4,7 +4,7 @@ import type { BoardShapePersistence } from './ports.ts';
 import { resolveDefaultStorage } from './storage.ts';
 import type { StorageAdapter } from './storage.ts';
 
-export const BOARD_SHAPE_KEY = 'kanbam:board-shape:v1';
+export const BOARD_SHAPE_KEY = 'kanbam:board-shape:v2';
 
 /** Persists the board-shape snapshot; every storage failure degrades to "no snapshot". */
 export function createLocalStorageBoardShape(

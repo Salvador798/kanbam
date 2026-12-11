@@ -16,7 +16,7 @@ import {
   toWipAgingData,
 } from '../components/charts/map.ts';
 import type { RangeOption } from '../components/charts/map.ts';
-import { MetricsSkeleton } from '../components/ui/Skeleton.ts';
+import { MetricsSkeleton } from '../components/charts/MetricsSkeleton.ts';
 import { html, on, render } from '../lib/html.ts';
 import type { Template } from '../lib/html.ts';
 import { requireElement } from '../lib/utils/dom.ts';
@@ -42,6 +42,8 @@ const HELP = {
     'Cada punto es una tarjeta terminada y los días que tardó desde que se empezó; las líneas marcan cuánto tardó la mayoría.',
   aging: 'Muestra cuántos días llevan en curso las tarjetas de cada columna; las más altas son las que más llevan esperando.',
 } as const;
+
+const NOTE = 'Las tarjetas migradas desde versiones anteriores no cuentan en los tiempos.';
 
 const isRangeOption = (value: string): value is RangeOption =>
   RANGE_OPTIONS.some((option) => option.value === value);
@@ -126,9 +128,7 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
     show(
       render(KpiRow(metrics)),
       grid,
-      render(html`
-        <p class="metrics-note">Las tarjetas migradas desde versiones anteriores no cuentan en los tiempos.</p>
-      `),
+      render(html`<p class="metrics-note">${NOTE}</p>`),
     );
     for (const chart of charts) chart.resize();
   };
@@ -147,7 +147,7 @@ export function MetricsPage({ store, initialRange, onRangeChange }: MetricsPageP
       );
       return;
     }
-    const loading = MetricsSkeleton();
+    const loading = MetricsSkeleton({ helps: Object.values(HELP), note: NOTE });
     loading.dataset.state = 'loading';
     show(loading);
     const result = await store.loadMetrics(rangeFor(range, store.getReferenceDate(), board.createdAt));
