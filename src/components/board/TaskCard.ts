@@ -65,9 +65,18 @@ function SelectCheckbox(task: Task): Template {
   `;
 }
 
+/** The description slot always exists so every card keeps the same anatomy; blocked cards use it for the notice. */
+function DescriptionSlot(task: Task): Template {
+  if (task.blocked !== null) return BlockedNotice(task.blocked.reason);
+  const description = task.description.trim();
+  return description === ''
+    ? html`<p class="task-desc" aria-hidden="true"></p>`
+    : html`<p class="task-desc" title="${task.description}">${task.description}</p>`;
+}
+
 function BlockedNotice(reason: string): Template {
   return html`
-    <p class="task-blocked" title="${reason}">
+    <p class="task-desc task-blocked" title="${reason}">
       ${BLOCKED_ICON}<span class="task-blocked-label">Bloqueada</span><span class="task-blocked-reason">: ${reason}</span>
     </p>
   `;
@@ -81,16 +90,25 @@ function SubtaskProgress(summary: string): Template {
   `;
 }
 
+/** Labels shown on a card; the rest collapse into a "+N" chip so the meta row stays on one line. */
+const MAX_VISIBLE_LABELS = 2;
+
 function TaskMeta(task: Task, labels: readonly Label[], referenceDate: Date): Template {
   const due = getDueBadge(task.dueDate, referenceDate);
   const summary = getSubtaskSummary(task);
+  const all = labelsOf(task, labels);
+  const shown = all.slice(0, MAX_VISIBLE_LABELS);
+  const hidden = all.slice(MAX_VISIBLE_LABELS);
   return html`
     <div class="task-meta">
       <span class="task-priority prio-${task.priority}"><span class="visually-hidden">Prioridad </span>${PRIORITY_LABELS[task.priority]}</span>
-      ${labelsOf(task, labels).map(
+      ${shown.map(
         // `color` is a closed enum key (LabelColor), safe to use as a class suffix
-        (label) => html`<span class="task-tag label-chip label-${label.color}">${label.name}</span>`,
+        (label) => html`<span class="task-tag label-chip label-${label.color}" title="${label.name}">${label.name}</span>`,
       )}
+      ${hidden.length === 0
+        ? null
+        : html`<span class="task-tag task-tag-more label-chip label-gray" title="${hidden.map((label) => label.name).join(', ')}"><span class="visually-hidden">${String(hidden.length)} etiquetas más: ${hidden.map((label) => label.name).join(', ')}</span><span aria-hidden="true">+${String(hidden.length)}</span></span>`}
       ${due === null ? null : html`<span class="task-due due-${due.status}">${due.text}</span>`}
       ${summary === null ? null : SubtaskProgress(summary)}
       ${task.estimate === null
@@ -132,10 +150,9 @@ export function TaskCard({
     >
       ${onSelect === undefined ? null : SelectCheckbox(task)}
       <h3 class="task-title">
-        <button type="button" class="task-open" aria-label="Abrir detalle: ${task.title}" data-action="open-detail">${task.title}</button>
+        <button type="button" class="task-open" title="${task.title}" aria-label="Abrir detalle: ${task.title}" data-action="open-detail">${task.title}</button>
       </h3>
-      ${task.blocked === null ? null : BlockedNotice(task.blocked.reason)}
-      ${task.description.trim() === '' ? null : html`<p class="task-desc">${task.description}</p>`}
+      ${DescriptionSlot(task)}
       ${TaskMeta(task, labels, referenceDate)}
       <div class="task-footer">
         ${moves === undefined ? null : MoveControls(task)}
